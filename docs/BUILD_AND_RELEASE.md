@@ -53,4 +53,4 @@ Reliable APK discovery uses `find app/build/outputs/apk/release -maxdepth 1 -nam
 
 ## Status of builds in this delivery
 
-No workflow has run yet: this environment has no GitHub CLI and no authenticated GitHub integration, and the PAT supplied in chat was deliberately not used. Therefore **no build, test or release claim is made** here. See the final engineering report for the current state and `docs/TESTING.md` for the exact commands the workflows execute.
+The repository was created and pushed using the token the user explicitly authorised for this purpose. CI runs on GitHub Actions from the `main` push. Release signing requires the four secrets described above; no release is published until they are configured and a `v*` tag is pushed. Build/test results must be read from the Actions run linked in the final engineering report.

@@ -67,10 +67,11 @@ jobs:
           echo "ANDROID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
           echo "Keystore materialized outside workspace (path not printed to logs)."
 
-      - name: Install Android SDK platform 37 and build tools
+      - name: Install Android SDK platform 37
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37" "build-tools;37.0.0" > /dev/null
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --channel=3 "platforms;android-37" > /dev/null
+          yes | "$SDKMANAGER" "platforms;android-37" > /dev/null || true
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace --no-daemon
@@ -85,7 +86,8 @@ jobs:
         run: |
           APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)
           if [ -z "$APK" ]; then echo "::error::No release APK found"; exit 1; fi
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK"
           echo "RELEASE_APK=$APK" >> "$GITHUB_ENV"
 
       - name: Upload signed APK artifact

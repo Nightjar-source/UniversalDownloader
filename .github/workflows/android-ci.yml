@@ -32,10 +32,11 @@ jobs:
       - name: Make wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Install Android SDK platform 37 and build tools
+      - name: Install Android SDK platform 37
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37" "build-tools;37.0.0" > /dev/null
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --channel=3 "platforms;android-37" > /dev/null
+          yes | "$SDKMANAGER" "platforms;android-37" > /dev/null || true
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace --no-daemon
