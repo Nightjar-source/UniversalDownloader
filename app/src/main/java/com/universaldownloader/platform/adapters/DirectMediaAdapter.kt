@@ -43,6 +43,8 @@ class DirectMediaAdapter : PlatformAdapter {
         evidence = "Unit tests with canned HTTP responses (probe, redirect, mime, errors). No third-party platform claim.",
         supportsMetadata = false,
         supportsDirectDownload = true,
+        extractionCapable = true,
+        downloadCapable = true,
         authenticationRequired = false,
         limitation = "Only public direct media URLs without DRM, paywall or login barrier. Filename extension is a hint; the server content type is authoritative.",
     )

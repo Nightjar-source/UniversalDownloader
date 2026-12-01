@@ -82,6 +82,10 @@ data class PlatformCapabilities(
     val supportsDirectDownload: Boolean = false,
     val authenticationRequired: Boolean = false,
     val limitation: String? = null,
+    /** Real extraction adapter vs discovery-only URL matching. Presence != support. */
+    val extractionCapable: Boolean = false,
+    /** Can actually download permitted media (not just recognize a URL). */
+    val downloadCapable: Boolean = false,
     val canonicalDomains: Set<String> = emptySet(),
     val shortDomains: Set<String> = emptySet(),
 )
