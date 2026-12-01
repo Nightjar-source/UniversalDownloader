@@ -1,0 +1,34 @@
+package com.universaldownloader.feature.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.universaldownloader.core.model.AppSettings
+import com.universaldownloader.core.model.LanguageMode
+import com.universaldownloader.core.model.ThemeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+    private val themeKey = stringPreferencesKey("theme")
+    private val languageKey = stringPreferencesKey("language")
+    private val wifiOnlyKey = booleanPreferencesKey("wifi_only")
+
+    val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
+        AppSettings(
+            theme = runCatching { ThemeMode.valueOf(prefs[themeKey] ?: "") }
+                .getOrDefault(ThemeMode.SYSTEM),
+            language = runCatching { LanguageMode.valueOf(prefs[languageKey] ?: "") }
+                .getOrDefault(LanguageMode.SYSTEM),
+            wifiOnly = prefs[wifiOnlyKey] ?: true,
+        )
+    }
+
+    suspend fun setTheme(mode: ThemeMode) = context.settingsDataStore.edit { it[themeKey] = mode.name }
+    suspend fun setLanguage(mode: LanguageMode) = context.settingsDataStore.edit { it[languageKey] = mode.name }
+    suspend fun setWifiOnly(value: Boolean) = context.settingsDataStore.edit { it[wifiOnlyKey] = value }
+}

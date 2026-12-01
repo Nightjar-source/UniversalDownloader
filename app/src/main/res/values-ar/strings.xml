@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مُحمّل الوسائط</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_downloads">التنزيلات</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <string name="home_title">احتفظ بما يسمح لك بحفظه</string>
+    <string name="home_subtitle">الصق رابط وسائط مباشر عام أو رابط صفحة مدعومة. لن يتم تنزيل أي شيء دون تأكيدك.</string>
+    <string name="home_input_label">رابط الوسائط أو الصفحة</string>
+    <string name="home_input_hint">https://…</string>
+    <string name="home_inspect">فحص الرابط</string>
+    <string name="home_paste">لصق</string>
+    <string name="home_clear">مسح</string>
+    <string name="home_supported_hint">روابط الوسائط المباشرة تعمل بشكل أفضل. المنصات مُصنّفة حسب حالة الدعم الفعلي.</string>
+    <string name="home_see_platforms">دعم المنصات</string>
+
+    <string name="inspecting">جارٍ فحص الرابط…</string>
+    <string name="inspect_error">تعذر فحص هذا الرابط</string>
+    <string name="no_formats">لم يتم العثور على صيغة قابلة للتنزيل</string>
+    <string name="choose_quality">اختر الصيغة</string>
+    <string name="download">تنزيل</string>
+    <string name="cancel">إلغاء</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="resume">متابعة</string>
+    <string name="delete">حذف</string>
+    <string name="play">تشغيل</string>
+    <string name="share">مشاركة</string>
+
+    <string name="downloads_title">التنزيلات</string>
+    <string name="downloads_empty">لا توجد تنزيلات بعد. ستظهر العناصر المُدرجة هنا.</string>
+    <string name="state_queued">في الانتظار</string>
+    <string name="state_resolving">جارٍ التحديد</string>
+    <string name="state_downloading">جارٍ التنزيل</string>
+    <string name="state_merging">جارٍ الإنهاء</string>
+    <string name="state_completed">اكتمل</string>
+    <string name="state_failed">فشل</string>
+    <string name="state_paused">موقوف مؤقتًا</string>
+    <string name="state_cancelled">ملغي</string>
+    <string name="unknown_size">حجم غير معروف</string>
+    <string name="remaining">تبقّى نحو %1$s</string>
+    <string name="speed">%1$s/ث</string>
+
+    <string name="library_title">مكتبتك</string>
+    <string name="library_empty">ستظهر الوسائط المُنزّلة هنا وتعمل دون اتصال.</string>
+    <string name="search">بحث</string>
+    <string name="all">الكل</string>
+    <string name="video">فيديو</string>
+    <string name="audio">صوت</string>
+    <string name="image">صورة</string>
+    <string name="unknown">أخرى</string>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme">السمة</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_language">اللغة</string>
+    <string name="language_system">النظام</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+    <string name="settings_behavior">السلوك</string>
+    <string name="settings_wifi_only">التنزيل عبر الواي فاي فقط</string>
+    <string name="settings_wifi_only_desc">تجنب بيانات الجوال للتنزيلات.</string>
+    <string name="settings_about">حول</string>
+    <string name="settings_privacy">لا تحليلات، ولا رفع للوسائط، ولا جمع لبيانات الدخول.</string>
+
+    <string name="offline_banner">أنت غير متصل. مكتبتك تعمل دون اتصال بالإنترنت.</string>
+    <string name="error_network">الشبكة غير متاحة</string>
+    <string name="error_unsupported_scheme">مقبول فقط روابط http و https.</string>
+    <string name="error_invalid_host">هذا المضيف غير مسموح.</string>
+    <string name="error_blocked_host">العناوين المحلية أو الخاصة محظورة.</string>
+    <string name="error_platform_unavailable">هذه المنصة غير مدعومة في هذا الإصدار.</string>
+    <string name="error_direct_only">يقبل هذا الإصدار روابط الوسائط المباشرة ونقاط البيانات العامة فقط.</string>
+    <string name="error_http">خطأ في الخادم (%1$d)</string>
+    <string name="error_timeout">انتهت مهلة الطلب</string>
+    <string name="error_file">خطأ في الملف</string>
+    <string name="error_low_storage">مساحة التخزين غير كافية</string>
+    <string name="error_duplicate">موجود بالفعل في التنزيلات</string>
+    <string name="error_oversize">الملف كبير جدًا لهذا الجهاز</string>
+    <string name="error_unknown">حدث خطأ ما</string>
+
+    <string name="notification_channel">التنزيلات</string>
+    <string name="notification_title">جارٍ تنزيل الوسائط</string>
+    <string name="permission_notifications">الإشعارات مطلوبة لإبقاء التنزيلات تعمل في الخلفية.</string>
+
+    <string name="platform_support_title">دعم المنصات</string>
+    <string name="platform_support_desc">وجود المنصة في القائمة ليس دليلًا على دعمها. تُسجّل الحالة بعد الاختبار.</string>
+    <string name="status_verified">مُختبرة</string>
+    <string name="status_limited">محدودة</string>
+    <string name="status_experimental">تجريبية</string>
+    <string name="status_unavailable">غير متاحة</string>
+    <string name="status_disabled">معطّلة</string>
+    <string name="close">إغلاق</string>
+</resources>

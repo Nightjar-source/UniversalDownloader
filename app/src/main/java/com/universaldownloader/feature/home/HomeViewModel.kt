@@ -1,0 +1,81 @@
+package com.universaldownloader.feature.home
+
+import androidx.lifecycle.ViewModel
+import com.universaldownloader.core.download.DownloadManager
+import com.universaldownloader.core.download.LinkAnalyzer
+import com.universaldownloader.core.model.AppError
+import com.universaldownloader.core.model.MediaFormat
+import com.universaldownloader.core.model.MediaInfo
+import com.universaldownloader.core.model.Outcome
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class HomeViewModel(
+    private val analyzer: LinkAnalyzer,
+    private val manager: DownloadManager,
+    private val scope: CoroutineScope,
+) : ViewModel() {
+    private val _input = MutableStateFlow("")
+    val input: StateFlow<String> = _input.asStateFlow()
+
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
+    private val _media = MutableStateFlow<MediaInfo?>(null)
+    val media: StateFlow<MediaInfo?> = _media.asStateFlow()
+
+    private val _error = MutableStateFlow<AppError?>(null)
+    val error: StateFlow<AppError?> = _error.asStateFlow()
+
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    fun onInput(value: String) {
+        _input.value = value
+        _error.value = null
+        _media.value = null
+    }
+
+    fun clearInput() {
+        _input.value = ""
+        _error.value = null
+        _media.value = null
+    }
+
+    fun analyze() {
+        val value = _input.value.trim()
+        if (value.isEmpty()) {
+            _error.value = AppError.InvalidHost
+            return
+        }
+        scope.launch {
+            _loading.value = true
+            _error.value = null
+            _media.value = null
+            when (val result = analyzer.analyze(value)) {
+                is Outcome.Success -> _media.value = result.value
+                is Outcome.Failure -> _error.value = result.error
+            }
+            _loading.value = false
+        }
+    }
+
+    fun download(format: MediaFormat) {
+        val info = _media.value ?: return
+        scope.launch {
+            when (val result = manager.enqueue(info, format)) {
+                is Outcome.Success -> {
+                    _notice.value = "Added to downloads"
+                    _media.value = null
+                    _input.value = ""
+                }
+                is Outcome.Failure -> _error.value = result.error
+            }
+        }
+    }
+
+    fun consumeNotice() { _notice.value = null }
+}

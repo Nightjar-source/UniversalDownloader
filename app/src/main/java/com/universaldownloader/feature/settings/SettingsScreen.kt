@@ -1,0 +1,94 @@
+package com.universaldownloader.feature.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.universaldownloader.R
+import com.universaldownloader.core.model.LanguageMode
+import com.universaldownloader.core.model.ThemeMode
+
+@Composable
+fun SettingsScreen(viewModel: SettingsViewModel) {
+    val settings by viewModel.settings.collectAsState()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+    ) {
+        item { SectionTitle(R.string.settings_appearance) }
+        item {
+            Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                chip(R.string.theme_system, settings.theme == ThemeMode.SYSTEM) { viewModel.setTheme(ThemeMode.SYSTEM) }
+                chip(R.string.theme_light, settings.theme == ThemeMode.LIGHT) { viewModel.setTheme(ThemeMode.LIGHT) }
+                chip(R.string.theme_dark, settings.theme == ThemeMode.DARK) { viewModel.setTheme(ThemeMode.DARK) }
+            }
+        }
+        item {
+            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                chip(R.string.language_system, settings.language == LanguageMode.SYSTEM) {
+                    viewModel.setLanguage(LanguageMode.SYSTEM)
+                }
+                chip(R.string.language_english, settings.language == LanguageMode.ENGLISH) {
+                    viewModel.setLanguage(LanguageMode.ENGLISH)
+                }
+                chip(R.string.language_arabic, settings.language == LanguageMode.ARABIC) {
+                    viewModel.setLanguage(LanguageMode.ARABIC)
+                }
+            }
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
+        item { SectionTitle(R.string.settings_behavior) }
+        item {
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_wifi_only))
+                    Text(
+                        stringResource(R.string.settings_wifi_only_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = settings.wifiOnly, onCheckedChange = viewModel::setWifiOnly)
+            }
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
+        item { SectionTitle(R.string.settings_about) }
+        item { Text(stringResource(R.string.settings_privacy), style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+@Composable
+private fun SectionTitle(label: Int) {
+    Text(
+        stringResource(label),
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun chip(label: Int, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(selected = selected, onClick = onClick, label = { Text(stringResource(label)) })
+}
