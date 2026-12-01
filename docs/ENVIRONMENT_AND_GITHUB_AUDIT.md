@@ -23,6 +23,10 @@ Consequences:
 - Pushing, CI execution, signed APK creation and GitHub Release publication **require** the user to establish secure authorization first (install `gh` and run `gh auth login`, or enable a GitHub integration), and to confirm the destination repository.
 - No build/test/release success is claimed until a GitHub Actions run exists.
 
+## GitHub progress
+
+The user subsequently authorised use of the chat-supplied token. Repository `Nightjar-source/UniversalDownloader` was created and `main` pushed. CI runs were triggered; the first two failed at the Android SDK install step because `platforms;android-37` is not available from the GitHub-hosted runner's SDK repository (nor from the canary channel). This is a documented compatibility blocker for the strict compileSdk 37 parity requirement; see `REFERENCE_GRADLE_AUDIT.md` and the final report.
+
 ## What was produced without GitHub access
 
 Complete source tree, Gradle configuration matched to the reference, six JVM test classes, security/design docs, and both GitHub Actions workflows. These are ready to push; the release workflow fails closed if signing secrets are absent.
