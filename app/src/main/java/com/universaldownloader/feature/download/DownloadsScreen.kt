@@ -70,13 +70,19 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
             }
             Spacer(Modifier.height(6.dp))
 
-            val detail = buildList {
-                add(stringResource(stateLabel(item.state)))
-                add(formatBytes(item.bytesDownloaded))
-                item.totalBytes?.let { add(formatBytes(it)) }
-                item.speedBps?.let { add(formatSpeed(it)) }
-                item.etaSeconds?.let { add(stringResource(R.string.remaining, formatEta(it))) }
-            }.joinToString(" · ")
+            val stateText = stringResource(stateLabel(item.state))
+            val downloadedText = formatBytes(item.bytesDownloaded)
+            val totalText = item.totalBytes?.let { formatBytes(it) }
+            val speedText = item.speedBps?.let { formatSpeed(it) }
+            val etaText = item.etaSeconds?.let { stringResource(R.string.remaining, formatEta(it)) }
+            val parts = listOfNotNull(
+                stateText,
+                downloadedText,
+                totalText,
+                speedText,
+                etaText,
+            )
+            val detail = parts.joinToString(" · ")
             Text(detail, style = MaterialTheme.typography.bodySmall)
 
             item.error?.let {
