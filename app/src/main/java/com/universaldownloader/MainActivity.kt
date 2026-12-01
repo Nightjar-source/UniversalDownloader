@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -41,6 +42,11 @@ class MainActivity : ComponentActivity() {
         }
 
         handleIncomingIntent(intent, container)
+
+        // Edge-to-edge: content draws behind system bars; Scaffold + safe insets keep
+        // critical UI tappable. adjustResize is set in the manifest. System bar icon
+        // colours are handled automatically by ComponentActivity.enableEdgeToEdge().
+        enableEdgeToEdge()
 
         setContent {
             AppTheme(settings = container.settingsRepository.settings) {
