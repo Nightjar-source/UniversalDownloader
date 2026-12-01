@@ -261,7 +261,7 @@ class PocViewModel(app: Application) : AndroidViewModel(app) {
                         ) {
                             sample *= 2
                         }
-                        val opts = BitmapFactory.Options().inSampleSize = sample
+                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
                     }
                 }.getOrNull()

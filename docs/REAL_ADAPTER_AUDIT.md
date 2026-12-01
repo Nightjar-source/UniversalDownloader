@@ -1,7 +1,7 @@
 # Real adapter audit — NOT IMPLEMENTED unless proven
 
-**Date:** 2026-12-01
-**Rule:** URL recognition ≠ support. "Supported" here means the adapter can extract metadata **and** expose available formats/qualities **and** download successfully **within permitted methods**. No adapter is claimed `VERIFIED`. An adapter without real extraction+download is marked `NOT IMPLEMENTED`. No DRM/paywall/login/private-account/anti-bot/rate-limit bypass. No invented API, library, test, or result. Could not verify compilation or live tests (no local Gradle build, no remote push for CI per instructions, no reliable network, web search HTTP 402, no permitted live sample for protected platforms).
+**Date:** 2026-12-01 (updated 2026-12-02)
+**Rule:** URL recognition ≠ support. "Supported" here means the adapter can extract metadata **and** expose available formats/qualities **and** download successfully **within permitted methods**. No adapter is claimed `VERIFIED`. An adapter without real extraction+download is marked `NOT IMPLEMENTED`. No DRM/paywall/login/private-account/anti-bot/rate-limit bypass. No invented API, library, test, or result. Verification path: GitHub Actions CI only (no local Gradle build in this environment); no reliable network/live permitted sample/device from here, so no live third-party tests were run.
 
 ## Legend
 
@@ -70,23 +70,33 @@
 | Triller | URL match | NOT IMPLEMENTED | NOT IMPLEMENTED | N/A | — | UNAVAILABLE | No verified permitted method |
 | Ximalaya (audio) | URL match | NOT IMPLEMENTED | NOT IMPLEMENTED | N/A | audio | UNAVAILABLE | Mostly access-controlled audio; no verified permitted path |
 
-## Open-source extraction engines evaluated (not integrated)
-
-Per requirements, evaluated **without adding** them:
+## Open-source extraction engines
 
 | Engine | Android compat | ARM64 | Python/JNI | Size/perf | License | Maintenance | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **yt-dlp** | Not packaged; needs embedded Python runtime or wrapper; not verified on this AGP/minSdk | Not verified in this build | Requires Python; Chaquopy bridge would be needed | Large; unknown perf on Android | Unlicense (code) + per-extractor + FFmpeg terms | Active upstream | **Not integrated.** No documented PoC proving necessity + Android packaging + license review + verified output. Bypassing protected content with it is prohibited. |
-| **Chaquopy** (Python-on-Android) | Could bundle Python; needs separate module | Not verified here | Python 3 + JNI; packaging; size; needs PoC | Large | Apache-2.0 + Python license + bundled libs | Active | **Not integrated.** No proof-of-concept demonstrating necessity/practicality + ABI + license + CI build; no compatible target without breaking baseline. |
-| **FFmpeg** | Not bundled; no verified Android binary provenance | Not verified | Not JNI in this app | Large binaries; build-flag dependent | LGPL/GPL depending on build; notices required | Active | **Not integrated.** No merge/convert feature implemented; no LGPL/GPL review; no verified binary; not bypassing DRM. |
+| **yt-dlp** via `youtubedl-android` 0.18.1 | **Integrated into the isolated `:media-extraction-poc` module** (dependency + `YtDlpPocEngine` + UI + unit tests; minSdk 24 verified from upstream). Runtime on a device not yet observed. **Not in `:app`.** | ships 4 ABIs upstream; device run pending | embedded Python bundled by the upstream AARs | unknown on device yet | **GPL-3.0** (wrapper) + Unlicense/per-extractor (yt-dlp) + FFmpeg/Python terms — see `THIRD_PARTY_LICENSE_AUDIT.md` | upstream active; version pinned | **PoC stage 1–2 done (code + CI build/tests); stages 3–4 (device runtime + live permitted download) pending.** Bypassing protected content with it remains prohibited. |
+| **Chaquopy** (Python-on-Android) | Not integrated; fallback if Approach A fails at runtime | Not verified | Python 3 + JNI; packaging; size | Large | Apache-2.0 + Python license + bundled libs | Active | **Not integrated.** Reserved as plan B; requires its own PoC + license review. |
+| **FFmpeg** | Bundled only inside the PoC's youtubedl-android `:ffmpeg` AAR (upstream provenance); **not bundled in `:app`** | upstream ships ABIs | Not JNI in `:app` | large (PoC only) | LGPL/GPL depending on build; notices required — **build flags unverified** | Active | **Used transitively by the PoC; LGPL/GPL review pending before any distribution beyond CI artifacts.** No merge feature in `:app`; DRM never bypassed. |
 | **media3 / okhttp** | In use (media3 1.11.1, okhttp 5.5.1) | AndroidX managed | no | small | Apache-2.0 | Active | **Integrated.** local playback + permitted transfers. |
+
+## Isolated extraction PoC (2026-12-02) — not an adapter claim
+
+`media-extraction-poc/` is a **separate Gradle module + separate APK** with a
+real yt-dlp engine (`YtDlpPocEngine` on youtubedl-android 0.18.1), a real
+direct-HTTP fallback, a Compose UI (analyze → qualities → download → progress →
+play) and JVM unit tests (Jackson parse→map pipeline, output-path parsing,
+router/validation matrix, engine contract). It is **not wired into `:app`**,
+does not change any row above, and grants **no `VERIFIED` status to any
+platform** — stage 4 (live permitted sample on a device) has not been run.
+See `../media-extraction-poc/README.md`.
 
 ## Tests
 
 - `DirectMediaAdapterTest`: canned HTTP (probe/mime/length/error/redirect-to-private) — UNIT (canned).
 - `AdapterRegistryTest`: recognition, short domains, no false `VERIFIED`, catalogue coverage — UNIT.
+- `media-extraction-poc` tests: Jackson 2.11.1 parse→map of a yt-dlp shaped payload, output-path parsing against a real temp filesystem, URL/router matrix, progress semantics, engine contract with a test-only mock — UNIT (no network).
 - **No test currently asserts a successful live download from any protected social platform.** A test that only asserts domain matching is explicitly NOT counted as success.
-- Cannot run a build/verify compilation in this session (no local Gradle build; no remote push allowed).
+- Build/test/lint verification runs in GitHub Actions on push; live device tests remain pending (no device in this environment).
 
 ## Correction (2026-12-01)
 
@@ -94,7 +104,11 @@ A protected platform is not universally impossible; "no official download API" �
 
 ## Honest summary
 
-- **NOT IMPLEMENTED** for every platform except `DirectMediaAdapter`.
+- **NOT IMPLEMENTED** for every platform except `DirectMediaAdapter` **in `:app`**.
 - `CatalogAdapter` = URL-ONLY, honestly not support.
 - **0 platforms VERIFIED.** `DirectMediaAdapter` = `LIMITED`.
+- The isolated `:media-extraction-poc` module now carries a **real yt-dlp
+  engine** (Approach A) with unit-tested mapping/routing and a full Compose
+  flow; it is a **separate APK**, unverified on a device, and changes no
+  platform status until a live permitted sample passes end-to-end.
 - Cannot satisfy "no runnable adapter left unimplemented" + "no claims without test" + "no bypassing protection" simultaneously; honesty wins. Real adapters are added where a permitted method exists and can be verified; others remain NOT IMPLEMENTED with precise reasons.

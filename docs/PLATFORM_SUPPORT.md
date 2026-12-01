@@ -14,6 +14,16 @@ Status vocabulary: `VERIFIED`, `LIMITED`, `EXPERIMENTAL`, `UNAVAILABLE`, `DISABL
 
 Direct media from a social platform's own CDN (for example a public `i.redd.it` image) is handled by the direct-media adapter because it is a direct file URL — this is **not** a claim that the parent platform is supported.
 
+### Isolated yt-dlp PoC (does not change this table)
+
+`media-extraction-poc/` is a **separate module/APK** containing a real yt-dlp
+engine (youtubedl-android 0.18.1), a direct-HTTP fallback and a Compose flow
+(analyze → qualities → download → progress → playback). It compiles and unit
+tests under GitHub Actions, but **no live permitted sample has been run on a
+device yet**, so **no row below changes** and **nothing becomes `VERIFIED`**.
+Platform/page-URL support in the shipped `:app` remains as listed. See
+`../media-extraction-poc/README.md` and `REAL_ADAPTER_AUDIT.md`.
+
 ## Global platforms
 
 | Platform | Status | Common URL patterns | Permitted access considered | Restrictions / reason |
