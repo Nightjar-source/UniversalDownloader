@@ -53,4 +53,4 @@ Reliable APK discovery uses `find app/build/outputs/apk/release -maxdepth 1 -nam
 
 ## Status of builds in this delivery
 
-The repository was created and pushed using the token the user explicitly authorised for this purpose. CI runs on GitHub Actions from the `main` push. Release signing requires the four secrets described above; no release is published until they are configured and a `v*` tag is pushed. Build/test results must be read from the Actions run linked in the final engineering report.
+The repository `Nightjar-source/UniversalDownloader` was created and pushed. **CI is green** (`Android CI` success: unit tests + lint + assembleDebug) and **the signed release succeeded** (`Android Signed Release` `v1.0.0`: unit tests + lint + signed `assembleRelease` + `apksigner verify` + GitHub Release). The four signing secrets are configured on the repo using the user's official keystore; nothing key-related is committed. See `docs/RELEASE_REPORT.md` for exact run/artifact/release URLs. The user-provided classic PAT was used only to create/push and configure the repo via API and was not stored; it must be revoked because it was pasted in chat.
