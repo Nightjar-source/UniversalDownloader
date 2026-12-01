@@ -18,7 +18,7 @@ object SafeFileNames {
             .replace(Regex("\\.{2,}"), "_")
             .replace(Regex("\\s+"), " ")
             .trim(' ', '.')
-        if (name.isEmpty()) name = fallback
+        if (name.isEmpty() || name.all { it == '_' || it == '.' || it == ' ' }) name = fallback
         if (name.uppercase(Locale.ROOT) in RESERVED) name = "_$name"
         if (name.length > MAX_LENGTH) name = name.substring(0, MAX_LENGTH).trimEnd()
         return name.ifEmpty { fallback }
