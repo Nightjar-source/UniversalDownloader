@@ -2,6 +2,11 @@ package com.universaldownloader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -51,10 +56,10 @@ fun AppRoot(
     BackHandler { container.mainViewModel.onBack() }
 
     val targets = listOf(
-        NavTarget(Route.HOME, androidx.compose.material.icons.Icons.Filled.Home, R.string.nav_home),
-        NavTarget(Route.DOWNLOADS, androidx.compose.material.icons.Icons.Filled.Download, R.string.nav_downloads),
-        NavTarget(Route.LIBRARY, androidx.compose.material.icons.Icons.Filled.VideoLibrary, R.string.nav_library),
-        NavTarget(Route.SETTINGS, androidx.compose.material.icons.Icons.Filled.Settings, R.string.nav_settings),
+        NavTarget(Route.HOME, Icons.Filled.Home, R.string.nav_home),
+        NavTarget(Route.DOWNLOADS, Icons.Filled.Download, R.string.nav_downloads),
+        NavTarget(Route.LIBRARY, Icons.Filled.VideoLibrary, R.string.nav_library),
+        NavTarget(Route.SETTINGS, Icons.Filled.Settings, R.string.nav_settings),
     )
 
     BoxWithConstraints(modifier.fillMaxSize()) {
