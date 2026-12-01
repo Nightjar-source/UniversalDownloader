@@ -73,6 +73,6 @@ Room, DataStore, app-specific files, search/filter, playback and file management
 
 ## Why not Navigation 3 / WorkManager / FFmpeg / yt-dlp
 
-- Navigation 3 APIs were not verifiable without a CI build on the audited toolchain; a small state-based router with `BackHandler` is used instead and documented as a deviation.
+- Navigation 3 APIs were not verifiable without a CI build on the audited toolchain; a small state-based router with `BackHandler` is used instead and documented as a deviation. Material 3 1.5.0 also no longer exposes `NavigationBarItem`/`NavigationRailItem`, so adaptive bars are composed from stable `Surface`/`Row`/`Column`/`clickable` primitives.
 - WorkManager is unnecessary for user-initiated foreground transfers at the audited target SDK; Room reconciliation plus a foreground service covers restart behaviour honestly.
 - FFmpeg and yt-dlp/Chaquopy require ABI, licence and packaging proof-of-concepts that have not been performed; adding them would contradict the compatibility and honesty rules.

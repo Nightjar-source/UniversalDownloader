@@ -4,7 +4,9 @@ import com.universaldownloader.core.database.DownloadDao
 import com.universaldownloader.core.database.DownloadEntity
 import com.universaldownloader.core.database.DownloadRepository
 import com.universaldownloader.core.model.AppError
+import com.universaldownloader.core.model.DownloadItem
 import com.universaldownloader.core.model.DownloadState
+import com.universaldownloader.core.model.MediaKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -59,23 +61,28 @@ class DownloadRepositoryTest {
         }
     }
 
-    private fun entity(
-        id: Long = 0L,
+    private fun item(
         url: String = "https://cdn.example.com/a.mp4",
         format: String = "direct",
         state: DownloadState = DownloadState.QUEUED,
-    ) = DownloadEntity(
-        id = id, sourceUrl = url, directUrl = url, title = "a.mp4",
-        formatId = format, mimeType = "video/mp4", kind = "VIDEO", state = state.name,
-        bytesDownloaded = 0L, totalBytes = 100L, filePath = null, errorCode = null,
-        createdAt = 1L, updatedAt = 1L, attempts = 0,
+        totalBytes: Long? = 100L,
+    ) = DownloadItem(
+        sourceUrl = url,
+        directUrl = url,
+        title = "a.mp4",
+        formatId = format,
+        mimeType = "video/mp4",
+        kind = MediaKind.VIDEO,
+        state = state,
+        totalBytes = totalBytes,
+        createdAt = 1L,
+        updatedAt = 1L,
     )
 
     @Test
     fun `duplicate detection matches url and format`() = runBlocking {
-        val dao = FakeDao()
-        val repo = DownloadRepository(dao)
-        repo.insert(entity())
+        val repo = DownloadRepository(FakeDao())
+        repo.insert(item())
         assertNotNull(repo.findDuplicate("https://cdn.example.com/a.mp4", "direct"))
         assertNull(repo.findDuplicate("https://cdn.example.com/a.mp4", "720p"))
         assertNull(repo.findDuplicate("https://cdn.example.com/b.mp4", "direct"))
@@ -85,19 +92,20 @@ class DownloadRepositoryTest {
     fun `entity and model round trip preserves state and error`() = runBlocking {
         val dao = FakeDao()
         val repo = DownloadRepository(dao)
-        val id = repo.insert(entity(state = DownloadState.FAILED))
+        val id = repo.insert(item(state = DownloadState.FAILED))
         dao.setState(id, DownloadState.FAILED.name, "network")
-        val item = repo.get(id)!!
-        assertEquals(DownloadState.FAILED, item.state)
-        assertEquals(AppError.Network, item.error)
+        val result = repo.get(id)!!
+        assertEquals(DownloadState.FAILED, result.state)
+        assertEquals(AppError.Network, result.error)
     }
 
     @Test
     fun `recovery marks interrupted items failed but keeps paused`() = runBlocking {
-        val dao = FakeDao()
-        val repo = DownloadRepository(dao)
-        val downloading = repo.insert(entity(state = DownloadState.DOWNLOADING))
-        val paused = repo.insert(entity(url = "https://cdn.example.com/b.mp4", state = DownloadState.PAUSED))
+        val repo = DownloadRepository(FakeDao())
+        val downloading = repo.insert(item(state = DownloadState.DOWNLOADING))
+        val paused = repo.insert(
+            item(url = "https://cdn.example.com/b.mp4", state = DownloadState.PAUSED)
+        )
 
         repo.recoverInterrupted()
 
@@ -108,9 +116,8 @@ class DownloadRepositoryTest {
 
     @Test
     fun `progress is null when total unknown`() = runBlocking {
-        val dao = FakeDao()
-        val repo = DownloadRepository(dao)
-        val id = repo.insert(entity().copy(totalBytes = null))
+        val repo = DownloadRepository(FakeDao())
+        val id = repo.insert(item(totalBytes = null))
         assertNull(repo.get(id)!!.progress)
     }
 }
