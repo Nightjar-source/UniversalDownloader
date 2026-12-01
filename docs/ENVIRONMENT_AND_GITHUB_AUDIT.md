@@ -25,7 +25,7 @@ Consequences:
 
 ## GitHub progress
 
-The user subsequently authorised use of the chat-supplied token. Repository `Nightjar-source/UniversalDownloader` was created and `main` pushed. CI runs were triggered; the first two failed at the Android SDK install step because `platforms;android-37` is not available from the GitHub-hosted runner's SDK repository (nor from the canary channel). This is a documented compatibility blocker for the strict compileSdk 37 parity requirement; see `REFERENCE_GRADLE_AUDIT.md` and the final report.
+The user subsequently authorised use of the chat-supplied token. Repository `Nightjar-source/UniversalDownloader` was created and `main` pushed. CI runs were triggered. Early failures were traced to the wrong SDK package id (`platforms;android-37`); the official Android CLI confirmed the correct ids are `platforms/android-37.0` and `build-tools/37.0.0`, which the workflows now install. Kotlin sources were migrated to AGP 9 built-in Kotlin per the official AGP 9 upgrade skill. See `REFERENCE_GRADLE_AUDIT.md` for the full evidence trail.
 
 ## What was produced without GitHub access
 

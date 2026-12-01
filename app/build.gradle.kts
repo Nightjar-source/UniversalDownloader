@@ -11,11 +11,7 @@ plugins {
 
 android {
     namespace = "com.universaldownloader"
-    // Committed default stays at the audited reference value (37). GitHub Actions
-    // passes -PciCompileSdk=36 because AGP 9 supports at most API 36.1 and the
-    // public SDK repository has no platforms;android-37 package.
-    compileSdk = providers.gradleProperty("ciCompileSdk").orNull?.toIntOrNull()
-        ?: libs.versions.compileSdk.get().toInt()
+    compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
         applicationId = "com.universaldownloader"

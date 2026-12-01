@@ -67,19 +67,19 @@ jobs:
           echo "ANDROID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
           echo "Keystore materialized outside workspace (path not printed to logs)."
 
-      - name: Install Android SDK platform 36 (AGP 9 maximum supported API)
+      - name: Install Android SDK platform 37.0
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          yes | "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest -PciCompileSdk=36 --stacktrace --no-daemon
+        run: ./gradlew testDebugUnitTest --stacktrace --no-daemon
 
       - name: Lint
-        run: ./gradlew lintDebug -PciCompileSdk=36 --stacktrace --no-daemon
+        run: ./gradlew lintDebug --stacktrace --no-daemon
 
       - name: Build signed release APK
-        run: ./gradlew assembleRelease -PciCompileSdk=36 --stacktrace --no-daemon
+        run: ./gradlew assembleRelease --stacktrace --no-daemon
 
       - name: Verify APK signature
         run: |
