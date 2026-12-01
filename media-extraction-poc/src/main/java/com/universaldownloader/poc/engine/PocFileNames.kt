@@ -14,9 +14,11 @@ object PocFileNames {
     fun sanitize(raw: String, fallback: String = "media"): String {
         val cleaned = raw
             .replace(forbidden, " ")
+            .replace("..", " ") // no path-traversal fragments
             .replace(Regex("""\s+"""), " ")
             .trim()
             .trim('.')
+            .trim()
         if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") return fallback
         return cleaned.take(80).trim().ifEmpty { fallback }
     }

@@ -110,7 +110,8 @@ object VideoInfoMapper {
      */
     fun sortFormats(formats: List<PocFormat>): List<PocFormat> =
         formats.sortedWith(
-            compareByDescending<PocFormat> { if (it.isAudioOnly) 1 else 0 }
+            // Ascending group key: playable video (0) first, audio-only (1) last.
+            compareBy<PocFormat> { if (it.isAudioOnly) 1 else 0 }
                 .thenByDescending { it.height }
                 .thenByDescending { it.fps }
                 .thenByDescending { it.tbrKbps }
