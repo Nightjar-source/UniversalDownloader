@@ -53,6 +53,7 @@ jobs:
           name: debug-apk
           path: |
             app/build/outputs/apk/debug/*.apk
+            media-extraction-poc/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
 
       - name: Upload test and lint reports
@@ -63,4 +64,6 @@ jobs:
           path: |
             app/build/reports/**
             app/build/test-results/**
+            media-extraction-poc/build/reports/**
+            media-extraction-poc/build/test-results/**
           if-no-files-found: warn
