@@ -31,9 +31,6 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * Persistent, user-initiated download engine.
@@ -130,7 +127,7 @@ class DownloadManager(
         scope.launch {
             val item = repository.get(id) ?: return@launch
             item.filePath?.let { File(it).delete() }
-            File(tempDir(), "$id.part").delete()
+            tempFile(id).delete()
             repository.delete(id)
         }
     }
@@ -187,7 +184,7 @@ class DownloadManager(
                 pauseSignals[id]?.await()
                 continue
             } catch (e: CancellationException) {
-                File(tempDir(), "$id.part").delete()
+                tempFile(id).delete()
                 repository.update(
                     repository.get(id)?.copy(
                         state = DownloadState.CANCELLED,
@@ -244,7 +241,7 @@ class DownloadManager(
             if (declared != null && declared > free) throw AppErrorException(AppError.LowStorage)
             if (declared != null && declared > maxBytes) throw AppErrorException(AppError.Oversize)
 
-            val temp = File(tempDir(), "${item.id}.part")
+            val temp = tempFile(item.id)
             if (!append && temp.exists()) temp.delete()
             val out = FileOutputStream(temp, append)
             var bytes = expectedStart
@@ -325,14 +322,29 @@ class DownloadManager(
         }
     }
 
+    /**
+     * Atomic same-filesystem rename where the platform allows it, with a
+     * copy+delete fallback. minSdk 24 -> no java.nio.file.Files (API 26).
+     */
     private fun atomicMove(source: File, target: File) {
+        if (target.exists() && !target.delete() && target.exists()) {
+            throw IOException("unable to replace target")
+        }
+        if (source.renameTo(target)) return
+        // Fallback: copy to a sibling temp name then rename to keep it atomic.
+        val sibling = File(target.parentFile, target.name + ".incoming")
         try {
-            Files.move(
-                source.toPath(), target.toPath(),
-                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE
-            )
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            source.inputStream().use { input ->
+                sibling.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (!sibling.renameTo(target)) {
+                source.copyTo(target, overwrite = true)
+                sibling.delete()
+            }
+            source.delete()
+        } catch (e: IOException) {
+            sibling.delete()
+            throw e
         }
     }
 
@@ -347,7 +359,7 @@ class DownloadManager(
         )
     }
 
-    fun tempDir(): File = File(context.cacheDir, "downloads").apply { mkdirs() }
+    fun tempFile(id: Long): File = File(destDir(), ".$id.part")
 
     fun destDir(): File = context.getExternalFilesDir("Downloads")?.apply { mkdirs() }
         ?: File(context.filesDir, "Downloads").apply { mkdirs() }
