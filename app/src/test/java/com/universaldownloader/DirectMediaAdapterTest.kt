@@ -34,7 +34,7 @@ class DirectMediaAdapterTest {
                 if (target != request.url) header("Location", target.toString())
                 if (code == 206) header("Content-Range", "bytes 0-0/$contentLength")
             }
-            .body("x".toResponseBody(mime.toMediaTypeOrNull()))
+            .body("x".repeat(contentLength.toInt()).toResponseBody(mime.toMediaTypeOrNull()))
             .build()
     }.build()
 

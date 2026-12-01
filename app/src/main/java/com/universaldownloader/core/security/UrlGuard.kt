@@ -25,6 +25,12 @@ object UrlGuard {
         val input = rawInput.trim()
         if (input.isEmpty() || input.length > MAX_URL_LENGTH) throw AppErrorException(AppError.InvalidHost)
 
+        if (input.contains("://")) {
+            val rawScheme = input.substringBefore("://").lowercase(Locale.ROOT).trim()
+            if (rawScheme != "http" && rawScheme != "https") {
+                throw AppErrorException(AppError.UnsupportedScheme)
+            }
+        }
         val withScheme = if (input.contains("://")) input else "https://$input"
         val url = withScheme.toHttpUrlOrNull() ?: throw AppErrorException(AppError.InvalidHost)
         val scheme = url.scheme.lowercase(Locale.ROOT)
@@ -73,7 +79,7 @@ object UrlGuard {
                     (b[0] == 192.toByte() && b[1] == 168.toByte()) ||
                     (b[0] == 169.toByte() && b[1] == 254.toByte()) ||
                     (b[0] == 100.toByte() && b[1] in 64..127) ||
-                    b[0] >= 224.toByte()
+                    (b[0].toInt() and 0xFF) >= 224
             }
             is Inet6Address -> {
                 val b = address.address

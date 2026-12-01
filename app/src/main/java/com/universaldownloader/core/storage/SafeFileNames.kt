@@ -15,6 +15,7 @@ object SafeFileNames {
         var name = raw.trim()
             .replace('\u0000', ' ')
             .replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), "_")
+            .replace(Regex("\\.{2,}"), "_")
             .replace(Regex("\\s+"), " ")
             .trim(' ', '.')
         if (name.isEmpty()) name = fallback
