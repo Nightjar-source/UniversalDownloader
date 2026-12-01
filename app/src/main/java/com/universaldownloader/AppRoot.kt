@@ -112,9 +112,16 @@ fun AppRoot(
 
 @Composable
 private fun CompactNavigationBar(targets: List<NavTarget>, current: Route, main: MainViewModel) {
+    // Material 3 Expressive floating navigation bar: detached, rounded, elevated,
+    // inset-safe, with side + bottom margins rather than a flush full-width bar.
     Surface(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
-        tonalElevation = 3.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

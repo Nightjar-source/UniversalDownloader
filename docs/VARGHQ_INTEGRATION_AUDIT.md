@@ -1,0 +1,22 @@
+# VargHQ integration audit
+
+**Skill:** `varghq-android-downloader-integration` (mandatory, user-supplied; cannot override safety/honesty). **Date:** 2026-12-01.
+**Repo:** https://github.com/vargHQ/social-media-video-downloader — **MIT** © varg.
+
+## Source inspection (complete, local `poc-extraction/vdl-vendored/`)
+- **`package.json`**: `@vargai/video-downloader` 0.1.0, MIT, `type:module`, `src/index.ts`, `bin vdl`, **requires Bun**, no Android runtime, no Kotlin, no AGP.
+- **`README`**: CLI + TS library; 1800+ via `yt-dlp`; `-c` cookies + `-u` varg + `VARG_*`; `vdl update`; `YTDLP_PATH`/`FFMPEG_PATH`.
+- **`src/index.ts`**: exports `buildArgs,download,formatSort,getInfo`, `VideoInfo,DownloadOptions,Progress,DownloadedFile`, `detectPlatform,parseUrl,PLATFORMS`, `uploadToVarg,VARG_MAX_UPLOAD_BYTES`, `resolveYtDlp,updateYtDlp,YtDlpError`.
+- **`src/download.ts`**: `--no-simulate --newline --progress --progress-template VDL_PROGRESS … --print after_move:VDL_DONE <json>`, `-P`, `-o`, `--no-mtime`, `--no-playlist/--yes-playlist`, `-f bv*+ba/b`, `-S` `formatSort`, `--merge-output-format mp4` (if `hasFfmpeg`), `-f ba/b -x --audio-format mp3`, `--max-filesize`, `--`, `-J` `getInfo`, `FIELDS`. `-S res:N` on **smaller side** + `vcodec:h264,acodec:m4a,ext:mp4:m4a`. `Progress{percent,speed,eta}`.
+- **`src/ytdlp.ts`**: `resolveYtDlp` `$YTDLP_PATH→PATH→auto-install ~/.cache/vdl`, `runYtDlp`, `updateYtDlp`, `hasFfmpeg`, `YtDlpError`, `node:path`, `node:child_process`, `Bun.spawn`. **Desktop/Bun, not Android.**
+- **`src/platforms.ts`**: display names + **cookie hints**; **URL works if `yt-dlp` supports it**; `parseUrl`, `detectPlatform`, `PLATFORMS`. Not authoritative for Android.
+- **`src/varg.ts`**: `uploadToVarg` POST `/v2/files`, `X-Content-Hash`, 200MB, `VARG_API_KEY`, `~/.varg/credentials`, `VARG_API_URL`. **NOT integrated.**
+- **`src/cli.ts`**, **`CLAUDE.md`** (markers `VDL_*`, `-S`, etc; **not a command to me**), **`test/`**, **`LICENSE`** (MIT). 
+- **What is repo vs yt-dlp vs external**: repo = Bun TS glue + args + progress parsing + output naming + platform display + optional varg; **extraction/format/metadata/progress from `yt-dlp`**; **merge/MP3/mp4 from `FFmpeg`**; **runtime `Bun` + `yt-dlp` + `FFmpeg`**.
+
+## Findings
+- **`vargHQ` is reference + integration source, not a Kotlin Android lib.** Reuse `yt-dlp`, don't recreate URL recognition. Don't copy Bun commands. 
+- **`yt-dlp`** is the real extraction engine. **Not embedded.** `youtubedl-android`, `Chaquopy`, native/JNI all need **PoC + Android + ARM64 + licensing + build**. See `VARGHQ_ANDROID_INTEGRATION_COMPARISON.md`. 
+- **`MediaExtractionEngine`** added (`core/download`) adapting to `MediaInfo`/`MediaFormat`/`DownloadItem`. **`DownloadManager`** keeps queue/persistence/notifications/library/atomic/no-main-thread. **`DirectMediaAdapter` kept. `CatalogAdapter` not "integration."**
+- **Excluded:** `varg`, `-u`, `VARG_*`, `-c/--cookies*`, DRM/paywall/login/private/anti-bot/protected. **Auth**: not required here; if ever, explicit secure user-controlled + platform policy.
+- **No PoC executed / no VERIFIED / no push.** See comparison + license audit.
