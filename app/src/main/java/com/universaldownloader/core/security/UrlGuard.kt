@@ -87,8 +87,9 @@ object UrlGuard {
 
 /** DNS wrapper that fails resolution when any resolved address is private/loopback. */
 object SafeDns : Dns {
-    override fun resolve(hostname: String): List<InetAddress> {
-        val resolved = Dns.SYSTEM.resolve(hostname)
+    // OkHttp 5 renamed Dns.resolve to Dns.lookup.
+    override fun lookup(hostname: String): List<InetAddress> {
+        val resolved = Dns.SYSTEM.lookup(hostname)
         if (resolved.isEmpty()) throw java.net.UnknownHostException("No address for host")
         if (resolved.any { UrlGuard.isUnsafeAddress(it) }) {
             throw java.net.UnknownHostException("Blocked address for host")

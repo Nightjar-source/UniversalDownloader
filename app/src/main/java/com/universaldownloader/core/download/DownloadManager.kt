@@ -98,7 +98,7 @@ class DownloadManager(
             totalBytes = format.contentLength,
         )
         val id = repository.insert(item)
-        launch item@ id
+        launch(id)
         return Outcome.Success(item.copy(id = id))
     }
 

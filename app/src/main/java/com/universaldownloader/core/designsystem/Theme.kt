@@ -13,10 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import com.universaldownloader.core.model.AppSettings
 import com.universaldownloader.core.model.ThemeMode
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 
 @Composable
-fun AppTheme(settings: StateFlow<AppSettings>, content: @Composable () -> Unit) {
+fun AppTheme(settings: Flow<AppSettings>, content: @Composable () -> Unit) {
     val current by settings.collectAsState(AppSettings())
     val systemDark = isSystemInDarkTheme()
     val dark = when (current.theme) {

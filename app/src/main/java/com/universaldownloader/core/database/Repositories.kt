@@ -23,16 +23,7 @@ class DownloadRepository(private val dao: DownloadDao) {
 
     /** On app start, interrupted work is marked FAILED so the user can retry explicitly. */
     suspend fun recoverInterrupted() {
-        val active = setOf(
-            DownloadState.RESOLVING.name,
-            DownloadState.DOWNLOADING.name,
-            DownloadState.MERGING.name
-        )
-        dao.observeAll().map { list ->
-            list.filter { it.state in active }
-        }.let { flow ->
-            kotlinx.coroutines.flow.first(flow)
-        }.forEach { entity ->
+        dao.findInterrupted().forEach { entity ->
             dao.setState(
                 entity.id,
                 DownloadState.FAILED.name,

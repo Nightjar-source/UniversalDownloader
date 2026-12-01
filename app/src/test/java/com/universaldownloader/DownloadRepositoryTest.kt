@@ -23,6 +23,10 @@ class DownloadRepositoryTest {
 
         override suspend fun findById(id: Long) = store.value.firstOrNull { it.id == id }
 
+        override suspend fun findInterrupted() = store.value.filter {
+            it.state in setOf("RESOLVING", "DOWNLOADING", "MERGING")
+        }
+
         override suspend fun findDuplicate(url: String, formatId: String) =
             store.value.firstOrNull { it.sourceUrl == url && it.formatId == formatId }
 

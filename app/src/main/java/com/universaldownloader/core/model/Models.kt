@@ -62,7 +62,7 @@ data class DownloadItem(
 }
 
 data class LibraryItem(
-    val id: Long,
+    val id: Long = 0L,
     val title: String,
     val filePath: String,
     val mimeType: String,

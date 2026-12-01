@@ -1,7 +1,6 @@
 package com.universaldownloader.core.designsystem
 
 import java.util.Locale
-import kotlin.math.roundToLong
 
 fun formatBytes(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
@@ -29,4 +28,4 @@ fun formatDuration(seconds: Long): String {
 
 fun formatSpeed(bytesPerSecond: Long): String = "${formatBytes(bytesPerSecond)}/s"
 
-fun formatEta(seconds: Long): String = formatDuration(seconds.roundToLong())
+fun formatEta(seconds: Long): String = formatDuration(seconds)

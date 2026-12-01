@@ -16,6 +16,9 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE id = :id")
     suspend fun findById(id: Long): DownloadEntity?
 
+    @Query("SELECT * FROM downloads WHERE state IN ('RESOLVING','DOWNLOADING','MERGING')")
+    suspend fun findInterrupted(): List<DownloadEntity>
+
     @Query("SELECT * FROM downloads WHERE sourceUrl = :url AND formatId = :formatId LIMIT 1")
     suspend fun findDuplicate(url: String, formatId: String): DownloadEntity?
 
