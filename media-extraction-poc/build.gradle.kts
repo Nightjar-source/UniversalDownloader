@@ -80,4 +80,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Test-only Jackson at the exact version the engine's POM ships, so the
+    // parse→map tests exercise the real deserialization path.
+    testImplementation(libs.jackson.databind)
 }
