@@ -59,7 +59,10 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           KEYSTORE_PATH="$RUNNER_TEMP/release-keystore.jks"
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+          CLEAN_B64=$(printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n')
+          if [ -z "$CLEAN_B64" ]; then echo "::error::ANDROID_KEYSTORE_BASE64 is empty after trimming"; exit 1; fi
+          printf '%s' "$CLEAN_B64" | base64 --decode --ignore-garbage > "$KEYSTORE_PATH"
+          if [ ! -s "$KEYSTORE_PATH" ]; then echo "::error::decoded keystore is empty"; exit 1; fi
           chmod 600 "$KEYSTORE_PATH"
           echo "ANDROID_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
