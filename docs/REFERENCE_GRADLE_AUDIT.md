@@ -59,6 +59,19 @@ The reference root `build.gradle.kts` contains comments claiming:
 
 The catalog resolves those aliases to **Kotlin 2.4.20**, **Compose MP 1.13.0-rc01** and **AGP 9.1.0**. Gradle resolves the catalog, not comments, so this project mirrors the catalog values. No version was upgraded or invented.
 
+### Official AGP 9 verification (2026-12-01)
+
+Verified with the official `android-cli` skill and the AGP 9 upgrade skill's bundled **AGP 9.0 release notes**:
+
+- "The maximum API level that Android Gradle plugin 9.0 supports is API level 36.1."
+- "`org.jetbrains.kotlin.android` plugin is not compatible with the new DSL" — AGP 9 enables built-in Kotlin by default.
+- KSP must be at least `2.3.6` for AGP 9 (this project uses `2.3.14`).
+- Default SDK Build Tools is `36.0.0`; minimum Gradle is `9.1.0`; minimum JDK is `17`.
+
+Also verified against Google's official SDK repository XML (`repository2-1.xml`): the highest published platform package is `platforms;android-36`; `platforms;android-37` does not exist publicly (confirmed in CI: `Warning: Failed to find package 'platforms;android-37'`, including with `--channel=3`).
+
+**Resolution:** the committed default remains `compileSdk = 37` (full reference parity), but GitHub Actions passes `-PciCompileSdk=36` so builds use the highest API level AGP 9 actually supports. This is a documented build-environment adaptation, not a change to the reference baseline. The `org.jetbrains.kotlin.android` plugin was removed in favour of AGP 9 built-in Kotlin, exactly as the official migration guide requires. `app/build.gradle.kts` retains the same `kotlin { compilerOptions { jvmTarget = JVM_21 } }` form used by the reference's `androidApp` module.
+
 ### Rules honoured
 
 - No reference application source code, package id, signing key, credential or machine-specific path was copied.

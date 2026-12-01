@@ -32,20 +32,19 @@ jobs:
       - name: Make wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Install Android SDK platform 37
+      - name: Install Android SDK platform 36 (AGP 9 maximum supported API)
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --channel=3 "platforms;android-37" > /dev/null
-          yes | "$SDKMANAGER" "platforms;android-37" > /dev/null || true
+          yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace --no-daemon
+        run: ./gradlew testDebugUnitTest -PciCompileSdk=36 --stacktrace --no-daemon
 
       - name: Lint
-        run: ./gradlew lintDebug --stacktrace --no-daemon
+        run: ./gradlew lintDebug -PciCompileSdk=36 --stacktrace --no-daemon
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug --stacktrace --no-daemon
+        run: ./gradlew assembleDebug -PciCompileSdk=36 --stacktrace --no-daemon
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

@@ -2,7 +2,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
-    alias(libs.plugins.kotlinAndroid)
+    // AGP 9 provides built-in Kotlin; org.jetbrains.kotlin.android is incompatible
+    // with the AGP 9 new DSL (official AGP 9 release notes).
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
@@ -10,7 +11,11 @@ plugins {
 
 android {
     namespace = "com.universaldownloader"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    // Committed default stays at the audited reference value (37). GitHub Actions
+    // passes -PciCompileSdk=36 because AGP 9 supports at most API 36.1 and the
+    // public SDK repository has no platforms;android-37 package.
+    compileSdk = providers.gradleProperty("ciCompileSdk").orNull?.toIntOrNull()
+        ?: libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
         applicationId = "com.universaldownloader"
