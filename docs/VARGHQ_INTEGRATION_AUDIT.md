@@ -1,6 +1,6 @@
 # VargHQ integration audit
 
-**Skill:** `varghq-android-downloader-integration` (mandatory, user-supplied; cannot override safety/honesty). **Date:** 2026-12-01.
+**Skill:** `varghq-android-downloader-integration` (mandatory, user-supplied; cannot override safety/honesty). **Date:** 2026-12-01 (updated 2026-12-02).
 **Repo:** https://github.com/vargHQ/social-media-video-downloader — **MIT** © varg.
 
 ## Source inspection (complete, local `poc-extraction/vdl-vendored/`)
@@ -16,7 +16,11 @@
 
 ## Findings
 - **`vargHQ` is reference + integration source, not a Kotlin Android lib.** Reuse `yt-dlp`, don't recreate URL recognition. Don't copy Bun commands. 
-- **`yt-dlp`** is the real extraction engine. **Not embedded.** `youtubedl-android`, `Chaquopy`, native/JNI all need **PoC + Android + ARM64 + licensing + build**. See `VARGHQ_ANDROID_INTEGRATION_COMPARISON.md`. 
+- **`yt-dlp`** is the real extraction engine. **Now embedded in the isolated `:media-extraction-poc` module** via `io.github.junkfood02.youtubedl-android:library|ffmpeg:0.18.1` (Approach A; coordinates/version/API verified from upstream source and Maven Central). `Chaquopy`/native-JNI remain unused fallbacks. See `VARGHQ_ANDROID_INTEGRATION_COMPARISON.md`. **Not in `:app`.**
 - **`MediaExtractionEngine`** added (`core/download`) adapting to `MediaInfo`/`MediaFormat`/`DownloadItem`. **`DownloadManager`** keeps queue/persistence/notifications/library/atomic/no-main-thread. **`DirectMediaAdapter` kept. `CatalogAdapter` not "integration."**
 - **Excluded:** `varg`, `-u`, `VARG_*`, `-c/--cookies*`, DRM/paywall/login/private/anti-bot/protected. **Auth**: not required here; if ever, explicit secure user-controlled + platform policy.
-- **No PoC executed / no VERIFIED / no push.** See comparison + license audit.
+- **PoC status (2026-12-02):** `media-extraction-poc/` compiles, passes its
+  33 unit tests, lints and assembles its APK in GitHub Actions run
+  `46752575952` (commit `2602821`; 65 tests total, 0 failures). **No live
+  device run yet → no `VERIFIED`, no platform status change.** See comparison +
+  license audit.

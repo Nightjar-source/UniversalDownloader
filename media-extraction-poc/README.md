@@ -39,14 +39,18 @@ one question with evidence:
 
 ## Stages — kept strictly separate (honest status)
 
-1. **Kotlin code + engine wiring + unit tests** — implemented in this module.
+1. **Kotlin code + engine wiring + unit tests** — DONE in this module.
    *Unit tests are not a live download.*
-2. **Build (compile / unit tests / lint)** — executed by GitHub Actions only
-   (no local Gradle builds in this environment). Status of the introducing
-   commit: see the **Actions** tab for this repository; the CI workflow builds
-   and tests `:media-extraction-poc` alongside `:app`.
+2. **Build (compile / unit tests / lint)** — **VERIFIED by GitHub Actions run
+   [`46752575952`](https://github.com/Nightjar-source/UniversalDownloader/actions/runs/46752575952)**
+   on commit `2602821` (2026-12-02): `compileDebugKotlin` ✓,
+   `testDebugUnitTest` ✓ (**65 tests, 0 failures** — 32 in `:app` + **33 in
+   this module**), `lintDebug` ✓, `assembleDebug` ✓ (both APKs built; the PoC
+   APK carries the bundled Python/yt-dlp/FFmpeg runtime — debug artifact ≈
+   239 MB for both APKs). No local Gradle build was used.
 3. **`yt-dlp` Android compatibility at runtime** — dependency + packaging are
-   in place; actual behavior on a device (init, `--dump-json`, progress parsing,
+   in place and compile cleanly on the AGP 9 / Kotlin 2.4 / compileSdk 37
+   baseline; actual behavior on a device (init, `--dump-json`, progress parsing,
    merge) is **not yet observed** here.
 4. **Live permitted public sample → download → Media3 playback on a device**
    — **not executed**; requires a device and network. This is a *pending test*,

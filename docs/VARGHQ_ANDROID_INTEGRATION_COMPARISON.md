@@ -21,11 +21,12 @@ an Android-safe runner.
    `media-extraction-poc/` (`YtDlpPocEngine`, `DirectHttpPocEngine`,
    `VideoInfoMapper`, `YtDlpOutputParser`, `EngineRouter`, `PocViewModel`,
    `PocScreen`, 5 test classes). The mock engine lives in `src/test` only.
-2. **Build (compile / unit tests / lint)** — executed by GitHub Actions on
-   every push (no local Gradle builds in this environment); see the Actions
-   tab for the run status of the current commit.
+2. **Build (compile / unit tests / lint)** — **VERIFIED** by GitHub Actions run
+   `46752575952` (commit `2602821`, 2026-12-02): 65 tests, 0 failures (33 of
+   them PoC tests incl. the Jackson parse→map pipeline), lint clean, both APKs
+   assembled on the AGP 9 / Kotlin 2.4 / compileSdk 37 / JDK 21 baseline.
 3. **`yt-dlp` runtime compatibility on Android** — packaging prerequisites
-   implemented (`jniLibs.useLegacyPackaging=true` for the bundled runtime,
+   implemented and **compiling** (`jniLibs.useLegacyPackaging=true`,
    `minSdk 24` match verified). Actual init/`--dump-json`/progress/merge
    behavior on a device: **pending**.
 4. **Live permitted public sample → download → playback** — **pending a

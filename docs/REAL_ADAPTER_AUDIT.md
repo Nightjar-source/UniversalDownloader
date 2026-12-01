@@ -85,9 +85,11 @@
 real yt-dlp engine (`YtDlpPocEngine` on youtubedl-android 0.18.1), a real
 direct-HTTP fallback, a Compose UI (analyze → qualities → download → progress →
 play) and JVM unit tests (Jackson parse→map pipeline, output-path parsing,
-router/validation matrix, engine contract). It is **not wired into `:app`**,
-does not change any row above, and grants **no `VERIFIED` status to any
-platform** — stage 4 (live permitted sample on a device) has not been run.
+router/validation matrix, engine contract). **Build + tests + lint VERIFIED**
+by GitHub Actions run `46752575952` (commit `2602821`): 65 tests, 0 failures
+(33 PoC tests), both APKs assembled. It is **not wired into `:app`**, does not
+change any row above, and grants **no `VERIFIED` status to any platform** —
+stage 4 (live permitted sample on a device) has not been run.
 See `../media-extraction-poc/README.md`.
 
 ## Tests
