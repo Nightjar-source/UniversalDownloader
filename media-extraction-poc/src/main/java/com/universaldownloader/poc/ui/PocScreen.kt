@@ -6,15 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,10 +27,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,12 +62,17 @@ import java.util.Locale
 fun PocScreen(viewModel: PocViewModel) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var exoPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
+    var previewPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
+
     DisposableEffect(Unit) {
         onDispose {
             exoPlayer?.release()
             exoPlayer = null
+            previewPlayer?.release()
+            previewPlayer = null
         }
     }
     LaunchedEffect(state.phase) {
@@ -78,14 +82,47 @@ fun PocScreen(viewModel: PocViewModel) {
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme()) {
-        Scaffold { innerPadding ->
+    // Immediate, real-status notifications (no fabricated messages).
+    LaunchedEffect(state.error) {
+        state.error?.let { message ->
+            snackbarHostState.showSnackbar("Error: ${message.take(160)}")
+        }
+    }
+    LaunchedEffect(state.phase) {
+        if (state.phase == PocViewModel.Phase.DONE) {
+            snackbarHostState.showSnackbar("Download complete — file saved")
+        }
+    }
+    LaunchedEffect(state.engineInitError) {
+        state.engineInitError?.let { message ->
+            snackbarHostState.showSnackbar("Engine init: ${message.take(120)}")
+        }
+    }
+
+    // Inline video preview from the engine-reported direct URL, BEFORE download.
+    // Only shown when the engine actually exposes a playable http(s) URL.
+    val previewUrl = state.info?.formats
+        ?.firstOrNull { it.id == state.selectedFormatId }
+        ?.directUrl
+    LaunchedEffect(previewUrl) {
+        previewPlayer?.release()
+        previewPlayer = null
+        if (state.phase == PocViewModel.Phase.READY && previewUrl != null) {
+            previewPlayer = ExoPlayer.Builder(context).build().also { player ->
+                player.setMediaItem(MediaItem.fromUri(previewUrl))
+                player.prepare()
+                player.playWhenReady = false // user starts playback from controls
+            }
+        }
+    }
+
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .consumeWindowInsets(innerPadding)
+                    // Single IME application, placed BEFORE verticalScroll.
                     .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -177,6 +214,13 @@ fun PocScreen(viewModel: PocViewModel) {
                     ) {
                         Text("Download")
                     }
+                    previewPlayer?.let { player ->
+                        Text(
+                            text = "Preview (from engine's direct URL)",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        PlayerViewContainer(player)
+                    }
                 }
 
                 if (state.phase == PocViewModel.Phase.DOWNLOADING) {
@@ -232,8 +276,7 @@ fun PocScreen(viewModel: PocViewModel) {
                 StatusLine(
                     "Engine: yt-dlp ${if (state.ytDlpReady) "ready" else "unavailable"}" +
                         " · downloads: ${viewModel.destinationDir.absolutePath}",
-                )
-            }
+            )
         }
     }
 }

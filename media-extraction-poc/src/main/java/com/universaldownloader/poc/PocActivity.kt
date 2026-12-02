@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.universaldownloader.poc.ui.PocScreen
+import com.universaldownloader.poc.ui.PocTheme
 import com.universaldownloader.poc.ui.PocViewModel
 
 /**
@@ -17,8 +18,10 @@ class PocActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            val viewModel: PocViewModel = viewModel()
-            PocScreen(viewModel)
+            PocTheme {
+                val viewModel: PocViewModel = viewModel()
+                PocScreen(viewModel)
+            }
         }
     }
 }
