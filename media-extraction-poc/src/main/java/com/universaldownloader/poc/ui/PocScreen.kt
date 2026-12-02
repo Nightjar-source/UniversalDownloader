@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -28,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -130,7 +133,7 @@ fun PocScreen(viewModel: PocViewModel) {
             ) {
                 Text(
                     text = "Media Extraction PoC",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 EngineStatusRow(state)
@@ -171,11 +174,17 @@ fun PocScreen(viewModel: PocViewModel) {
                 }
 
                 state.error?.let { message ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
                             Text(
                                 text = message,
-                                color = MaterialTheme.colorScheme.error,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             TextButton(onClick = viewModel::clearError) {
@@ -207,12 +216,15 @@ fun PocScreen(viewModel: PocViewModel) {
                 }
 
                 if (state.phase == PocViewModel.Phase.READY) {
+                    // Primary action: filled button with expressive size contrast.
                     Button(
                         onClick = viewModel::download,
                         enabled = state.selectedFormatId != null,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
                     ) {
-                        Text("Download")
+                        Text("Download", style = MaterialTheme.typography.titleMedium)
                     }
                     previewPlayer?.let { player ->
                         Text(
@@ -233,8 +245,14 @@ fun PocScreen(viewModel: PocViewModel) {
 
                 if (state.phase == PocViewModel.Phase.DONE) {
                     state.downloadedFile?.let { file ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Saved", style = MaterialTheme.typography.labelMedium)
                                 Text(
                                     text = file.absolutePath,
@@ -322,9 +340,15 @@ private fun MediaCard(
     selectedFormatId: String?,
     onSelectFormat: (String) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
         Column(
-            Modifier.padding(12.dp),
+            Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -334,7 +358,7 @@ private fun MediaCard(
                         contentDescription = "Thumbnail",
                         modifier = Modifier
                             .size(120.dp)
-                            .heightIn(max = 120.dp),
+                            .clip(MaterialTheme.shapes.medium),
                     )
                     thumbnailLoading -> Box(
                         Modifier
@@ -424,18 +448,28 @@ private fun ProgressCard(
     etaSeconds: Long?,
     onCancel: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
         Column(
-            Modifier.padding(12.dp),
+            Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (percent == null) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
                 Text("Downloading… (progress not yet reported)", style = MaterialTheme.typography.bodySmall)
             } else {
                 LinearProgressIndicator(
                     progress = { (percent / 100f).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 )
                 val eta = etaSeconds?.let { " · ETA ${formatDuration(it.toInt())}" } ?: ""
                 Text(
@@ -452,17 +486,27 @@ private fun ProgressCard(
 
 @Composable
 private fun PlayerViewContainer(player: ExoPlayer) {
-    androidx.compose.ui.viewinterop.AndroidView(
-        factory = { viewContext ->
-            PlayerView(viewContext).apply {
-                this.player = player
-                useController = true
-            }
-        },
+    // Semantic containment for the video surface: tonal role + M3 shape,
+    // not a raw rectangular block over the content.
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(240.dp),
-    )
+            .clip(MaterialTheme.shapes.large),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    this.player = player
+                    useController = true
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp),
+        )
+    }
 }
 
 private fun formatDuration(seconds: Int): String {

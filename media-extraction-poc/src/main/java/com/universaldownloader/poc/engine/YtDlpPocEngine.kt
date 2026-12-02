@@ -1,6 +1,7 @@
 package com.universaldownloader.poc.engine
 
 import android.content.Context
+import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -45,6 +46,9 @@ class YtDlpPocEngine(private val context: Context) : PocExtractionEngine {
     suspend fun initialize(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             FFmpeg.getInstance().init(context)
+            // Official upstream order: init aria2c too, then pass
+            // `--downloader libaria2c.so` in each download request.
+            Aria2c.getInstance().init(context)
             YoutubeDL.getInstance().init(context)
             isAvailable = true
         }
@@ -102,6 +106,9 @@ class YtDlpPocEngine(private val context: Context) : PocExtractionEngine {
                 // Keep the file's own timestamps; force line-based progress so
                 // the upstream parser's regex (`[download] … ETA m:s`) matches.
                 addOption("--no-mtime")
+                // aria2c is permitted here: it is only a faster transport for
+                // the same public URL. No credentials, cookies or bypass.
+                addOption("--downloader", "libaria2c.so")
                 addOption("--newline")
                 addOption("--progress")
                 // after_move marker (same idea as vargHQ's after_move:VDL_DONE).

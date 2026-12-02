@@ -78,6 +78,9 @@ dependencies {
     // docs/THIRD_PARTY_LICENSE_AUDIT.md.
     implementation(libs.youtubedl.android.library)
     implementation(libs.youtubedl.android.ffmpeg)
+    // Optional external downloader (official upstream README). Initialized and
+    // actually used in YtDlpPocEngine, not dead weight.
+    implementation(libs.youtubedl.android.aria2c)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

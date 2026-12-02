@@ -101,6 +101,10 @@ jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", ver
 # from the upstream README and Maven Central metadata on 2026-12-02).
 youtubedl-android-library = { module = "io.github.junkfood02.youtubedl-android:library", version.ref = "youtubedl-android" }
 youtubedl-android-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", version.ref = "youtubedl-android" }
+# aria2c 0.18.1 verified present on Maven Central (2026-12-03). AAR contains
+# libaria2c.so for all 4 ABIs and com.yausername.aria2c.Aria2c; official README:
+# init Aria2c + pass `--downloader libaria2c.so`. GPL-2.0 (aria2) - PoC only.
+youtubedl-android-aria2c = { module = "io.github.junkfood02.youtubedl-android:aria2c", version.ref = "youtubedl-android" }
 # Instrumented test dependencies (versions provenance: Google Maven metadata,
 # 2026-12-02). androidTest only — never shipped.
 androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-junit" }
