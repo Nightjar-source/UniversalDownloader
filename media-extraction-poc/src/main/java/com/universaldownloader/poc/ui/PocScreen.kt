@@ -104,7 +104,7 @@ fun PocScreen(viewModel: PocViewModel) {
     val previewUrl = state.info?.formats
         ?.firstOrNull { it.id == state.selectedFormatId }
         ?.directUrl
-    LaunchedEffect(previewUrl) {
+    LaunchedEffect(previewUrl, state.phase) {
         previewPlayer?.release()
         previewPlayer = null
         if (state.phase == PocViewModel.Phase.READY && previewUrl != null) {
