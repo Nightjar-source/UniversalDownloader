@@ -131,11 +131,16 @@ class YtDlpRuntimeInstrumentedTest {
 
     companion object {
         /**
-         * Direct public MP4 (Google sample bucket) — a plain file URL with no
-         * account, no DRM, no paywall, no anti-bot. Permitted for automated
-         * testing; NOT a social-platform URL.
+         * Direct public MP4 test file (Big Buck Bunny clip from
+         * test-videos.co.uk — openly licensed sample, ~1 MB, 10 s) — a plain
+         * file URL with no account, no DRM, no paywall, no anti-bot.
+         * Permitted for automated testing; NOT a social-platform URL.
+         * (The previously used Google gtv-videos-bucket URL now returns
+         * HTTP 403 from all networks, verified 2026-12-02 — replaced.)
+         * HEAD-checked 200 on 2026-12-02 before use.
          */
         private const val SAMPLE_URL =
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
+            "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/" +
+                "Big_Buck_Bunny_360_10s_1MB.mp4"
     }
 }
