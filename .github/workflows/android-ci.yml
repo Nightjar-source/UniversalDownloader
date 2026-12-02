@@ -46,6 +46,11 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
 
+      # AGP 9.1 is below 9.3, so the standalone R8 config analyzer task is not
+      # available; verify R8 actually runs on the release variant instead.
+      - name: R8 minify release (verification, unsigned)
+        run: ./gradlew :app:minifyReleaseWithR8 --stacktrace --no-daemon
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         if: always()
