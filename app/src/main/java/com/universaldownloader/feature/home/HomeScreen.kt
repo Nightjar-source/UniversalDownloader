@@ -63,10 +63,17 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
                 singleLine = true,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { viewModel.onInput(clipboard.getText()?.text ?: "") }) {
+                OutlinedButton(
+                    onClick = { viewModel.onInput(clipboard.getText()?.text ?: "") },
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
                     Text(stringResource(R.string.home_paste))
                 }
-                OutlinedButton(onClick = viewModel::clearInput, enabled = input.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = viewModel::clearInput,
+                    enabled = input.isNotEmpty(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
                     Text(stringResource(R.string.home_clear))
                 }
             }
@@ -76,7 +83,8 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
             Button(
                 onClick = viewModel::analyze,
                 enabled = !loading && input.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
                 if (loading) {
                     CircularProgressIndicator(
@@ -95,6 +103,7 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
                     ),
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -115,7 +124,13 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
 
         media?.let { info ->
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(info.title, style = MaterialTheme.typography.titleLarge)
                         Text(
@@ -135,7 +150,13 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
             } else {
                 item { Text(stringResource(R.string.choose_quality), style = MaterialTheme.typography.titleMedium) }
                 items(info.formats) { format ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -146,7 +167,10 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
                                     ?: stringResource(R.string.unknown_size)
                                 Text(size, style = MaterialTheme.typography.bodySmall)
                             }
-                            Button(onClick = { viewModel.download(format) }) {
+                            Button(
+                                onClick = { viewModel.download(format) },
+                                shape = MaterialTheme.shapes.extraLarge,
+                            ) {
                                 Text(stringResource(R.string.download))
                             }
                         }
@@ -157,7 +181,10 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
 
         item {
             Text(stringResource(R.string.home_supported_hint), style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onShowPlatforms) {
+            TextButton(
+                onClick = onShowPlatforms,
+                shape = MaterialTheme.shapes.medium,
+            ) {
                 Text(stringResource(R.string.home_see_platforms))
             }
         }
