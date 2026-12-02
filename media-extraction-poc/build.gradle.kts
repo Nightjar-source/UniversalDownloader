@@ -20,6 +20,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0-poc"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -83,4 +84,10 @@ dependencies {
     // Test-only Jackson at the exact version the engine's POM ships, so the
     // parse→map tests exercise the real deserialization path.
     testImplementation(libs.jackson.databind)
+
+    // Instrumented tests (androidTest): run on an Android emulator in CI to
+    // observe the real yt-dlp runtime. Never shipped in release builds.
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
 }
