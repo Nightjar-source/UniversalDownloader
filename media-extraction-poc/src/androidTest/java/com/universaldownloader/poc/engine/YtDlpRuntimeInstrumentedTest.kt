@@ -71,9 +71,13 @@ class YtDlpRuntimeInstrumentedTest {
                 )
             assertTrue("title blank", success.info.title.isNotBlank())
             assertTrue("no formats mapped", success.info.formats.isNotEmpty())
+            // Duration is NOT asserted here: yt-dlp's generic extractor does
+            // not probe duration for plain file URLs (ground truth 2026-12-02:
+            // duration empty → mapped honestly as 0). The playback-capable
+            // proof is MediaMetadataRetriever in the download test below.
             assertTrue(
-                "duration not extracted (got ${success.info.durationSeconds})",
-                success.info.durationSeconds > 0,
+                "duration negative (must be 0 when unknown)",
+                success.info.durationSeconds >= 0,
             )
             val video = success.info.formats.firstOrNull { !it.isAudioOnly }
             assertNotNull("no video format in listing", video)
@@ -108,9 +112,14 @@ class YtDlpRuntimeInstrumentedTest {
         val file = downloaded ?: throw AssertionError("no file reference")
         assertTrue("file missing: $file", file.exists())
         assertTrue("file empty: $file", file.length() > 0L)
+        // Compare canonical paths: on Android /data/user/0 and /data/data are
+        // the same directory via symlink, and the engine's parser (correctly)
+        // returns a canonical path after its own containment validation.
+        val dest = destination().canonicalFile
+        val canonical = file.canonicalFile
         assertTrue(
-            "file escaped destination dir",
-            file.absolutePath.startsWith(destination().absolutePath),
+            "file escaped destination dir: ${canonical.path} not under ${dest.path}",
+            canonical.path.startsWith(dest.path + File.separator),
         )
         // Progress must come from the engine's own stdout lines — never faked.
         assertTrue("no engine output observed", progressLines.isNotEmpty())

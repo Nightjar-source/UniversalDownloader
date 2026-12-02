@@ -49,12 +49,32 @@ object VideoInfoMapper {
         return f.ext?.lowercase() == "mhtml"
     }
 
+    /**
+     * Media container extensions used to classify a format when the engine
+     * reported no codec/resolution fields. Ground truth (yt-dlp 2026.10.26
+     * `--dump-json` on a direct public MP4, 2026-12-02): generic extraction of
+     * a plain file URL yields `ext=mp4` with **empty** width/height/vcodec/
+     * acodec — dropping such formats would wrongly report "no formats" for
+     * direct files. Anything not in these sets (images, subtitles, mhtml)
+     * stays excluded.
+     */
+    private val VIDEO_EXTS = setOf(
+        "mp4", "webm", "mkv", "mov", "flv", "avi", "ts", "m4v", "3gp",
+        "mpg", "mpeg", "wmv", "ogv",
+    )
+    private val AUDIO_EXTS = setOf(
+        "mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba",
+    )
+
     fun toFormat(f: VideoFormat): PocFormat? {
         val id = f.formatId?.takeIf { it.isNotBlank() } ?: return null
         val vcodec = f.vcodec?.takeIf { it.isNotBlank() && it != "none" }
         val acodec = f.acodec?.takeIf { it.isNotBlank() && it != "none" }
-        val isVideo = f.height > 0 || vcodec != null
-        val isAudioOnly = !isVideo && acodec != null
+        val ext = f.ext?.lowercase()
+        val isVideo = f.height > 0 || vcodec != null ||
+            (ext != null && ext in VIDEO_EXTS)
+        val isAudioOnly = !isVideo && (acodec != null ||
+            (ext != null && ext in AUDIO_EXTS))
         if (!isVideo && !isAudioOnly) return null // image/subtitle-only entries
         val filesize = when {
             f.fileSize > 0 -> f.fileSize

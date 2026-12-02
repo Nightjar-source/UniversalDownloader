@@ -149,4 +149,37 @@ class VideoInfoMapperTest {
         assertTrue(withJunk.formats.isEmpty())
         assertNotNull(withJunk)
     }
+
+    @Test
+    fun `direct file format with unknown codecs is kept as video`() {
+        // Ground truth captured from yt-dlp 2026.10.26 --dump-json on a direct
+        // public MP4 (2026-12-02): ext=mp4 with empty width/height/vcodec/
+        // acodec. Regression for the emulator run that reported
+        // "no downloadable formats" for such a link.
+        val direct = ObjectMapper().readValue(
+            """
+            {"id":"d","title":"clip","duration":0,"formats":[
+              {"format_id":"mp4","ext":"mp4",
+               "url":"https://example.com/clip.mp4"}
+            ]}
+            """.trimIndent(),
+            VideoInfo::class.java,
+        ).let { VideoInfoMapper.toMediaInfo(it, "u") }
+        assertEquals(2, direct.formats.size) // best + the mp4 format
+        val video = direct.formats.first { it.id == "mp4" }
+        assertFalse(video.isAudioOnly)
+        assertEquals("mp4", video.ext)
+        assertEquals(0, direct.durationSeconds) // unknown stays 0, never faked
+        // Image/subtitle entries still excluded even with an id present.
+        val junk = ObjectMapper().readValue(
+            """
+            {"id":"j","formats":[
+              {"format_id":"png1","ext":"png"},
+              {"format_id":"sb","ext":"mhtml"}
+            ]}
+            """.trimIndent(),
+            VideoInfo::class.java,
+        ).let { VideoInfoMapper.toMediaInfo(it, "u") }
+        assertTrue(junk.formats.isEmpty())
+    }
 }
