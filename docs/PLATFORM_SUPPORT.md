@@ -18,12 +18,15 @@ Direct media from a social platform's own CDN (for example a public `i.redd.it` 
 
 `media-extraction-poc/` is a **separate module/APK** containing a real yt-dlp
 engine (youtubedl-android 0.18.1), a direct-HTTP fallback and a Compose flow
-(analyze → qualities → download → progress → playback). **Compile, 33 unit
-tests, lint and APK assembly are verified** (GitHub Actions run
-`46752575952`, 2026-12-02), but **no live permitted sample has been run on a
-device yet**, so **no row below changes** and **nothing becomes `VERIFIED`**.
-Platform/page-URL support in the shipped `:app` remains as listed. See
-`../media-extraction-poc/README.md` and `REAL_ADAPTER_AUDIT.md`.
+(analyze → qualities → download → progress → playback). **Compile, 66 unit
+tests, lint and APK assembly are verified** (GitHub Actions run `46752575952`
+and later), and the **runtime is verified on an x86_64 API 30 emulator** (run
+`46827080804`, 2026-12-02: init + real `--dump-json` + real download of one
+permitted public sample + decodable output). Even so, **no social-platform
+URL has been tested on any device**, so **no row below changes** and **nothing
+becomes `VERIFIED`**. Platform/page-URL support in the shipped `:app` remains
+as listed. See `../media-extraction-poc/README.md` and
+`REAL_ADAPTER_AUDIT.md`.
 
 ## Global platforms
 

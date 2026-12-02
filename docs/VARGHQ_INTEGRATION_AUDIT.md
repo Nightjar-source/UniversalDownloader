@@ -20,7 +20,10 @@
 - **`MediaExtractionEngine`** added (`core/download`) adapting to `MediaInfo`/`MediaFormat`/`DownloadItem`. **`DownloadManager`** keeps queue/persistence/notifications/library/atomic/no-main-thread. **`DirectMediaAdapter` kept. `CatalogAdapter` not "integration."**
 - **Excluded:** `varg`, `-u`, `VARG_*`, `-c/--cookies*`, DRM/paywall/login/private/anti-bot/protected. **Auth**: not required here; if ever, explicit secure user-controlled + platform policy.
 - **PoC status (2026-12-02):** `media-extraction-poc/` compiles, passes its
-  33 unit tests, lints and assembles its APK in GitHub Actions run
-  `46752575952` (commit `2602821`; 65 tests total, 0 failures). **No live
-  device run yet → no `VERIFIED`, no platform status change.** See comparison +
+  unit tests, lints and assembles its APK in GitHub Actions (run
+  `46752575952`: 65 tests, 0 failures), and its **runtime is verified on an
+  x86_64 API 30 emulator** (run `46827080804`: engine init + real
+  `--dump-json` + real download of a permitted public sample + decodable
+  output, 3/3 instrumented tests). **Physical device and per-platform runs
+  still pending → no `VERIFIED`, no platform status change.** See comparison +
   license audit.

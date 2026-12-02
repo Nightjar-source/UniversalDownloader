@@ -20,6 +20,7 @@ one question with evidence:
 | Routing + guards | `engine/EngineRouter.kt`, `engine/PocUrls.kt`, `engine/PocFileNames.kt` | http(s)-only validation (no `file:`/`javascript:`/embedded credentials), yt-dlp-first selection, filename sanitizing |
 | UI | `src/main/.../ui/PocViewModel.kt`, `ui/PocScreen.kt`, `PocActivity.kt` | Link → **Analyze** → real title/thumbnail/duration/uploader → **all real qualities** → choose → **Download** → **real progress bar** (indeterminate until yt-dlp reports) → saved path → **Play** (Media3) |
 | Unit tests | `src/test/.../engine/*.kt` | Real Jackson parse → map pipeline (Jackson 2.11.1 = the version the engine ships, verified from its published POM), output-path parsing against a real temp filesystem, router/validation matrix, progress semantics, engine-contract tests with a **test-only** mock double |
+| Instrumented tests | `src/androidTest/.../engine/YtDlpRuntimeInstrumentedTest.kt` | Runs the **real** engine on an Android runtime (CI emulator): init → `--dump-json` → real download of a permitted public sample → `MediaMetadataRetriever` duration > 0. No mocks, no social-platform URLs. |
 
 ## Verified facts (source-inspected, not assumed)
 
@@ -48,13 +49,40 @@ one question with evidence:
    this module**), `lintDebug` ✓, `assembleDebug` ✓ (both APKs built; the PoC
    APK carries the bundled Python/yt-dlp/FFmpeg runtime — debug artifact ≈
    239 MB for both APKs). No local Gradle build was used.
-3. **`yt-dlp` Android compatibility at runtime** — dependency + packaging are
-   in place and compile cleanly on the AGP 9 / Kotlin 2.4 / compileSdk 37
-   baseline; actual behavior on a device (init, `--dump-json`, progress parsing,
-   merge) is **not yet observed** here.
-4. **Live permitted public sample → download → Media3 playback on a device**
-   — **not executed**; requires a device and network. This is a *pending test*,
-   not a claim. No platform gets `VERIFIED` from stages 1–2.
+3. **`yt-dlp` Android compatibility at runtime** — **VERIFIED on an Android
+   emulator** by GitHub Actions run
+   [`46827080804`](https://github.com/Nightjar-source/UniversalDownloader/actions/runs/46827080804)
+   (commit `65e2cfa`, 2026-12-02): `YtDlpRuntimeInstrumentedTest` ran on an
+   **x86_64 API 30 emulator** — `YoutubeDL.init` extracted and booted the
+   bundled Python + yt-dlp (2025.11.12) + FFmpeg on Android, and
+   `analyze()` executed a real `--dump-json`. **3/3 instrumented tests
+   passed.** Caveat: emulator (x86_64), not a physical ARM64 device.
+4. **Live permitted public sample → download → decodable file** — **VERIFIED
+   on the same emulator run `46827080804`**: a real network transfer of a
+   direct public MP4 (Big Buck Bunny test clip, HEAD-checked 200, no
+   account/DRM/anti-bot) into app storage, file > 0 bytes under the
+   destination dir, and `MediaMetadataRetriever` reported **duration > 0**
+   (playback-capable, not just bytes). **Still pending: a physical ARM64
+   device run.**
+
+No platform gets `VERIFIED` from these stages: the sample is one direct
+public file URL on an emulator, not a social-platform test, and `:app` is
+unchanged (`DirectMediaAdapter` remains its only executor).
+
+### Real bugs this emulator loop caught (fixed)
+
+1. Sample URL `commondatastorage.googleapis.com/...` returns **HTTP 403 from
+   all networks** (verified locally + CI) → replaced with a HEAD-verified
+   public test video.
+2. yt-dlp's generic extractor reports **empty width/height/vcodec/acodec for
+   direct file URLs** (ground truth from `--dump-json`) → the mapper dropped
+   every format ("no downloadable formats") → now classified by container
+   `ext` when codec fields are unknown (images/subtitles still excluded).
+3. The engine returns a **canonical** file path (its containment check
+   resolves `/data/user/0` ↔ `/data/data` symlinks) → the test now compares
+   canonical paths.
+4. Duration is honestly `0` when yt-dlp does not probe it → assertion moved
+   to `MediaMetadataRetriever` on the actual downloaded file.
 
 ## What is deliberately excluded
 
@@ -65,8 +93,8 @@ one question with evidence:
 - No fabricated metadata, qualities, progress, or success states; the mock
   engine lives in `src/test` only and is never evidence of extraction.
 - `:app` is **not** wired to this engine; `DirectMediaAdapter` remains the only
-  executor in the main application until stage 4 passes and a merge decision is
-  made deliberately.
+  executor in the main application until the PoC gate fully passes (physical
+  device run still pending) and a merge decision is made deliberately.
 
 ## Relationship to other directories
 
