@@ -152,6 +152,7 @@ fun PocScreen(viewModel: PocViewModel) {
                     Button(
                         onClick = viewModel::analyze,
                         enabled = !state.busy,
+                        shape = MaterialTheme.shapes.extraLarge,
                     ) {
                         if (state.phase == PocViewModel.Phase.ANALYZING) {
                             CircularProgressIndicator(
@@ -167,7 +168,11 @@ fun PocScreen(viewModel: PocViewModel) {
                     if (state.phase == PocViewModel.Phase.READY ||
                         state.phase == PocViewModel.Phase.DONE
                     ) {
-                        OutlinedButton(onClick = viewModel::reset, enabled = !state.busy) {
+                        OutlinedButton(
+                            onClick = viewModel::reset,
+                            enabled = !state.busy,
+                            shape = MaterialTheme.shapes.extraLarge,
+                        ) {
                             Text("Clear")
                         }
                     }
@@ -176,7 +181,7 @@ fun PocScreen(viewModel: PocViewModel) {
                 state.error?.let { message ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                         ),
@@ -187,7 +192,10 @@ fun PocScreen(viewModel: PocViewModel) {
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            TextButton(onClick = viewModel::clearError) {
+                            TextButton(
+                                onClick = viewModel::clearError,
+                                shape = MaterialTheme.shapes.medium,
+                            ) {
                                 Text("Dismiss")
                             }
                         }
@@ -220,6 +228,7 @@ fun PocScreen(viewModel: PocViewModel) {
                     Button(
                         onClick = viewModel::download,
                         enabled = state.selectedFormatId != null,
+                        shape = MaterialTheme.shapes.extraLarge,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
@@ -275,10 +284,14 @@ fun PocScreen(viewModel: PocViewModel) {
                                                 }
                                             }
                                         },
+                                        shape = MaterialTheme.shapes.extraLarge,
                                     ) {
                                         Text(if (exoPlayer == null) "Play" else "Playing…")
                                     }
-                                    OutlinedButton(onClick = viewModel::reset) {
+                                    OutlinedButton(
+                                        onClick = viewModel::reset,
+                                        shape = MaterialTheme.shapes.extraLarge,
+                                    ) {
                                         Text("New link")
                                     }
                                 }
@@ -342,7 +355,7 @@ private fun MediaCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
@@ -358,7 +371,7 @@ private fun MediaCard(
                         contentDescription = "Thumbnail",
                         modifier = Modifier
                             .size(120.dp)
-                            .clip(MaterialTheme.shapes.medium),
+                            .clip(MaterialTheme.shapes.large),
                     )
                     thumbnailLoading -> Box(
                         Modifier
@@ -450,7 +463,7 @@ private fun ProgressCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
@@ -477,7 +490,11 @@ private fun ProgressCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onCancel,
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text("Cancel")
             }
         }
@@ -491,9 +508,9 @@ private fun PlayerViewContainer(player: ExoPlayer) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large),
+            .clip(MaterialTheme.shapes.extraLarge),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
     ) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { viewContext ->
