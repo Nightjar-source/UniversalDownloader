@@ -58,6 +58,19 @@ android {
         }
     }
 
+    // One ABI per APK: the bundled Python/FFmpeg/aria2c runtimes are ~55 MB
+    // each; shipping all four ABIs inflated the universal APK to ~227 MB.
+    // Phones use arm64-v8a (modern) or armeabi-v7a (older); x86 is only needed
+    // by emulators, which run the separate PoC module in CI.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         getByName("release") {
             // R8 runs in full mode (gradle.properties: android.enableR8.fullMode=true).
