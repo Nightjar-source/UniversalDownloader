@@ -38,10 +38,13 @@ class CatalogAdapter(private val definition: PlatformDefinition) : PlatformAdapt
 class AdapterRegistry(
     directAdapter: DirectMediaAdapter = DirectMediaAdapter(),
     definitions: List<PlatformDefinition> = PlatformCatalog.definitions,
+    ytDlpAdapter: PlatformAdapter? = null,
 ) {
     val directAdapter: DirectMediaAdapter = directAdapter
     val adapters: List<PlatformAdapter> =
-        listOf(directAdapter) + definitions.map { CatalogAdapter(it) }
+        listOf(directAdapter) +
+            listOfNotNull(ytDlpAdapter) +
+            definitions.map { CatalogAdapter(it) }
 
     fun select(url: HttpUrl): PlatformAdapter =
         adapters.firstOrNull { it.canHandle(url) } ?: directAdapter

@@ -31,7 +31,9 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        jniLibs { useLegacyPackaging = false }
+        // youtubedl-android bundles Python/yt-dlp/FFmpeg/aria2c native runtime
+        // that must be extracted to a filesystem path before execution.
+        jniLibs { useLegacyPackaging = true }
         dex { useLegacyPackaging = false }
     }
 
@@ -120,6 +122,12 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+
+    // Real yt-dlp extraction engine in the shipped app. GPL-3.0 wrapper +
+    // GPL-2.0 aria2 + FFmpeg/Python terms: see docs/THIRD_PARTY_LICENSE_AUDIT.md.
+    implementation(libs.youtubedl.android.library)
+    implementation(libs.youtubedl.android.ffmpeg)
+    implementation(libs.youtubedl.android.aria2c)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

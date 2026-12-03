@@ -12,6 +12,12 @@
 -keep class com.universaldownloader.core.database.** { *; }
 # Domain/model types cross serialization and UI boundaries.
 -keep class com.universaldownloader.core.model.** { *; }
+# youtubedl-android boots a bundled Python runtime through JNI and parses its
+# JSON with Jackson reflectively. Keep the wrapper + Jackson models.
+-keep class com.yausername.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.yausername.**
+-dontwarn com.fasterxml.jackson.**
 # Media3 / OkHttp use reflection/service loading on some OEM paths.
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
