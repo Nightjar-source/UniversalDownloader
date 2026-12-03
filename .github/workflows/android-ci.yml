@@ -51,6 +51,16 @@ jobs:
       - name: R8 minify release (verification, unsigned)
         run: ./gradlew :app:minifyReleaseWithR8 --stacktrace --no-daemon
 
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/nightjar.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew :app:assembleRelease --stacktrace --no-daemon
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         if: always()
@@ -59,6 +69,14 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             media-extraction-poc/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
 
       - name: Upload test and lint reports
