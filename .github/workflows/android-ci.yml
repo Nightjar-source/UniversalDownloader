@@ -59,7 +59,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          python -c 'import base64, os; s="".join(os.environ["KS_B64"].split()); assert s, "empty keystore secret"; open(os.environ["ANDROID_KEYSTORE_FILE"], "wb").write(base64.b64decode(s))'
+          python -c 'import base64, os; s="".join(os.environ["KS_B64"].lstrip("\ufeff").split()); assert s and s.isascii(), "bad keystore secret"; open(os.environ["ANDROID_KEYSTORE_FILE"], "wb").write(base64.b64decode(s))'
           ls -l "$ANDROID_KEYSTORE_FILE"
           ./gradlew :app:assembleRelease --stacktrace --no-daemon
 
