@@ -88,11 +88,11 @@
     <string name="permission_notifications">الإشعارات مطلوبة لإبقاء التنزيلات تعمل في الخلفية.</string>
 
     <string name="platform_support_title">دعم المنصات</string>
-    <string name="platform_support_desc">وجود المنصة في القائمة ليس دليلًا على دعمها. تُسجّل الحالة بعد الاختبار.</string>
+    <string name="platform_support_desc">القائمة للاستكشاف فقط. يعمل التنزيل حالياً مع روابط الوسائط المباشرة العامة؛ بقية البنود تُسجَّل بعد اختبار مسموح.</string>
     <string name="status_verified">مُختبرة</string>
     <string name="status_limited">محدودة</string>
     <string name="status_experimental">تجريبية</string>
     <string name="status_unavailable">غير متاحة</string>
-    <string name="status_disabled">معطّلة</string>
+    <string name="status_disabled">قيد البحث</string>
     <string name="close">إغلاق</string>
 </resources>

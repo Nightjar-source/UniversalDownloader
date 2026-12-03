@@ -36,7 +36,8 @@ fun PlatformSupportDialog(
                 }
                 items(capabilities, key = { it.platformId }) { cap ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        shape = MaterialTheme.shapes.large,
                     ) {
                         androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
                             Text(cap.displayName, style = MaterialTheme.typography.titleSmall)
@@ -45,9 +46,6 @@ fun PlatformSupportDialog(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
-                            cap.limitation?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall)
-                            }
                         }
                     }
                 }

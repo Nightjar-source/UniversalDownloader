@@ -88,11 +88,11 @@
     <string name="permission_notifications">Notifications are needed to keep downloads running in the background.</string>
 
     <string name="platform_support_title">Platform support</string>
-    <string name="platform_support_desc">A listing is not proof of support. Status is recorded after testing.</string>
+    <string name="platform_support_desc">Research catalogue only. Downloads currently work for public direct media links; other entries are recorded after a permitted test.</string>
     <string name="status_verified">Verified</string>
     <string name="status_limited">Limited</string>
     <string name="status_experimental">Experimental</string>
     <string name="status_unavailable">Unavailable</string>
-    <string name="status_disabled">Disabled</string>
+    <string name="status_disabled">Under research</string>
     <string name="close">Close</string>
 </resources>
