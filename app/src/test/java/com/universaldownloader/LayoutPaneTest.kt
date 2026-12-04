@@ -27,9 +27,10 @@ class LayoutPaneTest {
 
     @Test
     fun `one dp below each breakpoint keeps the smaller tier`() {
-        assertEquals(LayoutPane.COMPACT, layoutPaneForWidth(839))
-        assertEquals(LayoutPane.MEDIUM, layoutPaneForWidth(1199))
-        assertEquals(LayoutPane.EXPANDED, layoutPaneForWidth(1599))
+        assertEquals(LayoutPane.COMPACT, layoutPaneForWidth(599))
+        assertEquals(LayoutPane.MEDIUM, layoutPaneForWidth(839))
+        assertEquals(LayoutPane.EXPANDED, layoutPaneForWidth(1199))
+        assertEquals(LayoutPane.LARGE, layoutPaneForWidth(1599))
     }
 
     @Test
