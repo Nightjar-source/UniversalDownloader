@@ -49,6 +49,14 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
     ) {
         item {
             Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                stringResource(
+                    R.string.settings_version,
+                    com.universaldownloader.BuildConfig.VERSION_NAME,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyMedium)
         }

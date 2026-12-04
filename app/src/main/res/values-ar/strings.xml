@@ -14,8 +14,8 @@
     <string name="home_inspect">فحص الرابط</string>
     <string name="home_paste">لصق</string>
     <string name="home_clear">مسح</string>
-    <string name="home_supported_hint">روابط الوسائط المباشرة تعمل بشكل أفضل. المنصات مُصنّفة حسب حالة الدعم الفعلي.</string>
-    <string name="home_see_platforms">دعم المنصات</string>
+    <string name="home_supported_hint">الروابط المباشرة تعمل دائمًا. روابط الصفحات تمر أولًا على المحرك الحقيقي ثم على مستخرج البيانات الوصفية العامة.</string>
+    <string name="home_see_platforms">المحرك والمواقع المدعومة</string>
 
     <string name="inspecting">جارٍ فحص الرابط…</string>
     <string name="inspect_error">تعذر فحص هذا الرابط</string>
@@ -89,12 +89,32 @@
     <string name="notification_title">جارٍ تنزيل الوسائط</string>
     <string name="permission_notifications">الإشعارات مطلوبة لإبقاء التنزيلات تعمل في الخلفية.</string>
 
-    <string name="platform_support_title">دعم المنصات</string>
-    <string name="platform_support_desc">القائمة للاستكشاف فقط. يعمل التنزيل حالياً مع روابط الوسائط المباشرة العامة؛ بقية البنود تُسجَّل بعد اختبار مسموح.</string>
     <string name="status_verified">مُختبرة</string>
     <string name="status_limited">محدودة</string>
     <string name="status_experimental">تجريبية</string>
     <string name="status_unavailable">غير متاحة</string>
     <string name="status_disabled">قيد البحث</string>
     <string name="close">إغلاق</string>
+
+    <string name="error_wifi_required">التنزيلات مقيّدة بشبكة Wi‑Fi. اسمح ببيانات الجوال من الإعدادات.</string>
+
+    <string name="engine_dialog_title">محرك الاستخراج</string>
+    <string name="engine_version">إصدار المحرك: %1$s</string>
+    <string name="engine_version_unknown">لم يبدأ المحرك على هذا الجهاز</string>
+    <string name="engine_status_experimental">تجريبي: المحرك حقيقي، لكن لم يُسجَّل اختبار مسموح لكل موقع على حدة.</string>
+    <string name="engine_load_sites">عرض المواقع المدعومة</string>
+    <string name="engine_sites_loading">جارٍ قراءة قائمة المستخرجات من المحرك…</string>
+    <string name="engine_sites_count">%1$d مستخرجًا يعلنها المحرك</string>
+    <string name="engine_sites_filter">ابحث عن موقع</string>
+    <string name="engine_update">تحديث المحرك (رسمي)</string>
+    <string name="engine_update_confirm_title">تحديث المستخرج؟</string>
+    <string name="engine_update_confirm_text">سيُتنزَّل أحدث إصدار رسمي من yt-dlp من صفحة إصداراته على GitHub. هذا هو نداء الشبكة الوحيد الذي يجلب شيفرة قابلة للتنفيذ، ولا يعمل تلقائيًا أبدًا، ولا يستخدم كوكيز أو حسابات أو مرايا طرف ثالث.</string>
+    <string name="engine_update_running">جارٍ تنزيل الإصدار الرسمي…</string>
+    <string name="engine_update_done">تم تحديث المحرك. أعد فحص الرابط.</string>
+    <string name="engine_update_already">المحرك محدَّث بالفعل.</string>
+    <string name="engine_update_failed">فشل التحديث: %1$s</string>
+    <string name="engine_catalogue_summary">الفهرس البحثي: %1$d مدخلًا، و%2$d مستخرجًا صالحًا في هذا الإصدار.</string>
+    <string name="engine_direct_note">الروابط المباشرة (mp4، m4a، mp3، webm…) يتولاها المنزّل المدمج دائمًا.</string>
+    <string name="settings_version">الإصدار %1$s</string>
+    <string name="settings_last_crash">آخر خطأ مسجَّل</string>
 </resources>

@@ -93,7 +93,7 @@ data class PlatformCapabilities(
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: LanguageMode = LanguageMode.SYSTEM,
-    val wifiOnly: Boolean = true,
+    val wifiOnly: Boolean = false,
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

@@ -68,8 +68,90 @@ class LinkAnalyzerTest {
             directAdapter = DirectMediaAdapter(),
             definitions = emptyList(),
             ytDlpAdapter = engine,
+            htmlAdapter = null,
         )
         return LinkAnalyzer(registry, client)
+    }
+
+    private fun pageAdapter(): PlatformAdapter = object : PlatformAdapter {
+        override val platformId = "page"
+        override val displayName = "Page"
+        override val canonicalDomains = emptySet<String>()
+        override val shortDomains = emptySet<String>()
+        override fun canHandle(url: HttpUrl) = true
+        override fun capabilities() = PlatformCapabilities(
+            platformId = platformId,
+            displayName = displayName,
+            status = SupportStatus.EXPERIMENTAL,
+            extractionCapable = true,
+            downloadCapable = true,
+        )
+        override suspend fun resolve(url: HttpUrl, client: OkHttpClient) =
+            Outcome.Success(mediaInfo(SupportStatus.EXPERIMENTAL).copy(platformId = "page"))
+    }
+
+    private class ThrowingEngine(private val throwable: Throwable) : PlatformAdapter {
+        override val platformId = "yt-dlp"
+        override val displayName = "Engine"
+        override val canonicalDomains = emptySet<String>()
+        override val shortDomains = emptySet<String>()
+        override fun canHandle(url: HttpUrl) = true
+        override fun capabilities() = PlatformCapabilities(
+            platformId = platformId,
+            displayName = displayName,
+            status = SupportStatus.EXPERIMENTAL,
+            extractionCapable = true,
+            downloadCapable = true,
+        )
+        override suspend fun resolve(url: HttpUrl, client: OkHttpClient): Outcome<MediaInfo> {
+            throw throwable
+        }
+    }
+
+    @Test
+    fun `engine failure falls through to the page extractor`() = kotlinx.coroutines.runBlocking {
+        val registry = AdapterRegistry(
+            definitions = emptyList(),
+            ytDlpAdapter = FakeEngine(
+                SupportStatus.EXPERIMENTAL,
+                Outcome.Failure(AppError.Engine("no formats")),
+            ),
+            htmlAdapter = pageAdapter(),
+        )
+        val result = LinkAnalyzer(registry, client)
+            .analyze("https://www.youtube.com/watch?v=abc")
+        assertTrue(result is Outcome.Success)
+        assertEquals("page", (result as Outcome.Success).value.platformId)
+    }
+
+    @Test
+    fun `engine failure is surfaced when no fallback exists`() = kotlinx.coroutines.runBlocking {
+        val registry = AdapterRegistry(
+            definitions = emptyList(),
+            ytDlpAdapter = FakeEngine(
+                SupportStatus.EXPERIMENTAL,
+                Outcome.Failure(AppError.Engine("boom")),
+            ),
+            htmlAdapter = null,
+        )
+        val result = LinkAnalyzer(registry, client)
+            .analyze("https://www.youtube.com/watch?v=abc")
+        assertEquals(Outcome.Failure(AppError.Engine("boom")), result)
+    }
+
+    @Test
+    fun `a native engine Error never escapes the analyzer`() = kotlinx.coroutines.runBlocking {
+        val registry = AdapterRegistry(
+            definitions = emptyList(),
+            ytDlpAdapter = ThrowingEngine(UnsatisfiedLinkError("libpython3.so not found")),
+            htmlAdapter = null,
+        )
+        val result = LinkAnalyzer(registry, client)
+            .analyze("https://www.youtube.com/watch?v=abc")
+        assertTrue(result is Outcome.Failure)
+        val error = (result as Outcome.Failure).error
+        assertTrue(error is AppError.Engine)
+        assertTrue((error as AppError.Engine).reason.contains("libpython3.so"))
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.universaldownloader.feature.library.LibraryViewModel
 import com.universaldownloader.feature.settings.SettingsRepository
 import com.universaldownloader.feature.settings.SettingsViewModel
 import com.universaldownloader.platform.adapters.AdapterRegistry
+import com.universaldownloader.platform.adapters.HtmlMediaAdapter
 import com.universaldownloader.platform.adapters.YtDlpAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,11 @@ class AppContainer(context: Context) {
     val httpClient = NetworkModule.client()
     // Real yt-dlp engine is available for page URLs; direct file URLs still
     // go through DirectMediaAdapter first. Status remains EXPERIMENTAL.
-    val registry = AdapterRegistry(ytDlpAdapter = YtDlpAdapter(app))
+    val ytDlpAdapter = YtDlpAdapter(app)
+    val registry = AdapterRegistry(
+        ytDlpAdapter = ytDlpAdapter,
+        htmlAdapter = HtmlMediaAdapter(),
+    )
     val linkAnalyzer = LinkAnalyzer(registry, httpClient)
 
     private val database = AppDatabase.get(app)

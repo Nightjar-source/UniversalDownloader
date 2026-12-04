@@ -55,24 +55,41 @@ class HomeViewModel(
             _loading.value = true
             _error.value = null
             _media.value = null
-            when (val result = analyzer.analyze(value)) {
-                is Outcome.Success -> _media.value = result.value
-                is Outcome.Failure -> _error.value = result.error
+            try {
+                when (val result = analyzer.analyze(value)) {
+                    is Outcome.Success -> _media.value = result.value
+                    is Outcome.Failure -> _error.value = result.error
+                }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                _error.value = AppError.Engine(
+                    com.universaldownloader.core.security.EngineErrorText
+                        .sanitize(t, "link analysis failed")
+                )
+            } finally {
+                _loading.value = false
             }
-            _loading.value = false
         }
     }
 
     fun download(format: MediaFormat) {
         val info = _media.value ?: return
         scope.launch {
-            when (val result = manager.enqueue(info, format)) {
-                is Outcome.Success -> {
-                    _notice.value = "Added to downloads"
-                    _media.value = null
-                    _input.value = ""
+            try {
+                when (val result = manager.enqueue(info, format)) {
+                    is Outcome.Success -> {
+                        _notice.value = "Added to downloads"
+                        _media.value = null
+                        _input.value = ""
+                    }
+                    is Outcome.Failure -> _error.value = result.error
                 }
-                is Outcome.Failure -> _error.value = result.error
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                _error.value = AppError.Engine(
+                    com.universaldownloader.core.security.EngineErrorText
+                        .sanitize(t, "could not queue the download")
+                )
             }
         }
     }

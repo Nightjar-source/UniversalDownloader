@@ -24,9 +24,10 @@ import java.util.concurrent.atomic.AtomicReference
  *  - `FFmpeg.init(context)` unpacks the bundled FFmpeg used for merging.
  *
  * Honest limits: no cookie/session options, no `--cookies-from-browser`, no
- * `updateYoutubeDL` (silent remote binary download is deliberately not used),
- * no DRM/paywall/login/private/anti-bot handling — protected content fails with
- * the engine's own error, surfaced verbatim (truncated).
+ * automatic extractor update in this PoC (the shipped app exposes one explicit,
+ * user-confirmed stable-channel update), no DRM/paywall/login/private/anti-bot
+ * handling — protected content fails with the engine's own error, surfaced
+ * verbatim (truncated).
  */
 class YtDlpPocEngine(private val context: Context) : PocExtractionEngine {
 

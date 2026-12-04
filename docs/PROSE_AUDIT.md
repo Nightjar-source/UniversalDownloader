@@ -70,9 +70,10 @@ Executable checks added in this change (all run in the `Unit tests` CI step):
 - `app/src/test/java/com/universaldownloader/RepoPolicyTest.kt`
   - shipped sources (Kotlin comments stripped; `src/main` only; **vendored
     `poc-extraction` excluded**; tests excluded) never contain `--cookies*`,
-    `--username`, `--password`, `--netrc*`, `"-u"`, `updateYoutubeDL`, `updateYtDlp`,
-    `vdl update`, `VARG_API_KEY`, `VARG_TOKEN`, `X-Content-Hash`, `/v2/files`;
-  - no shipped source calls extractor self-update;
+    `--username`, `--password`, `--netrc*`, `"-u"`, `vdl update`, `VARG_API_KEY`,
+    `VARG_TOKEN`, `X-Content-Hash`, `/v2/files`;
+  - `updateYoutubeDL` is called from exactly one file (`YtDlpAdapter.kt`), only on
+    the stable channel, and only behind the dialog's explicit confirmation;
   - no adapter assigns `status = SupportStatus.VERIFIED`.
 - existing `AdapterRegistryTest."no platform is falsely verified"`,
   `LinkAnalyzerTest`, `LayoutPaneTest`, `EngineErrorTextTest`, `ErrorCodecTest`,
@@ -136,8 +137,8 @@ Prose that asserted a rule a check now enforces can be shortened to point at the
 - `poc-extraction/vdl-vendored/` (vendored VargHQ `vdl`, not a Gradle module, not shipped):
   its `CLAUDE.md` instructs `VARG_API_KEY` uploads to `POST /v2/files`, `X-Content-Hash`,
   and **auto-install of yt-dlp**, and its `src/` references cookies hints. This conflicts
-  with this repo's hard lines (no `VARG_*`, no `updateYoutubeDL`, no cookies, no DRM
-  bypass) and with "semantics only". Because it sits inside the repo, an agent scanning
+  with this repo's hard lines (no `VARG_*`, no automatic extractor update, no
+  cookies, no DRM bypass) and with "semantics only". Because it sits inside the repo, an agent scanning
   for instructions could read it. **Recommendation: delete `poc-extraction/vdl-vendored/`
   (and keep `poc-extraction/` reference only).** Not deleted here: investigate first; it
   is not built and nothing in `:app`/`:media-extraction-poc` depends on it, and

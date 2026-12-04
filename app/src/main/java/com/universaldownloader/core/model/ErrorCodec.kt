@@ -18,6 +18,7 @@ object ErrorCodec {
         AppError.Oversize -> "oversize"
         AppError.Interrupted -> "interrupted"
         AppError.Unknown -> "unknown"
+        AppError.WifiRequired -> "wifi_required"
         is AppError.Engine -> "engine"
         is AppError.Message -> "message"
     }
@@ -37,6 +38,7 @@ object ErrorCodec {
             "duplicate" -> AppError.Duplicate
             "oversize" -> AppError.Oversize
             "interrupted" -> AppError.Interrupted
+            "wifi_required" -> AppError.WifiRequired
             // The engine output is intentionally not persisted: only the category is.
             "engine" -> AppError.Engine("")
             "unknown", "message" -> AppError.Unknown

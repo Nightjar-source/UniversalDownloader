@@ -13,6 +13,7 @@ class ErrorCodecTest {
             AppError.BlockedHost, AppError.PlatformUnavailable, AppError.DirectOnly,
             AppError.Http(403), AppError.Timeout, AppError.FileError, AppError.LowStorage,
             AppError.Duplicate, AppError.Oversize, AppError.Interrupted, AppError.Unknown,
+            AppError.WifiRequired,
         )
         errors.forEach { assertEquals(it, ErrorCodec.decode(ErrorCodec.encode(it))) }
     }

@@ -22,6 +22,7 @@ fun errorLabel(error: AppError?): String = when (error) {
     AppError.Oversize -> stringResource(R.string.error_oversize)
     AppError.Interrupted -> stringResource(R.string.state_failed)
     AppError.Unknown -> stringResource(R.string.error_unknown)
+    AppError.WifiRequired -> stringResource(R.string.error_wifi_required)
     is AppError.Engine -> error.reason.ifBlank { stringResource(R.string.error_engine) }
     is AppError.Message -> error.text
 }

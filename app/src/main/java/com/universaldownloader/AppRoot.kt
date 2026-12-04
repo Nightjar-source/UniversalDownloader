@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +54,7 @@ import com.universaldownloader.feature.home.HomeScreen
 import com.universaldownloader.feature.library.LibraryScreen
 import com.universaldownloader.feature.player.PlayerScreen
 import com.universaldownloader.feature.settings.SettingsScreen
-import com.universaldownloader.platform.adapters.PlatformSupportDialog
+import com.universaldownloader.platform.adapters.EngineAndSitesDialog
 import kotlinx.coroutines.launch
 
 private data class NavTarget(val route: Route, val icon: ImageVector, val label: Int)
@@ -134,7 +134,8 @@ fun AppRoot(
     }
 
     if (showPlatforms) {
-        PlatformSupportDialog(
+        EngineAndSitesDialog(
+            engine = container.ytDlpAdapter,
             capabilities = container.registry.capabilities(),
             onDismiss = { container.mainViewModel.setShowPlatforms(false) },
         )
@@ -161,7 +162,8 @@ private fun CompactNavigationBar(
         shadowElevation = 8.dp,
     ) {
         ShortNavigationBar(
-            containerColor = Color.Transparent,
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             windowInsets = WindowInsets(0, 0, 0, 0),
             arrangement = if (pane == LayoutPane.MEDIUM) {
                 ShortNavigationBarArrangement.Centered
@@ -189,6 +191,7 @@ private fun NavigationRailColumn(targets: List<NavTarget>, current: Route, main:
     val railExpanded = railState.targetValue == WideNavigationRailValue.Expanded
     val scope = rememberCoroutineScope()
     WideNavigationRail(
+        modifier = Modifier.fillMaxHeight(),
         state = railState,
         header = {
             Row(

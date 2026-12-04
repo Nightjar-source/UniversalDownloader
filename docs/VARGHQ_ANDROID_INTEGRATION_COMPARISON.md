@@ -55,8 +55,9 @@ merging is a deliberate, documented decision.
 ## Update & maintenance
 
 Pin `0.18.1` (provenance in `libs.versions.toml`); record upstream; no silent
-arbitrary binary download/exec (`updateYoutubeDL` deliberately unused — no
-`vdl update` equivalent); test before adopting any upgrade; keep rollback
+arbitrary binary download/exec (the only updater is the user-confirmed,
+stable-channel official release action in `YtDlpAdapter.updateEngine`; there is
+no `vdl update` equivalent); test before adopting any upgrade; keep rollback
 possible by reverting the pinned version.
 
 ## What cannot be asserted

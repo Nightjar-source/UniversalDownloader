@@ -34,20 +34,40 @@ class CatalogAdapter(private val definition: PlatformDefinition) : PlatformAdapt
         Outcome.Failure(AppError.PlatformUnavailable)
 }
 
-/** Selects the first matching adapter; unknown hosts fall back to direct-media probing. */
+/**
+ * Selects adapters in capability order. A page URL gets the real extraction
+ * engine first and then the dependency-free public HTML extractor, so a device
+ * where the bundled Python runtime cannot start still downloads what a page
+ * exposes publicly. Catalogue entries never shadow a working extractor.
+ */
 class AdapterRegistry(
     directAdapter: DirectMediaAdapter = DirectMediaAdapter(),
-    definitions: List<PlatformDefinition> = PlatformCatalog.definitions,
+    private val definitions: List<PlatformDefinition> = PlatformCatalog.definitions,
     ytDlpAdapter: PlatformAdapter? = null,
+    htmlAdapter: PlatformAdapter? = null,
 ) {
     val directAdapter: DirectMediaAdapter = directAdapter
     val adapters: List<PlatformAdapter> =
         listOf(directAdapter) +
-            listOfNotNull(ytDlpAdapter) +
+            listOfNotNull(ytDlpAdapter, htmlAdapter) +
             definitions.map { CatalogAdapter(it) }
 
-    fun select(url: HttpUrl): PlatformAdapter =
-        adapters.firstOrNull { it.canHandle(url) } ?: directAdapter
+    /** Every adapter that could handle [url], best first. Never empty. */
+    fun candidates(url: HttpUrl): List<PlatformAdapter> {
+        val result = mutableListOf<PlatformAdapter>()
+        if (directAdapter.canHandle(url)) result += directAdapter
+        listOfNotNull(ytDlpAdapter, htmlAdapter).forEach { adapter ->
+            if (adapter.canHandle(url) && adapter !in result) result += adapter
+        }
+        definitions.forEach { definition ->
+            val catalog = adapters.first { it.platformId == definition.id }
+            if (catalog.canHandle(url) && catalog !in result) result += catalog
+        }
+        if (result.isEmpty()) result += directAdapter
+        return result
+    }
+
+    fun select(url: HttpUrl): PlatformAdapter = candidates(url).first()
 
     fun capabilities(): List<PlatformCapabilities> = adapters.map { it.capabilities() }
 

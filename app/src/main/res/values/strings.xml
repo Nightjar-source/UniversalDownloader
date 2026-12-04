@@ -14,8 +14,8 @@
     <string name="home_inspect">Inspect link</string>
     <string name="home_paste">Paste</string>
     <string name="home_clear">Clear</string>
-    <string name="home_supported_hint">Direct media links work best. Social platforms are listed with honest support status.</string>
-    <string name="home_see_platforms">Platform support</string>
+    <string name="home_supported_hint">Direct media links always work. Page links go through the real engine first, then a public-metadata extractor.</string>
+    <string name="home_see_platforms">Engine &amp; supported sites</string>
 
     <string name="inspecting">Checking link…</string>
     <string name="inspect_error">Could not inspect this link</string>
@@ -89,12 +89,32 @@
     <string name="notification_title">Downloading media</string>
     <string name="permission_notifications">Notifications are needed to keep downloads running in the background.</string>
 
-    <string name="platform_support_title">Platform support</string>
-    <string name="platform_support_desc">Research catalogue only. Downloads currently work for public direct media links; other entries are recorded after a permitted test.</string>
     <string name="status_verified">Verified</string>
     <string name="status_limited">Limited</string>
     <string name="status_experimental">Experimental</string>
     <string name="status_unavailable">Unavailable</string>
     <string name="status_disabled">Under research</string>
     <string name="close">Close</string>
+
+    <string name="error_wifi_required">Downloads are limited to Wi‑Fi. Allow mobile data in Settings.</string>
+
+    <string name="engine_dialog_title">Extraction engine</string>
+    <string name="engine_version">Engine version: %1$s</string>
+    <string name="engine_version_unknown">Engine not initialized on this device</string>
+    <string name="engine_status_experimental">Experimental: the engine is real, but no per-site permitted test is recorded.</string>
+    <string name="engine_load_sites">List supported sites</string>
+    <string name="engine_sites_loading">Reading the engine’s extractor list…</string>
+    <string name="engine_sites_count">%1$d extractors reported by the engine</string>
+    <string name="engine_sites_filter">Search sites</string>
+    <string name="engine_update">Update engine (official)</string>
+    <string name="engine_update_confirm_title">Update the extractor?</string>
+    <string name="engine_update_confirm_text">The latest official yt-dlp release will be downloaded from its GitHub release feed. This is the only network call that fetches executable code, it never runs automatically, and it uses no cookies, accounts or third-party mirrors.</string>
+    <string name="engine_update_running">Downloading the official release…</string>
+    <string name="engine_update_done">Engine updated. Inspect the link again.</string>
+    <string name="engine_update_already">Engine already up to date.</string>
+    <string name="engine_update_failed">Update failed: %1$s</string>
+    <string name="engine_catalogue_summary">Research catalogue: %1$d entries, %2$d usable extractors in this build.</string>
+    <string name="engine_direct_note">Direct media links (mp4, m4a, mp3, webm…) are always handled by the built-in downloader.</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_last_crash">Last recorded crash</string>
 </resources>

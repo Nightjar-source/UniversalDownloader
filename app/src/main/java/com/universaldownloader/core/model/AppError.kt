@@ -17,6 +17,9 @@ sealed interface AppError {
     data object Interrupted : AppError
     data object Unknown : AppError
 
+    /** Wi-Fi-only is enabled in settings but the device is on mobile data. */
+    data object WifiRequired : AppError
+
     /**
      * The extraction engine ran but failed. [reason] is a sanitized, non-sensitive
      * one-line excerpt of the engine's own output (no URLs, no credentials).

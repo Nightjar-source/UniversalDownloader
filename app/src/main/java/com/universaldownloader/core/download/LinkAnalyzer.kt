@@ -7,9 +7,15 @@ import com.universaldownloader.core.model.Outcome
 import com.universaldownloader.core.model.SupportStatus
 import com.universaldownloader.core.security.UrlGuard
 import com.universaldownloader.platform.adapters.AdapterRegistry
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 
-/** Validates untrusted input, chooses an adapter and reports honest capability status. */
+/**
+ * Validates untrusted input and walks the adapter chain best-first. The engine
+ * is tried before the dependency-free page extractor, and a failure in one is
+ * never fatal: the next capable adapter still gets a chance. Statuses are
+ * reported honestly, and catalogue-only entries stay rejected.
+ */
 class LinkAnalyzer(
     private val registry: AdapterRegistry,
     private val client: OkHttpClient,
@@ -19,15 +25,53 @@ class LinkAnalyzer(
             UrlGuard.validate(raw)
         } catch (e: AppErrorException) {
             return Outcome.Failure(e.error)
+        } catch (t: Throwable) {
+            return Outcome.Failure(AppError.InvalidHost)
         }
 
-        val adapter = registry.select(url)
-        val capabilities = adapter.capabilities()
-        if (capabilities.status == SupportStatus.UNAVAILABLE ||
-            capabilities.status == SupportStatus.DISABLED
-        ) {
-            return Outcome.Failure(AppError.PlatformUnavailable)
+        var attempted = false
+        var engineError: AppError.Engine? = null
+        var otherError: AppError? = null
+
+        for (adapter in registry.candidates(url)) {
+            val capabilities = adapter.capabilities()
+            if (capabilities.status == SupportStatus.UNAVAILABLE ||
+                capabilities.status == SupportStatus.DISABLED
+            ) {
+                continue
+            }
+            attempted = true
+            val result = try {
+                adapter.resolve(url, client)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // A native Python/FFmpeg failure must never close the app and
+                // must never hide the next adapter's chance to succeed.
+                Outcome.Failure(
+                    AppError.Engine(
+                        com.universaldownloader.core.security.EngineErrorText.sanitize(
+                            t,
+                            "extractor crashed",
+                        )
+                    )
+                )
+            }
+            when (result) {
+                is Outcome.Success -> return result
+                is Outcome.Failure -> when (val error = result.error) {
+                    is AppError.Engine -> engineError = engineError ?: error
+                    else -> otherError = otherError ?: error
+                }
+            }
         }
-        return adapter.resolve(url, client)
+
+        val error = when {
+            !attempted -> AppError.PlatformUnavailable
+            engineError != null -> engineError
+            otherError != null -> otherError
+            else -> AppError.PlatformUnavailable
+        }
+        return Outcome.Failure(error ?: AppError.PlatformUnavailable)
     }
 }

@@ -13,7 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.universaldownloader.R
@@ -76,6 +78,32 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
         item { SectionTitle(R.string.settings_about) }
         item { Text(stringResource(R.string.settings_privacy), style = MaterialTheme.typography.bodyMedium) }
+        item {
+            Text(
+                stringResource(R.string.settings_version, com.universaldownloader.BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        item {
+            val context = LocalContext.current
+            val crash = remember {
+                runCatching {
+                    java.io.File(
+                        context.filesDir,
+                        com.universaldownloader.UniversalDownloaderApp.CRASH_FILE,
+                    ).takeIf { it.exists() }?.readText()?.take(600)
+                }.getOrNull()
+            }
+            if (!crash.isNullOrBlank()) {
+                Text(
+                    stringResource(R.string.settings_last_crash),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Text(crash, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

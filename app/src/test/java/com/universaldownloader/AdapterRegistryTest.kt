@@ -57,6 +57,41 @@ class AdapterRegistryTest {
     }
 
     @Test
+    fun `candidates put the engine and page extractor before catalogue entries`() {
+        val registry = AdapterRegistry(
+            htmlAdapter = com.universaldownloader.platform.adapters.HtmlMediaAdapter(),
+            ytDlpAdapter = object : com.universaldownloader.platform.adapters.PlatformAdapter {
+                override val platformId = "yt-dlp"
+                override val displayName = "engine"
+                override val canonicalDomains = emptySet<String>()
+                override val shortDomains = emptySet<String>()
+                override fun canHandle(url: okhttp3.HttpUrl) = true
+                override fun capabilities() = com.universaldownloader.core.model.PlatformCapabilities(
+                    platformId = platformId,
+                    displayName = displayName,
+                    status = SupportStatus.EXPERIMENTAL,
+                    extractionCapable = true,
+                    downloadCapable = true,
+                )
+                override suspend fun resolve(
+                    url: okhttp3.HttpUrl,
+                    client: okhttp3.OkHttpClient,
+                ) = com.universaldownloader.core.model.Outcome.Failure(
+                    com.universaldownloader.core.model.AppError.Unknown
+                )
+            },
+        )
+        val ids = registry.candidates("https://www.youtube.com/watch?v=abc".toHttpUrl())
+            .map { it.platformId }
+        assertEquals(listOf("yt-dlp", "page", "youtube"), ids.take(3))
+        // A direct media URL still resolves through the direct adapter first.
+        assertEquals(
+            "direct",
+            registry.candidates("https://cdn.example.com/clip.mp4".toHttpUrl()).first().platformId,
+        )
+    }
+
+    @Test
     fun `engine adapter takes precedence over catalogue matching`() {
         val engine = object : com.universaldownloader.platform.adapters.PlatformAdapter {
             override val platformId = "yt-dlp"

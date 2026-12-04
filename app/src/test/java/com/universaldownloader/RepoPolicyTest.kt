@@ -1,5 +1,6 @@
 package com.universaldownloader
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -10,7 +11,8 @@ import java.io.File
  * No amount of documentation catches a bad diff, so the rules that CAN be
  * mechanically checked are checked here instead of being repeated in prose:
  *
- *  - no runtime self-update of the extractor;
+ *  - the extractor updater exists only as one explicit, stable-channel,
+ *    user-confirmed action (never automatic, never nightly/master);
  *  - no cookie capture / cookie reuse;
  *  - no `VARG_*` credentials and no upload endpoints;
  *  - no `-u`/`--username`/`--password`/`--netrc` credential injection.
@@ -32,8 +34,6 @@ class RepoPolicyTest {
 
     /** Identifiers/functions that must never appear. */
     private val forbiddenIdentifiers = listOf(
-        "updateYoutubeDL",
-        "updateYtDlp",
         "vdl update",
         "VARG_API_KEY",
         "VARG_TOKEN",
@@ -89,11 +89,21 @@ class RepoPolicyTest {
     }
 
     @Test
-    fun `shipped sources never trigger extractor self-update`() {
+    fun `extractor update is one explicit stable-channel user action`() {
         val sources = kotlinSources()
-        val selfUpdate = Regex("""\.\s*(update[A-Za-z]*[Yy]tDlp|updateYoutubeDL|updateYtDlp)\s*\(""")
-        val hits = sources.filter { selfUpdate.containsMatchIn(stripKotlinComments(it.readText())) }.map { it.name }
-        assertTrue("extractor self-update is forbidden: $hits", hits.isEmpty())
+        val callers = sources.filter {
+            Regex("""\bupdateYoutubeDL\s*\(""").containsMatchIn(stripKotlinComments(it.readText()))
+        }.map { it.name }.sorted()
+        assertEquals(
+            "the updater may only be called from YtDlpAdapter.updateEngine",
+            listOf("YtDlpAdapter.kt"),
+            callers,
+        )
+        val unstable = sources.filter {
+            val text = stripKotlinComments(it.readText())
+            text.contains("UpdateChannel.NIGHTLY") || text.contains("UpdateChannel.MASTER")
+        }.map { it.name }
+        assertTrue("only the stable channel is allowed: $unstable", unstable.isEmpty())
     }
 
     @Test

@@ -16,7 +16,10 @@ private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 class SettingsRepository(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
     private val languageKey = stringPreferencesKey("language")
-    private val wifiOnlyKey = booleanPreferencesKey("wifi_only")
+    // v2 key: 1.1.0 shipped with Wi-Fi-only enabled by default and persisted
+    // `wifi_only=true`, so reusing that key would keep every download on mobile
+    // data failing after the upgrade. The new default is off.
+    private val wifiOnlyKey = booleanPreferencesKey("wifi_only_v2")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
         AppSettings(
@@ -24,7 +27,7 @@ class SettingsRepository(private val context: Context) {
                 .getOrDefault(ThemeMode.SYSTEM),
             language = runCatching { LanguageMode.valueOf(prefs[languageKey] ?: "") }
                 .getOrDefault(LanguageMode.SYSTEM),
-            wifiOnly = prefs[wifiOnlyKey] ?: true,
+            wifiOnly = prefs[wifiOnlyKey] ?: false,
         )
     }
 

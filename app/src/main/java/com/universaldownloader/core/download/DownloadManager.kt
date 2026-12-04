@@ -152,7 +152,7 @@ class DownloadManager(
         val net = network.status.first()
         if (!net.online) return fail(item, AppError.Network, retryable = true)
         if (settings.settings.first().wifiOnly && !net.onWifi) {
-            return fail(item, AppError.Network, retryable = true)
+            return fail(item, AppError.WifiRequired, retryable = true)
         }
 
         var startFrom = 0L
@@ -219,7 +219,12 @@ class DownloadManager(
         startFrom: Long,
         onProgress: suspend (Long) -> Unit,
     ) {
-        val builder = Request.Builder().url(item.directUrl)
+        val builder = Request.Builder()
+            .url(item.directUrl)
+            .header("Accept", "*/*")
+            // Public CDNs commonly require the page as referer; it is the URL the
+            // user already supplied, never a credential or a cookie.
+            .header("Referer", item.sourceUrl)
         if (startFrom > 0) builder.header("Range", "bytes=$startFrom-")
         client.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful && response.code != 206) {

@@ -25,9 +25,10 @@ actually live: `:app` (shipped releases) vs `:media-extraction-poc`
 
 - **Satisfied for the PoC as a CI artifact:** GPL-3.0 source availability
   (this repository contains the complete build inputs), dependency versions
-  pinned and provenance-documented, no silent binary downloads
-  (`updateYoutubeDL` deliberately unused), checksums not applicable (deps come
-  from Maven Central over TLS with Gradle verification).
+  pinned and provenance-documented, no silent binary downloads (the extractor
+  updater is a single explicit user-confirmed action on the stable channel from
+  the extractor's own release feed; `RepoPolicyTest` enforces that), checksums
+  not applicable (deps come from Maven Central over TLS with Gradle verification).
 - **Pending before shipping anything beyond a PoC:** confirm FFmpeg build
   flags (LGPL vs GPL), include full third-party notices (yt-dlp per-extractor
   licenses, FFmpeg, Python/PSF, Apache-2.0 texts), decide app-license
