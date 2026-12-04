@@ -48,13 +48,15 @@ fun EngineAndSitesDialog(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
     var version by remember { mutableStateOf<String?>(null) }
     var sites by remember { mutableStateOf<List<String>?>(null) }
     var loadingSites by remember { mutableStateOf(false) }
     var updating by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+    val updateDoneMsg = stringResource(R.string.engine_update_done)
+    val updateAlreadyMsg = stringResource(R.string.engine_update_already)
     var query by remember { mutableStateOf("") }
     var confirmUpdate by remember { mutableStateOf(false) }
 
@@ -146,6 +148,14 @@ fun EngineAndSitesDialog(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                updateError?.let {
+                    Text(
+                        stringResource(R.string.engine_update_failed, it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
 
                 sites?.let { all ->
                     Spacer(Modifier.height(10.dp))
@@ -214,21 +224,22 @@ fun EngineAndSitesDialog(
                         updating = true
                         message = null
                         errorText = null
+                        updateError = null
                         scope.launch {
                             when (val result = engine.updateEngine()) {
                                 is Outcome.Success -> {
                                     message = if (result.value == "ALREADY_UP_TO_DATE") {
-                                        context.getString(R.string.engine_update_already)
+                                        updateAlreadyMsg
                                     } else {
-                                        context.getString(R.string.engine_update_done)
+                                        updateDoneMsg
                                     }
                                     version = engine.versionName()
                                 }
                                 is Outcome.Failure -> {
-                                    errorText = context.getString(
-                                        R.string.engine_update_failed,
-                                        failureText(result.error),
-                                    )
+                                    // `stringResource` cannot run inside a
+                                    // coroutine; render the template in
+                                    // composition with this reason as argument.
+                                    updateError = failureText(result.error)
                                 }
                             }
                             updating = false
