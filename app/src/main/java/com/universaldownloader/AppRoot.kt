@@ -1,37 +1,53 @@
 package com.universaldownloader
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarArrangement
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.material3.WideNavigationRailValue
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.universaldownloader.core.designsystem.LayoutPane
 import com.universaldownloader.core.designsystem.OfflineBanner
+import com.universaldownloader.core.designsystem.rememberLayoutPane
+import com.universaldownloader.core.designsystem.capsContentWidth
+import com.universaldownloader.core.designsystem.usesRail
 import com.universaldownloader.core.network.NetworkMonitor
 import com.universaldownloader.feature.download.DownloadsScreen
 import com.universaldownloader.feature.home.HomeScreen
@@ -39,6 +55,7 @@ import com.universaldownloader.feature.library.LibraryScreen
 import com.universaldownloader.feature.player.PlayerScreen
 import com.universaldownloader.feature.settings.SettingsScreen
 import com.universaldownloader.platform.adapters.PlatformSupportDialog
+import kotlinx.coroutines.launch
 
 private data class NavTarget(val route: Route, val icon: ImageVector, val label: Int)
 
@@ -63,20 +80,34 @@ fun AppRoot(
         NavTarget(Route.SETTINGS, Icons.Filled.Settings, R.string.nav_settings),
     )
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val expanded = maxWidth >= 840.dp
-        Row(Modifier.fillMaxSize()) {
-            if (expanded) {
-                NavigationRailColumn(targets, route, container.mainViewModel)
-                Spacer(Modifier.width(8.dp))
+    // Official Material 3 Adaptive window size class (adaptive 1.3.0 V2 API).
+    // No BoxWithConstraints: window size comes from the activity window, so it is
+    // available before the first composition and survives configuration changes.
+    val pane = rememberLayoutPane()
+    val usesRail = pane.usesRail
+
+    Row(modifier.fillMaxSize()) {
+        if (usesRail) {
+            NavigationRailColumn(targets, route, container.mainViewModel)
+            Spacer(Modifier.width(8.dp))
+        }
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            bottomBar = {
+                if (!usesRail) CompactNavigationBar(targets, route, container.mainViewModel, pane)
             }
-            Scaffold(
-                modifier = Modifier.weight(1f),
-                bottomBar = {
-                    if (!expanded) CompactNavigationBar(targets, route, container.mainViewModel)
-                }
-            ) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding)) {
+        ) { padding ->
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = if (pane.capsContentWidth) {
+                        Modifier.widthIn(max = 1100.dp).fillMaxSize()
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                ) {
                     if (!network.online) OfflineBanner(Modifier.fillMaxWidth())
                     when (route) {
                         Route.HOME -> HomeScreen(
@@ -111,24 +142,40 @@ fun AppRoot(
 }
 
 @Composable
-private fun CompactNavigationBar(targets: List<NavTarget>, current: Route, main: MainViewModel) {
-    // Material 3 Expressive floating navigation bar: detached, rounded, elevated,
-    // inset-safe, with side + bottom margins rather than a flush full-width bar.
+private fun CompactNavigationBar(
+    targets: List<NavTarget>,
+    current: Route,
+    main: MainViewModel,
+    pane: LayoutPane,
+) {
+    // Material 3 Expressive short navigation bar, detached and rounded. The
+    // arrangement follows the official guidance: EqualWeight on compact widths,
+    // Centered once the window reaches the medium size class.
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(28.dp),
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+        ShortNavigationBar(
+            containerColor = Color.Transparent,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            arrangement = if (pane == LayoutPane.MEDIUM) {
+                ShortNavigationBarArrangement.Centered
+            } else {
+                ShortNavigationBarArrangement.EqualWeight
+            },
         ) {
             targets.forEach { target ->
-                NavItem(target, current == target.route, main, compact = true)
+                ShortNavigationBarItem(
+                    selected = current == target.route,
+                    onClick = { main.navigate(target.route) },
+                    icon = { Icon(target.icon, contentDescription = null) },
+                    label = { Text(stringResource(target.label), maxLines = 1) },
+                )
             }
         }
     }
@@ -136,49 +183,43 @@ private fun CompactNavigationBar(targets: List<NavTarget>, current: Route, main:
 
 @Composable
 private fun NavigationRailColumn(targets: List<NavTarget>, current: Route, main: MainViewModel) {
-    Surface(tonalElevation = 3.dp) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            targets.forEach { target ->
-                NavItem(target, current == target.route, main, compact = false)
+    // Material 3 Expressive wide navigation rail: starts expanded on large windows
+    // and can be collapsed from its header.
+    val railState = rememberWideNavigationRailState(WideNavigationRailValue.Expanded)
+    val railExpanded = railState.targetValue == WideNavigationRailValue.Expanded
+    val scope = rememberCoroutineScope()
+    WideNavigationRail(
+        state = railState,
+        header = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                IconButton(onClick = { scope.launch { railState.toggle() } }) {
+                    Icon(
+                        Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.nav_menu),
+                    )
+                }
+                if (railExpanded) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        },
+    ) {
+        targets.forEach { target ->
+            WideNavigationRailItem(
+                selected = current == target.route,
+                onClick = { main.navigate(target.route) },
+                icon = { Icon(target.icon, contentDescription = null) },
+                label = { Text(stringResource(target.label), maxLines = 1) },
+                railExpanded = railExpanded,
+            )
         }
-    }
-}
-
-@Composable
-private fun NavItem(target: NavTarget, selected: Boolean, main: MainViewModel, compact: Boolean) {
-    val tint = if (selected) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable
-    fun ItemContent() {
-        Icon(target.icon, contentDescription = null, tint = tint)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(target.label),
-            style = MaterialTheme.typography.labelSmall,
-            color = tint,
-        )
-    }
-    if (compact) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .clickable { main.navigate(target.route) }
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            content = { ItemContent() },
-        )
-    } else {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .width(80.dp)
-                .clickable { main.navigate(target.route) }
-                .padding(vertical = 10.dp),
-            content = { ItemContent() },
-        )
     }
 }

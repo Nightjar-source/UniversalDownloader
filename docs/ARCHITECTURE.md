@@ -69,10 +69,22 @@ Room, DataStore, app-specific files, search/filter, playback and file management
 
 ## Adaptive UI
 
-`AppRoot` uses `BoxWithConstraints`: compact widths get a `NavigationBar`, widths ≥ 840dp get a `NavigationRail` plus content. Compose `LayoutDirection` follows the system/app locale, with `values-ar` resources for Arabic and `values` for English. Material 3 dynamic colour is used on API 31+. System animation/reduced-motion settings are respected by the platform.
+`AppRoot` reads the official Material 3 Adaptive window size class
+(`currentWindowAdaptiveInfoV2()` from `androidx.compose.material3.adaptive:adaptive:1.3.0`,
+breakpoints 600 / 840 / 1200 / 1600 dp from `androidx.window.core.layout.WindowSizeClass`)
+instead of measuring the composition with `BoxWithConstraints`. Compact and medium widths
+get the Material 3 expressive `ShortNavigationBar` (`EqualWeight` on compact, `Centered` on
+medium); expanded and larger widths get the collapsible `WideNavigationRail`. Content is
+width-capped at 1100dp on large and extra-large windows so text lines stay readable.
+Compose `LayoutDirection` follows the system/app locale, with `values-ar` resources for
+Arabic and `values` for English. Material 3 dynamic colour is used on API 31+. System
+animation/reduced-motion settings are respected by the platform.
 
-## Why not Navigation 3 / WorkManager / FFmpeg / yt-dlp
+## Why not Navigation 3 / WorkManager
 
-- Navigation 3 APIs were not verifiable without a CI build on the audited toolchain; a small state-based router with `BackHandler` is used instead and documented as a deviation. Material 3 1.5.0 also no longer exposes `NavigationBarItem`/`NavigationRailItem`, so adaptive bars are composed from stable `Surface`/`Row`/`Column`/`clickable` primitives.
+- Navigation 3 is not used: the app is a single-activity shell with a small state-based router and `BackHandler`, which already covers back navigation without an extra dependency. Material 3 1.5.0 does expose `NavigationBarItem`/`NavigationRailItem`, and this build uses the expressive `ShortNavigationBar` and `WideNavigationRail` variants for the shell.
 - WorkManager is unnecessary for user-initiated foreground transfers at the audited target SDK; Room reconciliation plus a foreground service covers restart behaviour honestly.
-- FFmpeg and yt-dlp/Chaquopy require ABI, licence and packaging proof-of-concepts that have not been performed; adding them would contradict the compatibility and honesty rules.
+
+## yt-dlp extraction engine
+
+`:app` links `io.github.junkfood02.youtubedl-android:library|ffmpeg|aria2c:0.18.1` and runs a real `YtDlpAdapter` for page URLs (direct media files still go through `DirectMediaAdapter` first). Status is `EXPERIMENTAL`, never `VERIFIED`: no permitted per-platform test has been recorded, so the app shows whatever the engine really returns, including its real error text. The bundled extractor version is the one inside the pinned library; there is no runtime self-update, no cookies, no login/private access and no DRM, paywall, anti-bot or rate-limit bypass. GPL-3.0 (wrapper) and GPL-2.0 (aria2) obligations are recorded in `THIRD_PARTY_LICENSE_AUDIT.md`.

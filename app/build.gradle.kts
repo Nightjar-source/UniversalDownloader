@@ -17,8 +17,8 @@ android {
         applicationId = "com.universaldownloader"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 105
-        versionName = "1.0.5"
+        versionCode = 110
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -118,6 +118,10 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.compose.ui)
+    // Official Material 3 Adaptive window size classes (1.3.0 stable) replace
+    // BoxWithConstraints for whole-screen layout decisions.
+    implementation(libs.androidx.compose.material3.adaptive)
+    implementation(libs.androidx.window)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)

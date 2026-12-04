@@ -17,6 +17,12 @@ sealed interface AppError {
     data object Interrupted : AppError
     data object Unknown : AppError
 
+    /**
+     * The extraction engine ran but failed. [reason] is a sanitized, non-sensitive
+     * one-line excerpt of the engine's own output (no URLs, no credentials).
+     */
+    data class Engine(val reason: String) : AppError
+
     /** A generic, non-sensitive message used only when a server supplies no status code. */
     data class Message(val text: String) : AppError
 }

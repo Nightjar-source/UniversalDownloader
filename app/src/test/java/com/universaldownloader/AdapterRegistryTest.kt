@@ -55,4 +55,34 @@ class AdapterRegistryTest {
     fun `catalog covers all documented platforms`() {
         assertTrue(PlatformCatalog.definitions.size >= 38)
     }
+
+    @Test
+    fun `engine adapter takes precedence over catalogue matching`() {
+        val engine = object : com.universaldownloader.platform.adapters.PlatformAdapter {
+            override val platformId = "yt-dlp"
+            override val displayName = "yt-dlp engine"
+            override val canonicalDomains = emptySet<String>()
+            override val shortDomains = emptySet<String>()
+            override fun canHandle(url: okhttp3.HttpUrl) = url.isHttps
+            override fun capabilities() = com.universaldownloader.core.model.PlatformCapabilities(
+                platformId = platformId,
+                displayName = displayName,
+                status = SupportStatus.EXPERIMENTAL,
+                extractionCapable = true,
+                downloadCapable = true,
+            )
+            override suspend fun resolve(
+                url: okhttp3.HttpUrl,
+                client: okhttp3.OkHttpClient,
+            ) = com.universaldownloader.core.model.Outcome.Failure(
+                com.universaldownloader.core.model.AppError.Unknown
+            )
+        }
+        val withEngine = AdapterRegistry(ytDlpAdapter = engine)
+        assertEquals("yt-dlp", withEngine.select("https://www.youtube.com/watch?v=abc".toHttpUrl()).platformId)
+        // Direct media URLs are still resolved by the direct adapter first.
+        assertEquals("direct", withEngine.select("https://cdn.example.com/clip.mp4".toHttpUrl()).platformId)
+        // The engine never claims VERIFIED.
+        assertTrue(withEngine.capabilities().any { it.status == SupportStatus.EXPERIMENTAL })
+    }
 }

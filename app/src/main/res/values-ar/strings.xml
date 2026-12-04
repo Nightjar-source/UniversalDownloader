@@ -5,6 +5,7 @@
     <string name="nav_downloads">التنزيلات</string>
     <string name="nav_library">المكتبة</string>
     <string name="nav_settings">الإعدادات</string>
+    <string name="nav_menu">طيّ القائمة أو توسيعها</string>
 
     <string name="home_title">احتفظ بما يسمح لك بحفظه</string>
     <string name="home_subtitle">الصق رابط وسائط مباشر عام أو رابط صفحة مدعومة. لن يتم تنزيل أي شيء دون تأكيدك.</string>
@@ -73,7 +74,7 @@
     <string name="error_unsupported_scheme">مقبول فقط روابط http و https.</string>
     <string name="error_invalid_host">هذا المضيف غير مسموح.</string>
     <string name="error_blocked_host">العناوين المحلية أو الخاصة محظورة.</string>
-    <string name="error_platform_unavailable">هذه المنصة غير مدعومة في هذا الإصدار.</string>
+    <string name="error_platform_unavailable">لا يوجد مستخرج يستطيع التعامل مع هذا الرابط.</string>
     <string name="error_direct_only">يقبل هذا الإصدار روابط الوسائط المباشرة ونقاط البيانات العامة فقط.</string>
     <string name="error_http">خطأ في الخادم (%1$d)</string>
     <string name="error_timeout">انتهت مهلة الطلب</string>
@@ -82,6 +83,7 @@
     <string name="error_duplicate">موجود بالفعل في التنزيلات</string>
     <string name="error_oversize">الملف كبير جدًا لهذا الجهاز</string>
     <string name="error_unknown">حدث خطأ ما</string>
+    <string name="error_engine">تعذّر على المستخرج قراءة هذا الرابط</string>
 
     <string name="notification_channel">التنزيلات</string>
     <string name="notification_title">جارٍ تنزيل الوسائط</string>

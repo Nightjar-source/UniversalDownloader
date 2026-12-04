@@ -20,6 +20,12 @@ material-kolor = "2.1.1"
 navigation3 = "1.2.2"
 jetbrains-navigation3 = "1.2.0"
 adaptive = "1.3.0"
+# androidx.window 1.5.0 is the dependency of adaptive 1.3.0 that provides
+# androidx.window.core.layout.WindowSizeClass; declared explicitly because the
+# app source imports it. Verified from adaptive-android-1.3.0.module.
+androidx-window = "1.5.0"
+# Compose MediaQuery-era window size class library, kept only because the reference
+# catalog ships it; :app uses androidx.compose.material3.adaptive instead.
 compose-material3-windowsizeclass = "1.13.0-rc01"
 androidx-glance = "1.2.0"
 play-services-ads = "25.5.0"
@@ -39,7 +45,7 @@ junit = "4.13.2"
 # io/github/junkfood02/youtubedl-android/library/maven-metadata.xml) on 2026-12-02:
 # latest == release == 0.18.1 (versions 0.16.1..0.18.1). GPL-3.0 upstream
 # (yausername/youtubedl-android); see docs/THIRD_PARTY_LICENSE_AUDIT.md.
-# Used ONLY by the isolated :media-extraction-poc module, never by :app.
+# Used by :app (real YtDlpAdapter) and by the isolated :media-extraction-poc module.
 youtubedl-android = "0.18.1"
 # Instrumented (on-device/emulator) test stack. Stable versions verified from
 # Google Maven maven-metadata.xml on 2026-12-02: androidx.test.ext:junit
@@ -77,6 +83,7 @@ jetbrains-navigation3-runtime = { module = "org.jetbrains.androidx.navigation3:n
 jetbrains-navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "jetbrains-navigation3" }
 compose-material3-windowsizeclass = { module = "org.jetbrains.compose.material3:material3-window-size-class", version.ref = "compose-material3-windowsizeclass" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "adaptive" }
+androidx-window = { module = "androidx.window:window", version.ref = "androidx-window" }
 androidx-compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout", version.ref = "adaptive" }
 androidx-compose-material3-adaptive-navigation = { module = "androidx.compose.material3.adaptive:adaptive-navigation", version.ref = "adaptive" }
 jetbrains-compose-material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "adaptive" }
@@ -97,13 +104,13 @@ junit = { module = "junit:junit", version.ref = "junit" }
 # io.github.junkfood02.youtubedl-android:library:0.18.1 (repo1.maven.org,
 # 2026-12-02) so unit tests exercise the exact Jackson runtime the engine ships.
 jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version = "2.11.1" }
-# yt-dlp runner for the isolated PoC module only (coordinates + version verified
+# yt-dlp runner for :app and the isolated PoC module (coordinates + version verified
 # from the upstream README and Maven Central metadata on 2026-12-02).
 youtubedl-android-library = { module = "io.github.junkfood02.youtubedl-android:library", version.ref = "youtubedl-android" }
 youtubedl-android-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", version.ref = "youtubedl-android" }
 # aria2c 0.18.1 verified present on Maven Central (2026-12-03). AAR contains
 # libaria2c.so for all 4 ABIs and com.yausername.aria2c.Aria2c; official README:
-# init Aria2c + pass `--downloader libaria2c.so`. GPL-2.0 (aria2) - PoC only.
+# init Aria2c + pass `--downloader libaria2c.so`. GPL-2.0 (aria2) - :app and PoC.
 youtubedl-android-aria2c = { module = "io.github.junkfood02.youtubedl-android:aria2c", version.ref = "youtubedl-android" }
 # Instrumented test dependencies (versions provenance: Google Maven metadata,
 # 2026-12-02). androidTest only — never shipped.

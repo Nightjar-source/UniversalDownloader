@@ -7,6 +7,7 @@ import com.universaldownloader.core.model.MediaInfo
 import com.universaldownloader.core.model.Outcome
 import com.universaldownloader.core.model.PlatformCapabilities
 import com.universaldownloader.core.model.SupportStatus
+import com.universaldownloader.core.security.EngineErrorText
 import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -63,6 +64,16 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
         withContext(Dispatchers.IO) {
             try {
                 ensureInitialized()
+            } catch (e: Exception) {
+                // Python/FFmpeg extraction failure: report the real reason instead
+                // of a generic "unknown error".
+                return@withContext Outcome.Failure(
+                    AppError.Engine(
+                        EngineErrorText.sanitize(e, fallback = "engine initialization failed")
+                    )
+                )
+            }
+            try {
                 val info = YoutubeDL.getInfo(url.toString())
                 val formats = info.formats.orEmpty().mapNotNull { f ->
                     val id = f.formatId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -88,7 +99,9 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                     )
                 }
                 if (formats.isEmpty()) {
-                    Outcome.Failure(AppError.PlatformUnavailable)
+                    Outcome.Failure(
+                        AppError.Engine("no downloadable formats were returned for this link")
+                    )
                 } else {
                     Outcome.Success(
                         MediaInfo(
@@ -104,7 +117,9 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                     )
                 }
             } catch (e: Exception) {
-                Outcome.Failure(AppError.Unknown)
+                Outcome.Failure(
+                    AppError.Engine(EngineErrorText.sanitize(e, fallback = "extraction failed"))
+                )
             }
         }
 

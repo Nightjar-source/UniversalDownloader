@@ -22,6 +22,9 @@ fun PlatformSupportDialog(
     capabilities: List<PlatformCapabilities>,
     onDismiss: () -> Unit,
 ) {
+    // Sort by honest status so what actually works (verified/limited/experimental)
+    // appears before research-only catalogue entries.
+    val ordered = capabilities.sortedBy { it.status.ordinal }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.platform_support_title)) },
@@ -34,7 +37,7 @@ fun PlatformSupportDialog(
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                items(capabilities, key = { it.platformId }) { cap ->
+                items(ordered, key = { it.platformId }) { cap ->
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         shape = MaterialTheme.shapes.large,

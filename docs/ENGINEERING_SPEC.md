@@ -36,7 +36,7 @@ Offline: library, playback, search/filter, history, metadata, sorting, rename/de
 
 ## UI requirements
 
-Samsung One UI-inspired hierarchy with Material 3: clean typography, rounded surfaces, meaningful elevation, purposeful spring-like motion, haptics where appropriate. Adaptive phone/foldable/tablet layouts via `BoxWithConstraints` (navigation bar vs rail). Arabic RTL and English LTR, dynamic colour, dark/light/system themes, accessibility semantics, scalable type, reduced-motion respect.
+Samsung One UI-inspired hierarchy with Material 3: clean typography, rounded surfaces, meaningful elevation, purposeful spring-like motion, haptics where appropriate. Adaptive phone/foldable/tablet layouts use the official Material 3 Adaptive window size class (`currentWindowAdaptiveInfoV2()`, 600/840/1200/1600dp breakpoints) with the expressive `ShortNavigationBar` for compact/medium and the collapsible `WideNavigationRail` for expanded/large/extra-large windows. Arabic RTL and English LTR, dynamic colour, dark/light/system themes, accessibility semantics, scalable type, reduced-motion respect.
 
 ## Security
 

@@ -12,7 +12,7 @@
 - **Download engine**: persistent Room queue, bounded concurrency, honest measured progress/speed/ETA, pause/resume with `Range`, cancel, retry/backoff, duplicate detection, storage checks, 4 GiB cap, `.part` temp + atomic same-filesystem rename, restart reconciliation, foreground `dataSync` service. minSdk 24-safe (no `java.nio.file.Files`).
 - **Offline library** (Room), search/filter, rename/delete, share via FileProvider; **Media3** local playback.
 - **Security**: `UrlGuard` scheme/host/userinfo + SSRF guard; `SafeDns` blocks private/loopback/link-local/unique-local/multicast on every hop incl. redirects; `SafeFileNames`; `Redactor`; no DRM/auth bypass; no analytics; no credential collection; app-specific storage; no network logging; no shell; no secrets.
-- **UI**: adaptive navigation bar → rail at ≥840dp, `BoxWithConstraints`, RTL + Arabic `values-ar`, system/light/dark + dynamic colour (API 31+), Material 3.
+- **UI**: Material 3 expressive navigation — `ShortNavigationBar` on compact/medium windows and a collapsible `WideNavigationRail` on expanded/large/extra-large, driven by the official Material 3 Adaptive window size class (no `BoxWithConstraints`). RTL + Arabic `values-ar`, system/light/dark + dynamic colour (API 31+).
 - **CI + release**: `.github/workflows/android-ci.yml`, `android-release.yml`. Signed release keyed by 4 GitHub Actions Secrets; keystore materialised in `$RUNNER_TEMP`; `apksigner verify`; `GITHUB_TOKEN` `contents: write` only; fail-closed if secrets missing.
 - **Tests**: 32 JVM tests (URL/SSRF, adapters, direct-media mocked HTTP, filename, error codec, repository duplicate/state/recovery/progress).
 

@@ -18,6 +18,7 @@ object ErrorCodec {
         AppError.Oversize -> "oversize"
         AppError.Interrupted -> "interrupted"
         AppError.Unknown -> "unknown"
+        is AppError.Engine -> "engine"
         is AppError.Message -> "message"
     }
 
@@ -36,6 +37,8 @@ object ErrorCodec {
             "duplicate" -> AppError.Duplicate
             "oversize" -> AppError.Oversize
             "interrupted" -> AppError.Interrupted
+            // The engine output is intentionally not persisted: only the category is.
+            "engine" -> AppError.Engine("")
             "unknown", "message" -> AppError.Unknown
             else -> if (code.startsWith("http:")) {
                 AppError.Http(code.removePrefix("http:").toIntOrNull() ?: 0)

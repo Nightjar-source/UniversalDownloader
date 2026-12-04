@@ -11,13 +11,14 @@ All baseline versions come from `caliq5`'s version catalog (see `REFERENCE_GRADL
 | `androidx.core:core-ktx` | 1.19.1 | Google Maven `maven-metadata.xml` (latest stable; 1.20.0-alpha01 not used) | FileProvider, foreground-service start helpers |
 | `androidx.compose.material:material-icons-extended` | 1.7.8 | Google Maven `maven-metadata.xml` | Navigation and action icons |
 | `junit:junit` | 4.13.2 | Established stable release | JVM unit tests (no extra mocking framework needed; fakes are hand-written) |
+| `androidx.compose.material3.adaptive:adaptive` | 1.3.0 | Google Maven `group-index.xml` (1.3.0 stable; 1.4.0-alpha03 deliberately not used), `adaptive-android-1.3.0.module` requires `window-core:1.5.0` | Official window size classes (`currentWindowAdaptiveInfoV2()`) for the adaptive shell, replacing `BoxWithConstraints` |
+| `io.github.junkfood02.youtubedl-android:library`, `:ffmpeg`, `:aria2c` | 0.18.1 | Maven Central metadata (`latest == release == 0.18.1`) and the published AARs (4 ABIs, `minSdk 24`, `res/raw/ytdlp`) | Real extraction engine in `:app`; GPL-3.0 / GPL-2.0 terms recorded in `THIRD_PARTY_LICENSE_AUDIT.md` |
 
 ## Deliberately not added
 
-- **yt-dlp / Chaquopy** — no documented proof of concept, packaging/ABI/licence review, or verified lawful extraction path. Adding them would violate the compatibility and honesty rules.
-- **FFmpeg / mobile-ffmpeg** — no conversion or merging feature is implemented; LGPL/GPL obligations and ABI provenance have not been reviewed.
+- **Chaquopy** — the youtubedl-android wrapper already ships its own Python runtime; a second Python integration would duplicate ~50 MB per ABI.
 - **WorkManager** — a foreground service plus Room-backed reconciliation covers user-initiated transfers at the audited target SDK without an extra dependency. Interrupted work is explicitly marked failed and offered for retry rather than silently resumed.
 - **Hilt / Coil / MockK / Turbine** — unnecessary for the current scope; fakes and Compose-native APIs are used instead.
-- **Ads, widgets, Navigation 3, adaptive navigation, profile installer** — present in the reference catalog for the reference app's features, but unused here. Catalog entries are preserved; the Gradle plugins/dependencies are not applied.
+- **Ads, widgets, Navigation 3, profile installer** — present in the reference catalog for the reference app's features, but unused here. Catalog entries are preserved; the Gradle plugins/dependencies are not applied.
 
-Minification is disabled in `app/build.gradle.kts` even though the reference enables R8 full mode, because keep rules for all newly added libraries have not yet been validated by CI. `gradle.properties` still mirrors the reference R8 flags. Enabling minification is a documented follow-up, not a silent deviation.
+Minification is enabled for `:app` release builds (`isMinifyEnabled`, `isShrinkResources`, `android.enableR8.fullMode=true`) with keep rules for the engine and Jackson; CI runs `:app:minifyReleaseWithR8` and builds the signed release on every push.

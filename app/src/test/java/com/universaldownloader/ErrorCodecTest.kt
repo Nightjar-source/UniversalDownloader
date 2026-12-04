@@ -27,4 +27,10 @@ class ErrorCodecTest {
     fun `malformed code is unknown`() {
         assertEquals(AppError.Unknown, ErrorCodec.decode("nonsense"))
     }
+
+    @Test
+    fun `engine output is never persisted`() {
+        assertEquals("engine", ErrorCodec.encode(AppError.Engine("secret https://x.test/?token=1")))
+        assertEquals(AppError.Engine(""), ErrorCodec.decode("engine"))
+    }
 }
