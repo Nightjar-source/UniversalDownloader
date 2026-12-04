@@ -10,23 +10,35 @@ Status vocabulary: `VERIFIED`, `LIMITED`, `EXPERIMENTAL`, `UNAVAILABLE`, `DISABL
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | Public **direct media URLs** (`https://…/file.mp4`, `.webm`, `.mp3`, `.jpg`, …) | **LIMITED** | JVM unit tests with canned HTTP responses: HEAD/Range probing, MIME check, redirect-target SSRF rejection, HTTP error mapping (`DirectMediaAdapterTest`). No account, cookie or private content is used. |
-| Page URLs from any social platform | **UNAVAILABLE** | No adapter has a verified permitted extraction path. `CatalogAdapter` returns a typed `PlatformUnavailable` error; it never shows a fake download button or success state. |
+| Page URLs from any social platform | **EXPERIMENTAL** | Shipped `YtDlpAdapter` runs the real bundled engine (youtubedl-android 0.18.1) and reports its own formats; `HtmlMediaAdapter` is the dependency-free fallback that reads public Open Graph/Twitter/JSON-LD/`<video>` media files only. The engine runtime is verified in the isolated PoC module (run `46827080804`); the shipped adapter is compile/unit-test verified, and **no social-platform URL has been tested on a device**, so no platform is `VERIFIED`. |
 
 Direct media from a social platform's own CDN (for example a public `i.redd.it` image) is handled by the direct-media adapter because it is a direct file URL — this is **not** a claim that the parent platform is supported.
 
-### Isolated yt-dlp PoC (does not change this table)
+### Real engine in the shipped app
 
-`media-extraction-poc/` is a **separate module/APK** containing a real yt-dlp
-engine (youtubedl-android 0.18.1), a direct-HTTP fallback and a Compose flow
-(analyze → qualities → download → progress → playback). **Compile, 66 unit
-tests, lint and APK assembly are verified** (GitHub Actions run `46752575952`
-and later), and the **runtime is verified on an x86_64 API 30 emulator** (run
-`46827080804`, 2026-12-02: init + real `--dump-json` + real download of one
-permitted public sample + decodable output). Even so, **no social-platform
-URL has been tested on any device**, so **no row below changes** and **nothing
-becomes `VERIFIED`**. Platform/page-URL support in the shipped `:app` remains
-as listed. See `../media-extraction-poc/README.md` and
+`:app` links `io.github.junkfood02.youtubedl-android:library|ffmpeg|aria2c:0.18.1`.
+`YtDlpAdapter` guards every engine call against `Throwable` (a native
+`UnsatisfiedLinkError` must not close the app), and the "Engine & supported
+sites" dialog prints the installed version and the engine's own
+`--list-extractors` output instead of a hard-coded table. Updating the
+extractor is one explicit, user-confirmed action on the stable channel from the
+extractor's own release feed; it never runs automatically and uses no cookies,
+accounts or third-party mirrors.
+
+The engine runtime itself was verified on an x86_64 API 30 emulator in the
+isolated `media-extraction-poc/` module (run `46827080804`, 2026-12-02: init +
+real `--dump-json` + real download of one permitted public sample + decodable
+output). That evidence does **not** verify any social-platform URL on a
+physical device, so **no row below changes** and **nothing becomes
+`VERIFIED`**. See `../media-extraction-poc/README.md` and
 `REAL_ADAPTER_AUDIT.md`.
+
+Per-platform rows below record **verified** support only. Independently, the
+shipped engine adapter (`EXPERIMENTAL`) may attempt any public page URL and the
+public-metadata extractor may read any page that exposes a media file. A
+`DISABLED` row means no permitted method has been verified for that platform —
+not that the app pretends to support it. Whatever the engine returns is shown,
+including its real error text.
 
 ## Global platforms
 

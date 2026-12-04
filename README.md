@@ -2,7 +2,7 @@
 
 An offline-first Android app for saving **public media you are allowed to keep**. Paste a direct media URL, inspect available formats, and download with honest progress. Your downloaded library, playback, search and settings work without internet.
 
-**This app does not promise support for any social platform.** Every platform in the catalogue is currently `UNAVAILABLE` or `DISABLED` until lawful, repeatable tests exist. See [`docs/PLATFORM_SUPPORT.md`](docs/PLATFORM_SUPPORT.md). It never bypasses DRM, paywalls, logins, private accounts or anti-bot protections, and never collects cookies or credentials.
+**This app does not promise support for any social platform.** Page links go through a real bundled yt-dlp engine and, when the engine cannot start or returns nothing, a dependency-free extractor that reads public Open Graph/Twitter/JSON-LD media files. Both are reported as `EXPERIMENTAL` until lawful, repeatable per-site tests exist, and direct media URLs are handled by the built-in downloader. It never bypasses DRM, paywalls, logins, private accounts or anti-bot protections, and never collects cookies or credentials. See [`docs/PLATFORM_SUPPORT.md`](docs/PLATFORM_SUPPORT.md).
 
 ## Stack
 

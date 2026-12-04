@@ -74,12 +74,12 @@
 
 | Engine | Android compat | ARM64 | Python/JNI | Size/perf | License | Maintenance | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **yt-dlp** via `youtubedl-android` 0.18.1 | **Integrated into the isolated `:media-extraction-poc` module** (dependency + `YtDlpPocEngine` + UI + unit tests; minSdk 24 verified from upstream). **Runtime verified on an x86_64 API 30 emulator** (run `46827080804`: init + extraction + real download + decodable output); physical ARM64 device pending. **Not in `:app`.** | ships 4 ABIs in the published AARs; x86_64 runtime verified, ARM64 device pending | embedded Python bundled by the upstream AARs | verified working on emulator; ARM64 perf unknown | **GPL-3.0** (wrapper) + Unlicense/per-extractor (yt-dlp) + FFmpeg/Python terms — see `THIRD_PARTY_LICENSE_AUDIT.md` | upstream active; version pinned | **PoC stages 1–3 verified + stage 4 partially (emulator); physical device run pending.** Bypassing protected content with it remains prohibited. |
+| **yt-dlp** via `youtubedl-android` 0.18.1 | **Integrated into `:app`** as `YtDlpAdapter` (compile/unit-test verified in CI; every call guarded against `Throwable`), and into the isolated `:media-extraction-poc` module. **Runtime verified on an x86_64 API 30 emulator** (run `46827080804`: init + extraction + real download + decodable output); physical ARM64 device pending. | ships 4 ABIs in the published AARs; x86_64 runtime verified, ARM64 device pending | embedded Python bundled by the upstream AARs | verified working on emulator; ARM64 perf unknown | **GPL-3.0** (wrapper) + Unlicense/per-extractor (yt-dlp) + FFmpeg/Python terms — see `THIRD_PARTY_LICENSE_AUDIT.md` | upstream active; version pinned | **Shipped adapter + PoC stages 1–3 verified + stage 4 partially (emulator); physical device run pending.** Bypassing protected content with it remains prohibited. |
 | **Chaquopy** (Python-on-Android) | Not integrated; fallback if Approach A fails at runtime | Not verified | Python 3 + JNI; packaging; size | Large | Apache-2.0 + Python license + bundled libs | Active | **Not integrated.** Reserved as plan B; requires its own PoC + license review. |
 | **FFmpeg** | Bundled by the youtubedl-android `:ffmpeg` AAR in both `:app` and the PoC (upstream provenance) | upstream ships ABIs | Used by the bundled engine in `:app` | large (~55 MB per ABI) | LGPL/GPL depending on build; notices required — **build flags unverified** | Active | **Used transitively by the engine in `:app`; LGPL/GPL review recorded in `THIRD_PARTY_LICENSE_AUDIT.md`.** No merge feature is implemented app-side; DRM never bypassed. |
 | **media3 / okhttp** | In use (media3 1.11.1, okhttp 5.5.1) | AndroidX managed | no | small | Apache-2.0 | Active | **Integrated.** local playback + permitted transfers. |
 
-## Isolated extraction PoC (2026-12-02) — not an adapter claim
+## Isolated extraction PoC (2026-12-02) — evidence, not a per-platform claim
 
 `media-extraction-poc/` is a **separate Gradle module + separate APK** with a
 real yt-dlp engine (`YtDlpPocEngine` on youtubedl-android 0.18.1), a real
@@ -90,10 +90,12 @@ by GitHub Actions run `46752575952` (commit `2602821`): 65 tests, 0 failures,
 both APKs assembled. **Runtime VERIFIED on an x86_64 API 30 emulator** by run
 `46827080804` (commit `65e2cfa`, 2026-12-02): engine init + real
 `--dump-json` + real download of a permitted public sample + decodable output
-(MediaMetadataRetriever duration > 0) — 3/3 instrumented tests passed. It is
-**not wired into `:app`**, does not change any row above, and grants **no
-`VERIFIED` status to any platform** (emulator only; a physical device run and
-per-platform tests have not been done).
+(MediaMetadataRetriever duration > 0) — 3/3 instrumented tests passed.
+The shipped `:app` links the same engine through `YtDlpAdapter` (with a
+dependency-free `HtmlMediaAdapter` fallback); the PoC remains the runtime
+evidence. Neither changes any row above and neither grants **`VERIFIED`**
+status to any platform (emulator only; a physical device run and per-platform
+tests have not been done).
 See `../media-extraction-poc/README.md`.
 
 ## Tests
@@ -107,7 +109,7 @@ See `../media-extraction-poc/README.md`.
 
 ## Correction (2026-12-01)
 
-A protected platform is not universally impossible; "no official download API" ≠ no permitted public method. Status is **per feature / link type**, not per platform name. YouTube/TikTok/Instagram/etc. are NOT auto-UNAVAILABLE for all content; only protected (DRM/paywall/login/private/anti-bot/terms) content is excluded. Supported = permitted extraction + qualities + download. Open-source engines are evaluated in `../poc-extraction/README.md`; **yt-dlp is now integrated into the isolated `:media-extraction-poc` module** (Approach A, youtubedl-android 0.18.1) with CI-verified build/tests and an emulator-verified runtime — **still not in `:app`**, not excluded pre-verification, per-platform verification pending. **UniversalExtractionEngine** would select engine per platform/URL; DirectMedia + independent adapters + optional yt-dlp + optional FFmpeg/Media3 merge; **not yt-dlp-only and not DirectMedia-only**. NOT VERIFIED.
+A protected platform is not universally impossible; "no official download API" ≠ no permitted public method. Status is **per feature / link type**, not per platform name. YouTube/TikTok/Instagram/etc. are NOT auto-UNAVAILABLE for all content; only protected (DRM/paywall/login/private/anti-bot/terms) content is excluded. Supported = permitted extraction + qualities + download. Open-source engines are evaluated in `../poc-extraction/README.md`; **yt-dlp is integrated into both the shipped `:app` (`YtDlpAdapter`) and the isolated `:media-extraction-poc` module** (Approach A, youtubedl-android 0.18.1) with CI-verified build/tests and an emulator-verified runtime — per-platform verification still pending, so no platform is `VERIFIED`. **UniversalExtractionEngine** would select engine per platform/URL; DirectMedia + independent adapters + optional yt-dlp + optional FFmpeg/Media3 merge; **not yt-dlp-only and not DirectMedia-only**. NOT VERIFIED.
 
 ## Honest summary
 

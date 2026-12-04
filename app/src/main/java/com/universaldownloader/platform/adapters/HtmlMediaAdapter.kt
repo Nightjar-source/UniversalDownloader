@@ -230,7 +230,9 @@ class HtmlMediaAdapter : PlatformAdapter {
                             AppError.Engine("page did not return HTML")
                         )
                     }
-                    val html = body.peekBody(MAX_HTML_BYTES).string()
+                    // Only what we parse is capped; no dependency on OkHttp's
+                    // peek APIs. `ResponseBody.string()` exists in every version.
+                    val html = body.string().take(MAX_HTML_CHARS)
                     val page = HtmlMediaParser.parse(html, url)
                     if (page.media.isEmpty()) {
                         return@withContext Outcome.Failure(
@@ -266,7 +268,7 @@ class HtmlMediaAdapter : PlatformAdapter {
         }
 
     private companion object {
-        const val MAX_HTML_BYTES = 2L * 1024 * 1024
+        const val MAX_HTML_CHARS = 2 * 1024 * 1024
         const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"

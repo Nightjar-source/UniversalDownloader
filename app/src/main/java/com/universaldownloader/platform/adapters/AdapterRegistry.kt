@@ -43,8 +43,8 @@ class CatalogAdapter(private val definition: PlatformDefinition) : PlatformAdapt
 class AdapterRegistry(
     directAdapter: DirectMediaAdapter = DirectMediaAdapter(),
     private val definitions: List<PlatformDefinition> = PlatformCatalog.definitions,
-    ytDlpAdapter: PlatformAdapter? = null,
-    htmlAdapter: PlatformAdapter? = null,
+    private val ytDlpAdapter: PlatformAdapter? = null,
+    private val htmlAdapter: PlatformAdapter? = null,
 ) {
     val directAdapter: DirectMediaAdapter = directAdapter
     val adapters: List<PlatformAdapter> =

@@ -16,7 +16,7 @@
 
 ## Findings
 - **`vargHQ` is reference + integration source, not a Kotlin Android lib.** Reuse `yt-dlp`, don't recreate URL recognition. Don't copy Bun commands. 
-- **`yt-dlp`** is the real extraction engine. **Now embedded in the isolated `:media-extraction-poc` module** via `io.github.junkfood02.youtubedl-android:library|ffmpeg:0.18.1` (Approach A; coordinates/version/API verified from upstream source and Maven Central). `Chaquopy`/native-JNI remain unused fallbacks. See `VARGHQ_ANDROID_INTEGRATION_COMPARISON.md`. **Not in `:app`.**
+- **`yt-dlp`** is the real extraction engine. **Embedded in the shipped `:app` (`YtDlpAdapter`) and in the isolated `:media-extraction-poc` module** via `io.github.junkfood02.youtubedl-android:library|ffmpeg|aria2c:0.18.1` (Approach A; coordinates/version/API verified from upstream source and Maven Central). `Chaquopy`/native-JNI remain unused fallbacks. See `VARGHQ_ANDROID_INTEGRATION_COMPARISON.md`.
 - **`MediaExtractionEngine`** added (`core/download`) adapting to `MediaInfo`/`MediaFormat`/`DownloadItem`. **`DownloadManager`** keeps queue/persistence/notifications/library/atomic/no-main-thread. **`DirectMediaAdapter` kept. `CatalogAdapter` not "integration."**
 - **Excluded:** `varg`, `-u`, `VARG_*`, `-c/--cookies*`, DRM/paywall/login/private/anti-bot/protected. **Auth**: not required here; if ever, explicit secure user-controlled + platform policy.
 - **PoC status (2026-12-02):** `media-extraction-poc/` compiles, passes its
