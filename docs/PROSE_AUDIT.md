@@ -162,5 +162,5 @@ Prose that asserted a rule a check now enforces can be shortened to point at the
   (non-experimental, `@material3expressive`); `WideNavigationRailState.toggle()`.
   Checked against published `-sources.jar` / class files, not from memory.
 - CI: `app` unit tests + lint + R8 + signed release on `main`. Reference run
-  `47244396317` (commit `327fb51`, conclusion `success`); 46 `:app` unit tests + PoC tests
-  were run in that run.
+  `47248632451` (commit `03784ee`, conclusion `success`); `:app` unit tests + PoC tests,
+  including `RepoPolicyTest`, were run in that run; `RepoPolicyTest` was added in `03784ee`.
