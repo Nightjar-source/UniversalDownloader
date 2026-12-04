@@ -11,4 +11,6 @@
 *.jks
 keystore.properties
 local.properties
+karrar-downloader/build/
+.kotlin/
 /app/build/

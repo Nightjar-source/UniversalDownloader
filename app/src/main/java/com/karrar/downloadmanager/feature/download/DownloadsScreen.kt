@@ -1,0 +1,136 @@
+package com.karrar.downloadmanager.feature.download
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.errorLabel
+import com.karrar.downloadmanager.core.designsystem.formatBytes
+import com.karrar.downloadmanager.core.designsystem.formatEta
+import com.karrar.downloadmanager.core.designsystem.formatSpeed
+import com.karrar.downloadmanager.core.model.DownloadItem
+import com.karrar.downloadmanager.core.model.DownloadState
+
+@Composable
+fun DownloadsScreen(
+    viewModel: DownloadsViewModel,
+    onRequestNotifications: () -> Unit,
+) {
+    val items by viewModel.items.collectAsState()
+    if (items.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(24.dp)) {
+            Text(stringResource(R.string.downloads_empty), style = MaterialTheme.typography.bodyLarge)
+            OutlinedButton(onClick = onRequestNotifications) {
+                Text(stringResource(R.string.permission_notifications))
+            }
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(items, key = { it.id }) { item ->
+            DownloadRow(item, viewModel)
+        }
+    }
+}
+
+@Composable
+private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium)
+
+            val progress = item.progress
+            if (progress != null) {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            } else if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.MERGING) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(6.dp))
+
+            val stateText = stringResource(stateLabel(item.state))
+            val downloadedText = formatBytes(item.bytesDownloaded)
+            val totalText = item.totalBytes?.let { formatBytes(it) }
+            val speedText = item.speedBps?.let { formatSpeed(it) }
+            val etaText = item.etaSeconds?.let { stringResource(R.string.remaining, formatEta(it)) }
+            val parts = listOfNotNull(
+                stateText,
+                downloadedText,
+                totalText,
+                speedText,
+                etaText,
+            )
+            val detail = parts.joinToString(" · ")
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+
+            item.error?.let {
+                Text(errorLabel(it), color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (item.state) {
+                    DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
+                        OutlinedButton(onClick = { viewModel.pause(item.id) }) {
+                            Text(stringResource(R.string.pause))
+                        }
+                    }
+                    DownloadState.PAUSED -> {
+                        Button(onClick = { viewModel.resume(item.id) }) {
+                            Text(stringResource(R.string.resume))
+                        }
+                    }
+                    DownloadState.FAILED -> {
+                        Button(onClick = { viewModel.retry(item.id) }) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                    else -> Unit
+                }
+                if (item.state != DownloadState.COMPLETED) {
+                    OutlinedButton(onClick = { viewModel.cancel(item.id) }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+                OutlinedButton(onClick = { viewModel.delete(item.id) }) {
+                    Text(stringResource(R.string.delete))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun stateLabel(state: DownloadState): Int = when (state) {
+    DownloadState.QUEUED -> R.string.state_queued
+    DownloadState.RESOLVING -> R.string.state_resolving
+    DownloadState.DOWNLOADING -> R.string.state_downloading
+    DownloadState.MERGING -> R.string.state_merging
+    DownloadState.COMPLETED -> R.string.state_completed
+    DownloadState.FAILED -> R.string.state_failed
+    DownloadState.PAUSED -> R.string.state_paused
+    DownloadState.CANCELLED -> R.string.state_cancelled
+}

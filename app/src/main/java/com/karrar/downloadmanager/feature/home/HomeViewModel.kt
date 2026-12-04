@@ -1,0 +1,98 @@
+package com.karrar.downloadmanager.feature.home
+
+import androidx.lifecycle.ViewModel
+import com.karrar.downloadmanager.core.download.DownloadManager
+import com.karrar.downloadmanager.core.download.LinkAnalyzer
+import com.karrar.downloadmanager.core.model.AppError
+import com.karrar.downloadmanager.core.model.MediaFormat
+import com.karrar.downloadmanager.core.model.MediaInfo
+import com.karrar.downloadmanager.core.model.Outcome
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class HomeViewModel(
+    private val analyzer: LinkAnalyzer,
+    private val manager: DownloadManager,
+    private val scope: CoroutineScope,
+) : ViewModel() {
+    private val _input = MutableStateFlow("")
+    val input: StateFlow<String> = _input.asStateFlow()
+
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
+    private val _media = MutableStateFlow<MediaInfo?>(null)
+    val media: StateFlow<MediaInfo?> = _media.asStateFlow()
+
+    private val _error = MutableStateFlow<AppError?>(null)
+    val error: StateFlow<AppError?> = _error.asStateFlow()
+
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    fun onInput(value: String) {
+        _input.value = value
+        _error.value = null
+        _media.value = null
+    }
+
+    fun clearInput() {
+        _input.value = ""
+        _error.value = null
+        _media.value = null
+    }
+
+    fun analyze() {
+        val value = _input.value.trim()
+        if (value.isEmpty()) {
+            _error.value = AppError.InvalidHost
+            return
+        }
+        scope.launch {
+            _loading.value = true
+            _error.value = null
+            _media.value = null
+            try {
+                when (val result = analyzer.analyze(value)) {
+                    is Outcome.Success -> _media.value = result.value
+                    is Outcome.Failure -> _error.value = result.error
+                }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                _error.value = AppError.Engine(
+                    com.karrar.downloadmanager.core.security.EngineErrorText
+                        .sanitize(t, "link analysis failed")
+                )
+            } finally {
+                _loading.value = false
+            }
+        }
+    }
+
+    fun download(format: MediaFormat) {
+        val info = _media.value ?: return
+        scope.launch {
+            try {
+                when (val result = manager.enqueue(info, format)) {
+                    is Outcome.Success -> {
+                        _notice.value = "Added to downloads"
+                        _media.value = null
+                        _input.value = ""
+                    }
+                    is Outcome.Failure -> _error.value = result.error
+                }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                _error.value = AppError.Engine(
+                    com.karrar.downloadmanager.core.security.EngineErrorText
+                        .sanitize(t, "could not queue the download")
+                )
+            }
+        }
+    }
+
+    fun consumeNotice() { _notice.value = null }
+}

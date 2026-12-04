@@ -1,0 +1,116 @@
+package com.karrar.downloadmanager.core.model
+
+/** Persistent state of a download item. */
+enum class DownloadState {
+    QUEUED, RESOLVING, DOWNLOADING, MERGING, COMPLETED, FAILED, PAUSED, CANCELLED
+}
+
+enum class MediaKind { VIDEO, AUDIO, IMAGE, OTHER }
+
+/** Honest support reporting. Presence in a catalogue is never evidence of support. */
+enum class SupportStatus { VERIFIED, LIMITED, EXPERIMENTAL, UNAVAILABLE, DISABLED }
+
+/** A concrete, directly fetchable representation of a media item. */
+data class MediaFormat(
+    val id: String,
+    val label: String,
+    val mimeType: String,
+    val width: Int? = null,
+    val height: Int? = null,
+    val contentLength: Long? = null,
+    val directUrl: String,
+    val audioOnly: Boolean = false,
+)
+
+data class MediaInfo(
+    val platformId: String,
+    val title: String,
+    val sourceUrl: String,
+    val thumbnailUrl: String? = null,
+    val durationMs: Long? = null,
+    val formats: List<MediaFormat>,
+    val status: SupportStatus,
+    val limitation: String? = null,
+    /** Public description returned by the extractor, when available. */
+    val description: String? = null,
+    /** Uploader/channel returned by the extractor, when available. */
+    val uploader: String? = null,
+    /** Human/auto subtitles returned by the extractor. No captions are fabricated. */
+    val subtitles: List<MediaSubtitle> = emptyList(),
+    /** Real extractor id reported by the engine, e.g. `youtube`, `tiktok`. */
+    val extractor: String? = null,
+)
+
+data class MediaSubtitle(
+    val language: String,
+    val url: String?,
+    val mimeType: String? = null,
+    val label: String? = null,
+    val automatic: Boolean = false,
+)
+
+data class DownloadItem(
+    val id: Long = 0L,
+    val sourceUrl: String,
+    val directUrl: String,
+    val title: String,
+    val formatId: String,
+    val mimeType: String,
+    val kind: MediaKind,
+    val state: DownloadState,
+    val bytesDownloaded: Long = 0L,
+    val totalBytes: Long? = null,
+    val speedBps: Long? = null,
+    val etaSeconds: Long? = null,
+    val filePath: String? = null,
+    val error: AppError? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val attempts: Int = 0,
+) {
+    /** Real progress only; null means indeterminate. Never fabricated. */
+    val progress: Float?
+        get() {
+            val total = totalBytes ?: return null
+            if (total <= 0L) return null
+            return (bytesDownloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        }
+}
+
+data class LibraryItem(
+    val id: Long = 0L,
+    val title: String,
+    val filePath: String,
+    val mimeType: String,
+    val kind: MediaKind,
+    val sizeBytes: Long,
+    val addedAt: Long,
+    val sourceUrl: String? = null,
+)
+
+data class PlatformCapabilities(
+    val platformId: String,
+    val displayName: String,
+    val status: SupportStatus,
+    val lastTested: String? = null,
+    val evidence: String? = null,
+    val supportsMetadata: Boolean = false,
+    val supportsDirectDownload: Boolean = false,
+    val authenticationRequired: Boolean = false,
+    val limitation: String? = null,
+    /** Real extraction adapter vs discovery-only URL matching. Presence != support. */
+    val extractionCapable: Boolean = false,
+    /** Can actually download permitted media (not just recognize a URL). */
+    val downloadCapable: Boolean = false,
+    val canonicalDomains: Set<String> = emptySet(),
+    val shortDomains: Set<String> = emptySet(),
+)
+
+data class AppSettings(
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val language: LanguageMode = LanguageMode.SYSTEM,
+    val wifiOnly: Boolean = false,
+)
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class LanguageMode { SYSTEM, ENGLISH, ARABIC }

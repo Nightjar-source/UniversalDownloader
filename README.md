@@ -1,4 +1,6 @@
-# Universal Downloader (Android)
+# Karrar Tube Download (Android)
+
+A professional SnapTube-style media downloader. **App name:** Karrar Tube Download · **Package / applicationId:** `com.karrar.downloadmanager` · **Gradle project:** `KarrarDownloadManager`.
 
 An offline-first Android app for saving **public media you are allowed to keep**. Paste a direct media URL, inspect available formats, and download with honest progress. Your downloaded library, playback, search and settings work without internet.
 

@@ -10,11 +10,11 @@ plugins {
 }
 
 android {
-    namespace = "com.universaldownloader"
+    namespace = "com.karrar.downloadmanager"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.universaldownloader"
+        applicationId = "com.karrar.downloadmanager"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 120
@@ -97,7 +97,8 @@ android {
             jvmTarget.set(JvmTarget.JVM_21)
             optIn.addAll(
                 "androidx.compose.foundation.layout.ExperimentalLayoutApi",
-                "androidx.compose.material3.ExperimentalMaterial3Api"
+                "androidx.compose.material3.ExperimentalMaterial3Api",
+                "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi"
             )
         }
     }
@@ -123,6 +124,7 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.window)
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(project(":karrar-downloader"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

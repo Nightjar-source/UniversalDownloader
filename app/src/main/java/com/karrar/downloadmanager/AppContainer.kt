@@ -1,0 +1,61 @@
+package com.karrar.downloadmanager
+
+import android.content.Context
+import com.karrar.downloadmanager.core.database.AppDatabase
+import com.karrar.downloadmanager.core.database.DownloadRepository
+import com.karrar.downloadmanager.core.database.LibraryRepository
+import com.karrar.downloadmanager.core.download.DownloadManager
+import com.karrar.downloadmanager.core.download.LinkAnalyzer
+import com.karrar.downloadmanager.core.network.NetworkModule
+import com.karrar.downloadmanager.core.network.NetworkMonitor
+import com.karrar.downloadmanager.feature.download.DownloadsViewModel
+import com.karrar.downloadmanager.feature.home.HomeViewModel
+import com.karrar.downloadmanager.feature.library.LibraryViewModel
+import com.karrar.downloadmanager.feature.settings.SettingsRepository
+import com.karrar.downloadmanager.feature.settings.SettingsViewModel
+import com.karrar.downloadmanager.platform.adapters.AdapterRegistry
+import com.karrar.downloadmanager.platform.adapters.HtmlMediaAdapter
+import com.karrar.downloadmanager.platform.adapters.YtDlpAdapter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/** Manual dependency container: no DI framework needed at this project size. */
+class AppContainer(context: Context) {
+    private val app = context.applicationContext
+
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val settingsRepository = SettingsRepository(app)
+    val networkMonitor = NetworkMonitor(app)
+    val httpClient = NetworkModule.client()
+    // Real yt-dlp engine is available for page URLs; direct file URLs still
+    // go through DirectMediaAdapter first. Status remains EXPERIMENTAL.
+    val ytDlpAdapter = YtDlpAdapter(app)
+    val mediaExtractionEngine = com.karrar.downloadmanager.core.download.YtDlpMediaExtractionEngine(app)
+    val registry = AdapterRegistry(
+        ytDlpAdapter = ytDlpAdapter,
+        htmlAdapter = HtmlMediaAdapter(),
+    )
+    val linkAnalyzer = LinkAnalyzer(registry, httpClient)
+
+    private val database = AppDatabase.get(app)
+    val downloadRepository = DownloadRepository(database.downloadDao())
+    val libraryRepository = LibraryRepository(database.libraryDao())
+
+    val downloadManager = DownloadManager(
+        context = app,
+        repository = downloadRepository,
+        library = libraryRepository,
+        client = httpClient,
+        network = networkMonitor,
+        settings = settingsRepository,
+        scope = scope,
+        mediaExtractionEngine = mediaExtractionEngine,
+    )
+
+    val homeViewModel = HomeViewModel(linkAnalyzer, downloadManager, scope)
+    val downloadsViewModel = DownloadsViewModel(downloadManager, scope)
+    val libraryViewModel = LibraryViewModel(libraryRepository, scope)
+    val settingsViewModel = SettingsViewModel(settingsRepository, scope)
+    val mainViewModel = MainViewModel()
+}

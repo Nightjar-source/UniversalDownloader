@@ -6,7 +6,7 @@
 
 ## 1. What was implemented
 
-- Native Android app (Kotlin + Jetpack Compose + Material 3, package `com.universaldownloader`).
+- Native Android app (Kotlin + Jetpack Compose + Material 3, package `com.karrar.downloadmanager`).
 - Offline-first architecture in one module with strict packages: `core` (model, network, security, storage, database, download, designsystem), `platform/adapters`, `feature` (home, download, library, player, settings). Manual DI.
 - **Adapter contract** `PlatformAdapter` + `AdapterRegistry` + `CatalogAdapter`. `DirectMediaAdapter` (`LIMITED`) for public direct media URLs; a 39-platform research catalogue where every entry is `UNAVAILABLE` or `DISABLED`.
 - **Download engine**: persistent Room queue, bounded concurrency, honest measured progress/speed/ETA, pause/resume with `Range`, cancel, retry/backoff, duplicate detection, storage checks, 4 GiB cap, `.part` temp + atomic same-filesystem rename, restart reconciliation, foreground `dataSync` service. minSdk 24-safe (no `java.nio.file.Files`).
@@ -39,7 +39,7 @@ Mirrors the audited `caliq5` reference (see `docs/REFERENCE_GRADLE_AUDIT.md`, `d
 | AndroidX | `useAndroidX=true`, `enableJetifier=false`, `nonTransitiveRClass=true`, R8 full mode; no Navigation3/adaptive/glance/ads applied |
 | Built-in Kotlin | AGP 9 built-in Kotlin; `org.jetbrains.kotlin.android` removed (official AGP 9 migration) |
 | Repositories | `google()`, `mavenCentral()`, `gradlePluginPortal()` |
-| namespace / applicationId | `com.universaldownloader` |
+| namespace / applicationId | `com.karrar.downloadmanager` |
 
 New verified dependencies (2026-12-01): Room 2.8.5, OkHttp 5.5.1, Media3 1.11.1, core-ktx 1.19.1, material-icons-extended 1.7.8, JUnit 4.13.2, kotlinx-coroutines-test 1.11.0.
 

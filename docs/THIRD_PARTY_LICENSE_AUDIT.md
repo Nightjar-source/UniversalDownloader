@@ -1,6 +1,6 @@
 # Third-party license audit
 
-**Last updated:** 2026-12-02. **`vargHQ` MIT ≠ all bundled components MIT.**
+**Last updated:** 2026-12-04. **`vargHQ` MIT ≠ all bundled components MIT.**
 Not legal advice; verify before shipping. Components are marked by where they
 actually live: `:app` (shipped releases) vs `:media-extraction-poc`
 (Proof-of-Concept module, CI artifacts only).
@@ -37,7 +37,15 @@ actually live: `:app` (shipped releases) vs `:media-extraction-poc`
 
 ## Status
 
-**`:app` ships no bundled engine** — releases remain OkHttp/Media3 only.
+**`:app` links `:karrar-downloader`, which `api`s GPL-3.0
+youtubedl-android + bundled yt-dlp + Android CPython + QuickJS + FFmpeg +
+aria2c.** `:karrar-downloader` is a mergeable Android library. `:app` also
+initializes the real `YtDlpMediaExtractionEngine`. Direct-media/OkHttp and
+Media3 remain in use. No final legal/distribution claim is made; verify FFmpeg
+flags, notices, GPL source offer, ABI, and per-platform terms before shipping.
 **`:media-extraction-poc` links GPL-3.0 youtubedl-android + its bundled
 yt-dlp/FFmpeg/Python** and is built as a separate APK for verification; it is
 not part of any signed release. No final-distribution claim is made.
+
+Karrar adds no cookie capture, credential injection, DRM bypass, impersonation,
+or anti-bot bypass. Engine update is explicit stable-channel only.

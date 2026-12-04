@@ -45,7 +45,7 @@
 | Plugins declared at root | KMP, Kotlin Android, Compose MP, Compose compiler, AGP application/library/KMP library | AGP application, Kotlin Android, Compose compiler, Kotlin serialization, KSP | Adapted: unused KMP/desktop plugins omitted; no version changes |
 | KSP / KAPT | none in reference | KSP 2.3.14 (added for Room) | New, verified compatible line (KSP 2.3.x supports Kotlin 2.4 module names) |
 | Hilt / dependency injection | none | none (manual container) | Yes |
-| Namespace convention | `com.Nightjar.caliq5` | `com.universaldownloader` | Adapted (no reference identifiers copied) |
+| Namespace convention | `com.Nightjar.caliq5` | `com.karrar.downloadmanager` | Adapted (no reference identifiers copied) |
 | Signing | local `Nightjar.keystore` via `local.properties` | Env vars from GitHub Actions Secrets only | Deliberately changed for security; documented in `docs/SECURITY.md` |
 | Ads / Glance / Navigation3 / adaptive / profileinstaller | present in reference | Catalog entries preserved; not applied | Adapted: app does not use ads, widgets, or Navigation 3 |
 
