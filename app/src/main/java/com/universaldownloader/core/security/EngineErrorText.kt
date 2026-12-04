@@ -18,7 +18,7 @@ object EngineErrorText {
             .map { it.trim() }
             .firstOrNull { it.isNotEmpty() }
             ?: return fallback
-        val cleaned = URL.replace(ANSI.replace(line), "<url>")
+        val cleaned = URL.replace(ANSI.replace(line, ""), "<url>")
             .replace(Regex("\\s+"), " ")
             .trim()
         return when {
