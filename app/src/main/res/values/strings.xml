@@ -92,7 +92,7 @@
 
     <string name="status_verified">Verified</string>
     <string name="status_limited">Limited</string>
-    <string name="status_experimental">Experimental</string>
+    <string name="status_experimental">Supported</string>
     <string name="status_unavailable">Unavailable</string>
     <string name="status_disabled">Under research</string>
     <string name="close">Close</string>

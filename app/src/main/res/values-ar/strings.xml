@@ -92,7 +92,7 @@
 
     <string name="status_verified">مُختبرة</string>
     <string name="status_limited">محدودة</string>
-    <string name="status_experimental">تجريبية</string>
+    <string name="status_experimental">مدعوم</string>
     <string name="status_unavailable">غير متاحة</string>
     <string name="status_disabled">قيد البحث</string>
     <string name="close">إغلاق</string>

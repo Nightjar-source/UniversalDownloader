@@ -12,21 +12,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,12 +42,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrowser: (String) -> Unit) {
     val input by viewModel.input.collectAsState()
@@ -49,8 +59,23 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
     val notice by viewModel.notice.collectAsState()
     val clipboard = LocalClipboardManager.current
 
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                navigationIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_app),
+                        contentDescription = stringResource(R.string.app_name),
+                        modifier = Modifier.padding(start = 12.dp).size(28.dp),
+                        tint = androidx.compose.ui.graphics.Color.Unspecified
+                    )
+                }
+            )
+        }
+    ) { padding ->
     LazyColumn(
-        modifier = Modifier.fillMaxSize().imePadding(),
+        modifier = Modifier.fillMaxSize().imePadding().padding(padding),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -170,11 +195,6 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(info.title, style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            stringResource(statusLabel(info.status)),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
                         info.limitation?.let {
                             Spacer(Modifier.height(4.dp))
                             Text(it, style = MaterialTheme.typography.bodySmall)
@@ -198,6 +218,12 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val fmtIcon = when {
+                                format.audioOnly || format.mimeType.startsWith("audio") -> Icons.Filled.AudioFile
+                                format.mimeType.startsWith("image") -> Icons.Filled.Image
+                                else -> Icons.Filled.VideoFile
+                            }
+                            Icon(fmtIcon, contentDescription = null, modifier = Modifier.padding(end = 12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(format.label, style = MaterialTheme.typography.titleMedium)
                                 val size = format.contentLength?.let { formatBytes(it) }
@@ -208,6 +234,8 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                                 onClick = { viewModel.download(format) },
                                 shape = MaterialTheme.shapes.extraLarge,
                             ) {
+                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.download))
                             }
                         }
@@ -226,8 +254,8 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
             }
         }
     }
+    }
 }
-
 @Composable
 private fun statusLabel(status: com.karrar.downloadmanager.core.model.SupportStatus): Int = when (status) {
     com.karrar.downloadmanager.core.model.SupportStatus.VERIFIED -> R.string.status_verified
