@@ -1,19 +1,20 @@
 package com.karrar.downloadmanager
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +53,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
 import com.karrar.downloadmanager.core.designsystem.LayoutPane
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
-import com.karrar.downloadmanager.core.designsystem.rememberLayoutPane
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
+import com.karrar.downloadmanager.core.designsystem.rememberLayoutPane
 import com.karrar.downloadmanager.core.designsystem.usesRail
 import com.karrar.downloadmanager.core.network.NetworkMonitor
 import com.karrar.downloadmanager.feature.browser.BrowserScreen
@@ -61,19 +72,30 @@ import kotlinx.coroutines.launch
 
 private data class NavTarget(val route: Route, val icon: ImageVector, val label: Int)
 
+/**
+ * Entry metadata understood by [NavDisplay]: it lets the display tell a lateral
+ * tab switch (cross-fade) apart from a forward push (shared-axis slide).
+ */
+private const val TRANSITION_KIND = "karrar.transition"
+private const val TRANSITION_TAB = "tab"
+private val TAB_METADATA: Map<String, Any> = mapOf(TRANSITION_KIND to TRANSITION_TAB)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppRoot(
     container: AppContainer,
     modifier: Modifier = Modifier,
     onRequestNotifications: () -> Unit,
 ) {
-    val route by container.mainViewModel.route.collectAsState()
+    val backStack = container.mainViewModel.backStack
+    // Reading the snapshot-backed back stack in composition keeps the chrome in
+    // sync with Navigation 3 without a second source of truth.
+    val currentRoute = (backStack.lastOrNull() ?: AppNavKey.Home).toRoute()
+
     val network by container.networkMonitor.status.collectAsState(
         NetworkMonitor.Status(online = true, onWifi = true, onMetered = false)
     )
     val showPlatforms by container.mainViewModel.showPlatforms.collectAsState()
-
-    BackHandler { container.mainViewModel.onBack() }
 
     val targets = listOf(
         NavTarget(Route.HOME, Icons.Filled.Home, R.string.nav_home),
@@ -82,15 +104,50 @@ fun AppRoot(
         NavTarget(Route.SETTINGS, Icons.Filled.Settings, R.string.nav_settings),
     )
 
-    // Official Material 3 Adaptive window size class (adaptive 1.3.0 V2 API).
-    // No BoxWithConstraints: window size comes from the activity window, so it is
-    // available before the first composition and survives configuration changes.
     val pane = rememberLayoutPane()
     val usesRail = pane.usesRail
+    val isDetailRoute = currentRoute == Route.PLAYER || currentRoute == Route.BROWSER
+
+    val onBack: () -> Unit = { container.mainViewModel.popBack() }
+
+    // Navigation 3: one typed entry per destination. Back handling, per-entry
+    // state saving, and animated transitions are owned by NavDisplay. Top-level
+    // tabs are tagged with metadata so the display can use a lateral cross-fade
+    // instead of a push animation when switching between them.
+    val entryProvider = entryProvider<AppNavKey> {
+        entry<AppNavKey.Home>(metadata = TAB_METADATA) {
+            HomeScreen(
+                viewModel = container.homeViewModel,
+                onShowPlatforms = { container.mainViewModel.setShowPlatforms(true) },
+                onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
+            )
+        }
+        entry<AppNavKey.Downloads>(metadata = TAB_METADATA) {
+            DownloadsScreen(
+                viewModel = container.downloadsViewModel,
+                onRequestNotifications = onRequestNotifications,
+            )
+        }
+        entry<AppNavKey.Library>(metadata = TAB_METADATA) {
+            LibraryScreen(
+                viewModel = container.libraryViewModel,
+                onOpen = { container.mainViewModel.play(it) },
+            )
+        }
+        entry<AppNavKey.Settings>(metadata = TAB_METADATA) {
+            SettingsScreen(viewModel = container.settingsViewModel)
+        }
+        entry<AppNavKey.Player> { key ->
+            PlayerScreen(item = key.item, onBack = onBack)
+        }
+        entry<AppNavKey.Browser> { key ->
+            BrowserScreen(url = key.url, onBack = onBack, onUseUrl = {})
+        }
+    }
 
     Row(modifier.fillMaxSize()) {
         if (usesRail) {
-            NavigationRailColumn(targets, route, container.mainViewModel)
+            NavigationRailColumn(targets, currentRoute, container.mainViewModel)
             Spacer(Modifier.width(8.dp))
         }
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -111,44 +168,64 @@ fun AppRoot(
                             Modifier.fillMaxSize()
                         })
                             .statusBarsPadding()
-                            .then(if (!usesRail && route != Route.PLAYER) Modifier.padding(bottom = 96.dp) else Modifier)
+                            .then(
+                                if (!usesRail && !isDetailRoute) {
+                                    Modifier.padding(bottom = 96.dp)
+                                } else {
+                                    Modifier
+                                }
+                            )
                     ) {
-                        if (!network.online) OfflineBanner(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-                        when (route) {
-                            Route.HOME -> HomeScreen(
-                                viewModel = container.homeViewModel,
-                                onShowPlatforms = { container.mainViewModel.setShowPlatforms(true) },
-                                onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
-                            )
-                            Route.DOWNLOADS -> DownloadsScreen(
-                                viewModel = container.downloadsViewModel,
-                                onRequestNotifications = onRequestNotifications,
-                            )
-                            Route.LIBRARY -> LibraryScreen(
-                                viewModel = container.libraryViewModel,
-                                onOpen = { container.mainViewModel.play(it) },
-                            )
-                            Route.PLAYER -> PlayerScreen(
-                                item = container.mainViewModel.selected.collectAsState().value,
-                                onBack = { container.mainViewModel.onBack() },
-                            )
-                            Route.SETTINGS -> SettingsScreen(viewModel = container.settingsViewModel)
-                            Route.BROWSER -> BrowserScreen(
-                                url = container.mainViewModel.browserUrl.collectAsState().value,
-                                onBack = { container.mainViewModel.onBack() },
-                                onUseUrl = { },
+                        if (!network.online) {
+                            OfflineBanner(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
+                        NavDisplay(
+                            backStack = backStack,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            onBack = onBack,
+                            entryProvider = entryProvider,
+                            transitionSpec = {
+                                val fromTab = initialState.metadata[TRANSITION_KIND] == TRANSITION_TAB
+                                val toTab = targetState.metadata[TRANSITION_KIND] == TRANSITION_TAB
+                                if (fromTab && toTab) {
+                                    // Switching bottom-navigation tabs is a lateral move:
+                                    // a short cross-fade, never a push animation.
+                                    fadeIn(tween(180, easing = LinearEasing)) togetherWith
+                                        fadeOut(tween(120, easing = LinearEasing))
+                                } else {
+                                    // Pushing a detail screen (player / browser) uses the
+                                    // Material shared-axis X motion.
+                                    (slideInHorizontally(
+                                        tween(320, easing = FastOutSlowInEasing)
+                                    ) { it / 8 } + fadeIn(tween(220))) togetherWith
+                                        (slideOutHorizontally(
+                                            tween(220, easing = FastOutSlowInEasing)
+                                        ) { -it / 12 } + fadeOut(tween(180)))
+                                }
+                            },
+                            popTransitionSpec = {
+                                (slideInHorizontally(
+                                    tween(280, easing = FastOutSlowInEasing)
+                                ) { -it / 8 } + fadeIn(tween(200))) togetherWith
+                                    (slideOutHorizontally(
+                                        tween(220, easing = FastOutSlowInEasing)
+                                    ) { it / 8 } + fadeOut(tween(160)))
+                            },
+                        )
                     }
                 }
             }
-            if (!usesRail && route != Route.PLAYER) {
+            if (!usesRail && !isDetailRoute) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
                 ) {
-                    CompactNavigationBar(targets, route, container.mainViewModel, pane)
+                    CompactNavigationBar(targets, currentRoute, container.mainViewModel, pane)
                 }
             }
         }
@@ -163,6 +240,7 @@ fun AppRoot(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CompactNavigationBar(
     targets: List<NavTarget>,
@@ -204,6 +282,7 @@ private fun CompactNavigationBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NavigationRailColumn(targets: List<NavTarget>, current: Route, main: MainViewModel) {
     // Material 3 Expressive wide navigation rail: starts expanded on large windows

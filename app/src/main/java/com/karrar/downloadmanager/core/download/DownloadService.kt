@@ -20,7 +20,14 @@ class DownloadService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+
+    override fun onDestroy() {
+        // The notification is only meaningful while the service is alive; remove
+        // it explicitly so a stopped service never leaves a stale foreground entry.
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        super.onDestroy()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 

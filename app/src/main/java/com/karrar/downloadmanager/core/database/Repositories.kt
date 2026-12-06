@@ -57,6 +57,7 @@ private fun DownloadEntity.toModel() = DownloadItem(
     createdAt = createdAt,
     updatedAt = updatedAt,
     attempts = attempts,
+    thumbnailUrl = thumbnailUrl,
 )
 
 private fun DownloadItem.toEntity() = DownloadEntity(
@@ -75,6 +76,7 @@ private fun DownloadItem.toEntity() = DownloadEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     attempts = attempts,
+    thumbnailUrl = thumbnailUrl,
 )
 
 private fun LibraryEntity.toModel() = LibraryItem(
@@ -86,6 +88,7 @@ private fun LibraryEntity.toModel() = LibraryItem(
     sizeBytes = sizeBytes,
     addedAt = addedAt,
     sourceUrl = sourceUrl,
+    thumbnailUrl = thumbnailUrl,
 )
 
 private fun LibraryItem.toEntity() = LibraryEntity(
@@ -97,4 +100,5 @@ private fun LibraryItem.toEntity() = LibraryEntity(
     sizeBytes = sizeBytes,
     addedAt = addedAt,
     sourceUrl = sourceUrl,
+    thumbnailUrl = thumbnailUrl,
 )

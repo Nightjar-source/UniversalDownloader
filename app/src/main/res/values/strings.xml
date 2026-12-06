@@ -47,6 +47,7 @@
 
     <string name="library_title">Your library</string>
     <string name="library_empty">Downloaded media appears here and works offline.</string>
+    <string name="library_selected_count">%1$d selected</string>
     <string name="search">Search</string>
     <string name="all">All</string>
     <string name="video">Video</string>

@@ -100,6 +100,7 @@ class DownloadManager(
             kind = kind,
             state = DownloadState.QUEUED,
             totalBytes = format.contentLength,
+            thumbnailUrl = info.thumbnailUrl,
         )
         val id = repository.insert(item)
         launch(id)
@@ -337,6 +338,7 @@ class DownloadManager(
                     sizeBytes = storedSize,
                     addedAt = now(),
                     sourceUrl = item.sourceUrl,
+                    thumbnailUrl = item.thumbnailUrl,
                 )
             )
             repository.update(
@@ -422,6 +424,7 @@ class DownloadManager(
                         sizeBytes = storedSize,
                         addedAt = now(),
                         sourceUrl = completed.sourceUrl,
+                        thumbnailUrl = completed.thumbnailUrl,
                     )
                 )
                 repository.update(completed)

@@ -1,57 +1,77 @@
 package com.karrar.downloadmanager
 
 import androidx.lifecycle.ViewModel
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
 import com.karrar.downloadmanager.core.model.LibraryItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Type-safe destinations for Navigation 3. Every key implements
+ * [androidx.navigation3.runtime.NavKey], which is what [NavBackStack] stores.
+ */
+sealed interface AppNavKey : NavKey {
+    data object Home : AppNavKey
+    data object Downloads : AppNavKey
+    data object Library : AppNavKey
+    data object Settings : AppNavKey
+    data class Player(val item: LibraryItem) : AppNavKey
+    data class Browser(val url: String) : AppNavKey
+}
+
 enum class Route { HOME, DOWNLOADS, LIBRARY, PLAYER, SETTINGS, BROWSER }
 
-class MainViewModel : ViewModel() {
-    private val _route = MutableStateFlow(Route.HOME)
-    val route: StateFlow<Route> = _route.asStateFlow()
+fun AppNavKey.toRoute(): Route = when (this) {
+    is AppNavKey.Home -> Route.HOME
+    is AppNavKey.Downloads -> Route.DOWNLOADS
+    is AppNavKey.Library -> Route.LIBRARY
+    is AppNavKey.Settings -> Route.SETTINGS
+    is AppNavKey.Player -> Route.PLAYER
+    is AppNavKey.Browser -> Route.BROWSER
+}
 
-    private val _selected = MutableStateFlow<LibraryItem?>(null)
-    val selected: StateFlow<LibraryItem?> = _selected.asStateFlow()
+/**
+ * Holds the single source of truth for navigation: a Navigation 3
+ * [NavBackStack] of [AppNavKey]s. The stack is a Compose snapshot state object,
+ * so [AppRoot] recomposes whenever it changes.
+ */
+class MainViewModel : ViewModel() {
+    val backStack: NavBackStack<AppNavKey> = NavBackStack(AppNavKey.Home)
 
     private val _showPlatforms = MutableStateFlow(false)
     val showPlatforms: StateFlow<Boolean> = _showPlatforms.asStateFlow()
 
-    private val _browserUrl = MutableStateFlow("")
-    val browserUrl: StateFlow<String> = _browserUrl.asStateFlow()
-
-    fun navigate(route: Route) { _route.value = route }
+    /** Selects a top-level tab, resetting the stack so back exits the app. */
+    fun navigate(route: Route) {
+        val key = when (route) {
+            Route.HOME -> AppNavKey.Home
+            Route.DOWNLOADS -> AppNavKey.Downloads
+            Route.LIBRARY -> AppNavKey.Library
+            Route.SETTINGS -> AppNavKey.Settings
+            Route.PLAYER, Route.BROWSER -> null
+        } ?: return
+        backStack.clear()
+        backStack.add(key)
+    }
 
     fun openBrowser(url: String) {
-        _browserUrl.value = url
-        _route.value = Route.BROWSER
+        backStack.add(AppNavKey.Browser(url))
     }
 
     fun play(item: LibraryItem) {
-        _selected.value = item
-        _route.value = Route.PLAYER
+        backStack.add(AppNavKey.Player(item))
     }
 
-    fun setShowPlatforms(value: Boolean) { _showPlatforms.value = value }
+    /** Pops one destination; returns false when the app should handle back itself. */
+    fun popBack(): Boolean {
+        if (backStack.size <= 1) return false
+        backStack.removeAt(backStack.lastIndex)
+        return true
+    }
 
-    fun onBack(): Boolean {
-        if (_route.value == Route.BROWSER) {
-            _route.value = Route.HOME
-            return true
-        }
-        if (_route.value == Route.PLAYER) {
-            _route.value = Route.LIBRARY
-            return true
-        }
-        if (_showPlatforms.value) {
-            _showPlatforms.value = false
-            return true
-        }
-        if (_route.value != Route.HOME) {
-            _route.value = Route.HOME
-            return true
-        }
-        return false
+    fun setShowPlatforms(value: Boolean) {
+        _showPlatforms.value = value
     }
 }

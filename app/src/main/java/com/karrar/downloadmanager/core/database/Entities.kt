@@ -20,6 +20,7 @@ data class DownloadEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val attempts: Int,
+    val thumbnailUrl: String? = null,
 )
 
 @Entity(tableName = "library")
@@ -32,4 +33,5 @@ data class LibraryEntity(
     val sizeBytes: Long,
     val addedAt: Long,
     val sourceUrl: String?,
+    val thumbnailUrl: String? = null,
 )

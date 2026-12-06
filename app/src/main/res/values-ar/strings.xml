@@ -47,6 +47,7 @@
 
     <string name="library_title">مكتبتك</string>
     <string name="library_empty">ستظهر الوسائط المُنزّلة هنا وتعمل دون اتصال.</string>
+    <string name="library_selected_count">%1$d محدد</string>
     <string name="search">بحث</string>
     <string name="all">الكل</string>
     <string name="video">فيديو</string>

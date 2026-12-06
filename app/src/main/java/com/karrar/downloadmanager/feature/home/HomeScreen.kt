@@ -2,6 +2,11 @@ package com.karrar.downloadmanager.feature.home
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Image
@@ -38,13 +44,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
@@ -186,18 +196,35 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
 
         media?.let { info ->
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
+                AnimatedVisibility(
+                    visibleState = remember {
+                        MutableTransitionState(false).apply { targetState = true }
+                    },
+                    enter = fadeIn(),
+                    exit = fadeOut(),
                 ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(info.title, style = MaterialTheme.typography.titleLarge)
-                        info.limitation?.let {
-                            Spacer(Modifier.height(4.dp))
-                            Text(it, style = MaterialTheme.typography.bodySmall)
+                    Card(
+                        modifier = Modifier.fillMaxWidth().animateContentSize(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            if (!info.thumbnailUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = info.thumbnailUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                            }
+                            Text(info.title, style = MaterialTheme.typography.titleLarge)
+                            info.limitation?.let {
+                                Spacer(Modifier.height(4.dp))
+                                Text(it, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
@@ -255,12 +282,4 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
         }
     }
     }
-}
-@Composable
-private fun statusLabel(status: com.karrar.downloadmanager.core.model.SupportStatus): Int = when (status) {
-    com.karrar.downloadmanager.core.model.SupportStatus.VERIFIED -> R.string.status_verified
-    com.karrar.downloadmanager.core.model.SupportStatus.LIMITED -> R.string.status_limited
-    com.karrar.downloadmanager.core.model.SupportStatus.EXPERIMENTAL -> R.string.status_experimental
-    com.karrar.downloadmanager.core.model.SupportStatus.UNAVAILABLE -> R.string.status_unavailable
-    com.karrar.downloadmanager.core.model.SupportStatus.DISABLED -> R.string.status_disabled
 }

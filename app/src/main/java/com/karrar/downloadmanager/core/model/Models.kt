@@ -67,6 +67,7 @@ data class DownloadItem(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val attempts: Int = 0,
+    val thumbnailUrl: String? = null,
 ) {
     /** Real progress only; null means indeterminate. Never fabricated. */
     val progress: Float?
@@ -86,6 +87,7 @@ data class LibraryItem(
     val sizeBytes: Long,
     val addedAt: Long,
     val sourceUrl: String? = null,
+    val thumbnailUrl: String? = null,
 )
 
 data class PlatformCapabilities(

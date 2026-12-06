@@ -145,9 +145,12 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
     implementation(libs.okhttp)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    implementation(libs.coil.compose)
 
     // Real yt-dlp extraction engine in the shipped app. GPL-3.0 wrapper +
     // GPL-2.0 aria2 + FFmpeg/Python terms: see docs/THIRD_PARTY_LICENSE_AUDIT.md.

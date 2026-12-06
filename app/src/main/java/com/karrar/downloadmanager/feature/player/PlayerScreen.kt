@@ -73,6 +73,7 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                 }
             },
             modifier = Modifier.fillMaxSize(),
+            onRelease = { view -> view.player = null },
         )
         FilledTonalIconButton(
             onClick = onBack,
