@@ -24,12 +24,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.model.LibraryItem
 import java.io.File
 
+@OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
     if (item == null) {
