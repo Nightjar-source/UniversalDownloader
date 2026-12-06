@@ -31,7 +31,7 @@ import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.model.LibraryItem
 import java.io.File
 
-@androidx.annotation.OptIn(markerClass = UnstableApi::class)
+@androidx.annotation.OptIn(markerClass = arrayOf(UnstableApi::class))
 @Composable
 fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
     if (item == null) {
