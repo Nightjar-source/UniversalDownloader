@@ -54,7 +54,7 @@ class DownloadService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setSmallIcon(R.drawable.ic_app)
+            .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle(getString(R.string.notification_title))
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
@@ -82,7 +82,7 @@ class DownloadService : Service() {
                 @Suppress("DEPRECATION")
                 Notification.Builder(context)
             }
-            builder.setSmallIcon(R.drawable.ic_app)
+            builder.setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle(title ?: context.getString(R.string.notification_title))
                 .setContentText(if (percent != null) "$percent%" else context.getString(R.string.state_downloading))
                 .setOngoing(true)
@@ -107,7 +107,7 @@ class DownloadService : Service() {
                 @Suppress("DEPRECATION")
                 Notification.Builder(context)
             }
-            builder.setSmallIcon(R.drawable.ic_app)
+            builder.setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle(context.getString(R.string.notification_title))
                 .setContentText(title ?: context.getString(R.string.state_completed))
                 .setAutoCancel(true)

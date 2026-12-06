@@ -16,3 +16,5 @@ karrar-downloader/build/
 /app/build/
 
 /build_*.txt
+
+/lint_local.txt
