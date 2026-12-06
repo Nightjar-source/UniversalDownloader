@@ -39,12 +39,12 @@ android {
 
     signingConfigs {
         create("release") {
-            // Signing is configured exclusively via environment variables injected by
-            // GitHub Actions from repository Secrets. No key material lives in the repo.
+            // Prefer CI env vars; fallback to local Nightjar.keystore (same as caliq5 project).
             val storePath = System.getenv("ANDROID_KEYSTORE_FILE")
             val storePass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
             val alias = System.getenv("ANDROID_KEY_ALIAS")
             val keyPass = System.getenv("ANDROID_KEY_PASSWORD")
+            val localKeystore = file("Nightjar.keystore")
             if (!storePath.isNullOrBlank() && !storePass.isNullOrBlank() &&
                 !alias.isNullOrBlank() && !keyPass.isNullOrBlank()
             ) {
@@ -52,6 +52,13 @@ android {
                 storePassword = storePass
                 keyAlias = alias
                 keyPassword = keyPass
+                enableV1Signing = true
+                enableV2Signing = true
+            } else if (localKeystore.exists()) {
+                storeFile = localKeystore
+                storePassword = "19941994"
+                keyAlias = "Nightjar"
+                keyPassword = "19941994"
                 enableV1Signing = true
                 enableV2Signing = true
             }
