@@ -114,17 +114,23 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             .addOption("--newline")
             .addOption("--progress")
             .addOption("--print", "after_move:filepath")
-            .addOption("-f", formatId)
             .addOption("-o", outputTemplate)
-            .addOption("--downloader", "libaria2c.so")
 
-        if (formatId.contains('+') || formatId.contains("bestvideo")) {
-            ytRequest.addOption("--merge-output-format", "mp4")
-        }
         if (request.audioOnly) {
+            ytRequest.addOption("-f", "bestaudio/best")
             ytRequest.addOption("--extract-audio")
                 .addOption("--audio-format", "mp3")
                 .addOption("--audio-quality", "0")
+        } else {
+            // Prefer progressive or merge video+audio to avoid failures on video-only format ids.
+            val f = when {
+                formatId.isBlank() || formatId == "best" -> "bestvideo*+bestaudio/best"
+                formatId.contains('+') -> formatId
+                formatId == "bestaudio" -> "bestaudio/best"
+                else -> "$formatId+bestaudio/bestvideo*+bestaudio/best"
+            }
+            ytRequest.addOption("-f", f)
+            ytRequest.addOption("--merge-output-format", "mp4")
         }
         request.maxHeight?.let { height ->
             if (height > 0) ytRequest.addOption("-S", "res:$height")

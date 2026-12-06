@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class Route { HOME, DOWNLOADS, LIBRARY, PLAYER, SETTINGS }
+enum class Route { HOME, DOWNLOADS, LIBRARY, PLAYER, SETTINGS, BROWSER }
 
 class MainViewModel : ViewModel() {
     private val _route = MutableStateFlow(Route.HOME)
@@ -18,7 +18,15 @@ class MainViewModel : ViewModel() {
     private val _showPlatforms = MutableStateFlow(false)
     val showPlatforms: StateFlow<Boolean> = _showPlatforms.asStateFlow()
 
+    private val _browserUrl = MutableStateFlow("")
+    val browserUrl: StateFlow<String> = _browserUrl.asStateFlow()
+
     fun navigate(route: Route) { _route.value = route }
+
+    fun openBrowser(url: String) {
+        _browserUrl.value = url
+        _route.value = Route.BROWSER
+    }
 
     fun play(item: LibraryItem) {
         _selected.value = item
@@ -28,6 +36,10 @@ class MainViewModel : ViewModel() {
     fun setShowPlatforms(value: Boolean) { _showPlatforms.value = value }
 
     fun onBack(): Boolean {
+        if (_route.value == Route.BROWSER) {
+            _route.value = Route.HOME
+            return true
+        }
         if (_route.value == Route.PLAYER) {
             _route.value = Route.LIBRARY
             return true

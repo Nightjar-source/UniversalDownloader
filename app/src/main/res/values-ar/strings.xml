@@ -11,9 +11,10 @@
     <string name="home_subtitle">الصق رابط وسائط مباشر عام أو رابط صفحة مدعومة. لن يتم تنزيل أي شيء دون تأكيدك.</string>
     <string name="home_input_label">رابط الوسائط أو الصفحة</string>
     <string name="home_input_hint">https://…</string>
-    <string name="home_inspect">فحص الرابط</string>
+    <string name="home_inspect">تنزيل</string>
     <string name="home_paste">لصق</string>
     <string name="home_clear">مسح</string>
+    <string name="home_open_browser">فتح في المتصفح</string>
     <string name="home_supported_hint">الروابط المباشرة تعمل دائمًا. روابط الصفحات تمر أولًا على المحرك الحقيقي ثم على مستخرج البيانات الوصفية العامة.</string>
     <string name="home_see_platforms">المحرك والمواقع المدعومة</string>
 

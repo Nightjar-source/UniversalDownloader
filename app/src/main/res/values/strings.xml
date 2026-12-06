@@ -11,9 +11,10 @@
     <string name="home_subtitle">Paste a public direct media link or a supported page URL. Nothing is downloaded without your confirmation.</string>
     <string name="home_input_label">Media or page link</string>
     <string name="home_input_hint">https://…</string>
-    <string name="home_inspect">Inspect link</string>
+    <string name="home_inspect">Download</string>
     <string name="home_paste">Paste</string>
     <string name="home_clear">Clear</string>
+    <string name="home_open_browser">Open in browser</string>
     <string name="home_supported_hint">Direct media links always work. Page links go through the real engine first, then a public-metadata extractor.</string>
     <string name="home_see_platforms">Engine &amp; supported sites</string>
 

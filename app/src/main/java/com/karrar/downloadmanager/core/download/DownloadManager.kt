@@ -1,6 +1,11 @@
 package com.karrar.downloadmanager.core.download
 
+import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.karrar.downloadmanager.core.database.DownloadRepository
 import com.karrar.downloadmanager.core.database.LibraryRepository
 import com.karrar.downloadmanager.core.model.AppError
@@ -317,13 +322,19 @@ class DownloadManager(
 
             val finalFile = File(destDir(), item.title)
             atomicMove(temp, finalFile)
+            val exportedUri = exportToMediaStore(finalFile, finalFile.name, item.mimeType)
+            val storedPath = exportedUri ?: finalFile.absolutePath
+            val storedSize = if (exportedUri != null) {
+                runCatching { finalFile.delete() }
+                finalFile.length().takeIf { it > 0 } ?: 0L
+            } else finalFile.length()
             library.add(
                 LibraryItem(
                     title = item.title.substringBeforeLast('.', item.title),
-                    filePath = finalFile.absolutePath,
+                    filePath = storedPath,
                     mimeType = item.mimeType,
                     kind = item.kind,
-                    sizeBytes = finalFile.length(),
+                    sizeBytes = storedSize,
                     addedAt = now(),
                     sourceUrl = item.sourceUrl,
                 )
@@ -331,13 +342,14 @@ class DownloadManager(
             repository.update(
                 repository.get(item.id)?.copy(
                     state = DownloadState.COMPLETED,
-                    filePath = finalFile.absolutePath,
-                    bytesDownloaded = finalFile.length(),
+                    filePath = storedPath,
+                    bytesDownloaded = storedSize,
                     speedBps = null,
                     etaSeconds = null,
                     updatedAt = now(),
                 ) ?: item
             )
+            DownloadService.notifyComplete(context, item.id, item.title)
         }
     }
 
@@ -374,6 +386,8 @@ class DownloadManager(
                                 updatedAt = now(),
                             )
                         )
+                        val pct = progress.percent?.let { (it * 100).toInt() }
+                        DownloadService.updateProgress(context, current.id, current.title, pct, pct == null)
                     }
                     onProgress(progress.bytesDownloaded)
                 }
@@ -384,11 +398,17 @@ class DownloadManager(
             is DownloadResult.Success -> {
                 val finalFile = File(result.path)
                 val current = repository.get(item.id) ?: item
+                val exportedUri = exportToMediaStore(finalFile, finalFile.name, current.mimeType)
+                val storedPath = exportedUri ?: finalFile.absolutePath
+                val storedSize = if (exportedUri != null) {
+                    runCatching { finalFile.delete() }
+                    finalFile.length().takeIf { it > 0 } ?: finalFile.length()
+                } else finalFile.length()
                 val completed = current.copy(
                     state = DownloadState.COMPLETED,
-                    filePath = finalFile.absolutePath,
-                    bytesDownloaded = finalFile.length(),
-                    totalBytes = finalFile.length(),
+                    filePath = storedPath,
+                    bytesDownloaded = storedSize,
+                    totalBytes = storedSize,
                     speedBps = null,
                     etaSeconds = null,
                     updatedAt = now(),
@@ -396,15 +416,16 @@ class DownloadManager(
                 library.add(
                     LibraryItem(
                         title = completed.title.substringBeforeLast('.', completed.title),
-                        filePath = finalFile.absolutePath,
+                        filePath = storedPath,
                         mimeType = completed.mimeType,
                         kind = completed.kind,
-                        sizeBytes = finalFile.length(),
+                        sizeBytes = storedSize,
                         addedAt = now(),
                         sourceUrl = completed.sourceUrl,
                     )
                 )
                 repository.update(completed)
+                DownloadService.notifyComplete(context, completed.id, completed.title)
             }
             is DownloadResult.Failure -> throw AppErrorException(AppError.Engine(result.message))
             DownloadResult.Cancelled -> {
@@ -452,6 +473,29 @@ class DownloadManager(
     }
 
     fun tempFile(id: Long): File = File(destDir(), ".$id.part")
+
+    private fun exportToMediaStore(source: File, displayName: String, mimeType: String): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return try {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType.ifEmpty { "application/octet-stream" })
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/KarrarTubeDownload")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
+            resolver.openOutputStream(uri)?.use { out ->
+                source.inputStream().use { it.copyTo(out) }
+            } ?: run { resolver.delete(uri, null, null); return null }
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            uri.toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun destDir(): File = context.getExternalFilesDir("Downloads")?.apply { mkdirs() }
         ?: File(context.filesDir, "Downloads").apply { mkdirs() }

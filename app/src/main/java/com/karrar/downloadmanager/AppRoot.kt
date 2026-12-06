@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,7 @@ import com.karrar.downloadmanager.core.designsystem.rememberLayoutPane
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
 import com.karrar.downloadmanager.core.designsystem.usesRail
 import com.karrar.downloadmanager.core.network.NetworkMonitor
+import com.karrar.downloadmanager.feature.browser.BrowserScreen
 import com.karrar.downloadmanager.feature.download.DownloadsScreen
 import com.karrar.downloadmanager.feature.home.HomeScreen
 import com.karrar.downloadmanager.feature.library.LibraryScreen
@@ -91,43 +93,62 @@ fun AppRoot(
             NavigationRailColumn(targets, route, container.mainViewModel)
             Spacer(Modifier.width(8.dp))
         }
-        Scaffold(
-            modifier = Modifier.weight(1f),
-            bottomBar = {
-                if (!usesRail) CompactNavigationBar(targets, route, container.mainViewModel, pane)
-            }
-        ) { padding ->
-            Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Column(
-                    modifier = if (pane.capsContentWidth) {
-                        Modifier.widthIn(max = 1100.dp).fillMaxSize()
-                    } else {
-                        Modifier.fillMaxSize()
-                    }
+        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    if (!network.online) OfflineBanner(Modifier.fillMaxWidth())
-                    when (route) {
-                        Route.HOME -> HomeScreen(
-                            viewModel = container.homeViewModel,
-                            onShowPlatforms = { container.mainViewModel.setShowPlatforms(true) },
-                        )
-                        Route.DOWNLOADS -> DownloadsScreen(
-                            viewModel = container.downloadsViewModel,
-                            onRequestNotifications = onRequestNotifications,
-                        )
-                        Route.LIBRARY -> LibraryScreen(
-                            viewModel = container.libraryViewModel,
-                            onOpen = { container.mainViewModel.play(it) },
-                        )
-                        Route.PLAYER -> PlayerScreen(
-                            item = container.mainViewModel.selected.collectAsState().value,
-                            onBack = { container.mainViewModel.onBack() },
-                        )
-                        Route.SETTINGS -> SettingsScreen(viewModel = container.settingsViewModel)
+                    Column(
+                        modifier = (if (pane.capsContentWidth) {
+                            Modifier.widthIn(max = 1100.dp).fillMaxSize()
+                        } else {
+                            Modifier.fillMaxSize()
+                        })
+                            .statusBarsPadding()
+                            .then(if (!usesRail && route != Route.PLAYER) Modifier.padding(bottom = 96.dp) else Modifier)
+                    ) {
+                        if (!network.online) OfflineBanner(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+                        when (route) {
+                            Route.HOME -> HomeScreen(
+                                viewModel = container.homeViewModel,
+                                onShowPlatforms = { container.mainViewModel.setShowPlatforms(true) },
+                                onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
+                            )
+                            Route.DOWNLOADS -> DownloadsScreen(
+                                viewModel = container.downloadsViewModel,
+                                onRequestNotifications = onRequestNotifications,
+                            )
+                            Route.LIBRARY -> LibraryScreen(
+                                viewModel = container.libraryViewModel,
+                                onOpen = { container.mainViewModel.play(it) },
+                            )
+                            Route.PLAYER -> PlayerScreen(
+                                item = container.mainViewModel.selected.collectAsState().value,
+                                onBack = { container.mainViewModel.onBack() },
+                            )
+                            Route.SETTINGS -> SettingsScreen(viewModel = container.settingsViewModel)
+                            Route.BROWSER -> BrowserScreen(
+                                url = container.mainViewModel.browserUrl.collectAsState().value,
+                                onBack = { container.mainViewModel.onBack() },
+                                onUseUrl = { },
+                            )
+                        }
                     }
+                }
+            }
+            if (!usesRail && route != Route.PLAYER) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                ) {
+                    CompactNavigationBar(targets, route, container.mainViewModel, pane)
                 }
             }
         }

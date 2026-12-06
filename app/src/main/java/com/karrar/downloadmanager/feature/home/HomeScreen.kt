@@ -1,5 +1,7 @@
 package com.karrar.downloadmanager.feature.home
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,12 +11,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -26,15 +33,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
+fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrowser: (String) -> Unit) {
     val input by viewModel.input.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val media by viewModel.media.collectAsState()
@@ -48,17 +55,18 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 stringResource(
                     R.string.settings_version,
                     com.karrar.downloadmanager.BuildConfig.VERSION_NAME,
                 ),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.tertiary,
             )
-            Spacer(Modifier.height(6.dp))
-            Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         item {
@@ -69,6 +77,7 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
                 placeholder = { Text(stringResource(R.string.home_input_hint)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = MaterialTheme.shapes.large,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -88,19 +97,39 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit) {
         }
 
         item {
-            Button(
-                onClick = viewModel::analyze,
-                enabled = !loading && input.isNotBlank(),
-                shape = MaterialTheme.shapes.extraLarge,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+            val context = LocalContext.current
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(20.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text(stringResource(R.string.home_inspect))
+                Button(
+                    onClick = viewModel::analyze,
+                    enabled = !loading && input.isNotBlank(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.height(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(stringResource(R.string.home_inspect))
+                    }
+                }
+                FilledTonalIconButton(
+                    onClick = {
+                        val url = input.trim()
+                        if (url.isNotEmpty() && (url.startsWith("http://") || url.startsWith("https://"))) {
+                            onOpenBrowser(url)
+                        }
+                    },
+                    enabled = input.trim().let { it.startsWith("http://") || it.startsWith("https://") },
+                    modifier = Modifier.size(56.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Icon(Icons.Filled.OpenInBrowser, contentDescription = stringResource(R.string.home_open_browser))
                 }
             }
         }
