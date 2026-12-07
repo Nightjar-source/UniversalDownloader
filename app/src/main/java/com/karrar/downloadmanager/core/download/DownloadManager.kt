@@ -352,12 +352,11 @@ class DownloadManager(
 
             val finalFile = File(destDir(), item.title)
             atomicMove(temp, finalFile)
+            // Capture the size BEFORE exporting/deleting the app-private copy.
+            val storedSize = finalFile.length()
             val exportedUri = exportToMediaStore(finalFile, finalFile.name, item.mimeType)
             val storedPath = exportedUri ?: finalFile.absolutePath
-            val storedSize = if (exportedUri != null) {
-                runCatching { finalFile.delete() }
-                finalFile.length().takeIf { it > 0 } ?: 0L
-            } else finalFile.length()
+            if (exportedUri != null) runCatching { finalFile.delete() }
             library.add(
                 LibraryItem(
                     title = item.title.substringBeforeLast('.', item.title),
@@ -443,12 +442,11 @@ class DownloadManager(
                 // The engine may post-process to a different container (audio ->
                 // mp3, merge -> mp4), so the stored MIME follows the real file.
                 val mime = mimeForFile(finalFile.name) ?: current.mimeType
+                // Capture the size BEFORE exporting/deleting the app-private copy.
+                val storedSize = finalFile.length()
                 val exportedUri = exportToMediaStore(finalFile, finalFile.name, mime)
                 val storedPath = exportedUri ?: finalFile.absolutePath
-                val storedSize = if (exportedUri != null) {
-                    runCatching { finalFile.delete() }
-                    finalFile.length().takeIf { it > 0 } ?: finalFile.length()
-                } else finalFile.length()
+                if (exportedUri != null) runCatching { finalFile.delete() }
                 val completed = current.copy(
                     state = DownloadState.COMPLETED,
                     filePath = storedPath,
