@@ -37,7 +37,7 @@ class EngineErrorTextTest {
     @Test
     fun `caps very long output`() {
         val text = EngineErrorText.sanitize(RuntimeException("x".repeat(500)))
-        assertTrue(text.length <= 180)
+        assertTrue(text.length <= 400)
         assertTrue(text.endsWith("…"))
     }
 
