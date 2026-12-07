@@ -42,6 +42,22 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
     @Volatile
     private var initFailure: String? = null
 
+    private val prefs by lazy {
+        context.getSharedPreferences("engine_state", Context.MODE_PRIVATE)
+    }
+
+    /**
+     * Oldest official STABLE yt-dlp release this build is validated against.
+     * Extractor sets go stale within weeks (YouTube above all), so a build that
+     * ships an older engine refreshes it from the official release feed on first
+     * launch — same feed the in-app update button uses, STABLE channel only.
+     */
+    private val minStableVersion = "2026.12.06"
+
+    /** Bounded refresh attempts per process: a failing link must never stall in a loop. */
+    @Volatile
+    private var refreshAttempts = 0
+
     /** Non-null when the last initialization attempt failed. Shown verbatim in the UI. */
     val initializationError: String?
         get() = initFailure
@@ -67,6 +83,45 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
         }
     }
 
+    /** Parsed engine version (`2025.11.12`), or null when it never reported one. */
+    private fun engineVersion(): String? =
+        runCatching { YoutubeDL.versionName(context) }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /** True when the running extractor set predates the validated release. */
+    private fun isStale(version: String?): Boolean {
+        if (version.isNullOrBlank()) return true
+        val have = version.split('.', '-').mapNotNull { it.toIntOrNull() }
+        val want = minStableVersion.split('.').mapNotNull { it.toIntOrNull() }
+        for (i in 0 until maxOf(have.size, want.size)) {
+            val left = have.getOrElse(i) { 0 }
+            val right = want.getOrElse(i) { 0 }
+            if (left != right) return left < right
+        }
+        return false
+    }
+
+    /**
+     * Refreshes the bundled extractor from yt-dlp's official STABLE release feed
+     * when it is older than [minStableVersion]. Runs at most once per validated
+     * release, never blocks the UI and never fails the call: when the network is
+     * unavailable the bundled engine simply keeps running.
+     */
+    suspend fun refreshIfStale(): Boolean = withContext(Dispatchers.IO) {
+        ensureInitialized()
+        if (!ready || !isStale(engineVersion())) return@withContext false
+        val key = "stable_$minStableVersion"
+        if (prefs.getBoolean(key, false) || refreshAttempts >= 3) return@withContext false
+        refreshAttempts++
+        val updated = try {
+            YoutubeDL.updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+            true
+        } catch (t: Throwable) {
+            false
+        }
+        if (updated) prefs.edit().putBoolean(key, true).apply()
+        updated
+    }
+
     /** Direct file URLs are handled earlier by DirectMediaAdapter. */
     override fun canHandle(url: HttpUrl): Boolean =
         url.scheme == "http" || url.scheme == "https"
@@ -89,62 +144,72 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
             initFailure?.let { reason ->
                 return@withContext Outcome.Failure(AppError.Engine(reason))
             }
-            try {
-                val request = YoutubeDLRequest(url.toString())
-                    .addOption("--no-playlist")
-                val info = YoutubeDL.getInfo(request)
-                val formats = info.formats.orEmpty().mapNotNull { f ->
-                    val id = f.formatId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val direct = f.url?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
-                    val ext = f.ext?.lowercase().orEmpty()
-                    val audioOnly = (f.height == 0 || f.height <= 0) &&
-                        f.vcodec.isNullOrBlank() && !f.acodec.isNullOrBlank()
-                    MediaFormat(
-                        id = id,
-                        label = listOfNotNull(
-                            f.height.takeIf { it > 0 }?.let { "${it}p" },
-                            f.fps.takeIf { it > 0 }?.let { "${it}fps" },
-                            ext.takeIf { it.isNotBlank() },
-                            if (audioOnly) "audio" else null,
-                        ).joinToString(" · ").ifBlank { id },
-                        mimeType = ext.toMime(),
-                        width = f.width.takeIf { it > 0 },
-                        height = f.height.takeIf { it > 0 },
-                        contentLength = f.fileSize.takeIf { it > 0 }
-                            ?: f.fileSizeApproximate.takeIf { it > 0 },
-                        directUrl = direct,
-                        audioOnly = audioOnly,
-                    )
-                } // closes mapNotNull
-                val effectiveFormats = formats.ifEmpty { directFallback(info) }
-                if (effectiveFormats.isEmpty()) {
-                    Outcome.Failure(
-                        AppError.Engine("no downloadable formats were returned for this link")
-                    )
-                } else {
-                    Outcome.Success(
-                        MediaInfo(
-                            platformId = platformId,
-                            title = info.title?.takeIf { it.isNotBlank() } ?: "Untitled",
-                            sourceUrl = url.toString(),
-                            thumbnailUrl = info.thumbnail?.takeIf { it.isNotBlank() },
-                            durationMs = info.duration?.takeIf { it > 0 }?.times(1000L),
-                            formats = effectiveFormats,
-                            status = SupportStatus.EXPERIMENTAL,
-                            limitation = "yt-dlp engine result; platform not individually verified.",
-                            description = info.description?.takeIf { it.isNotBlank() },
-                            uploader = info.uploader?.takeIf { it.isNotBlank() },
-                            extractor = info.extractor?.takeIf { it.isNotBlank() }
-                                ?: info.extractorKey?.takeIf { it.isNotBlank() },
-                        )
-                    )
-                }
-            } catch (t: Throwable) {
-                Outcome.Failure(
-                    AppError.Engine(EngineErrorText.sanitize(t, fallback = "extraction failed"))
-                )
+            val first = extractOnce(url)
+            // A stale extractor set is the usual reason every link fails at once.
+            // Refresh it from the official feed and give the same link a second try.
+            if (first is Outcome.Failure && refreshIfStale()) {
+                extractOnce(url)
+            } else {
+                first
             }
         }
+
+    private suspend fun extractOnce(url: HttpUrl): Outcome<MediaInfo> {
+        try {
+            val request = YoutubeDLRequest(url.toString())
+                .addOption("--no-playlist")
+            val info = YoutubeDL.getInfo(request)
+            val formats = info.formats.orEmpty().mapNotNull { f ->
+                val id = f.formatId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val direct = f.url?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+                val ext = f.ext?.lowercase().orEmpty()
+                val audioOnly = (f.height == 0 || f.height <= 0) &&
+                    f.vcodec.isNullOrBlank() && !f.acodec.isNullOrBlank()
+                MediaFormat(
+                    id = id,
+                    label = listOfNotNull(
+                        f.height.takeIf { it > 0 }?.let { "${it}p" },
+                        f.fps.takeIf { it > 0 }?.let { "${it}fps" },
+                        ext.takeIf { it.isNotBlank() },
+                        if (audioOnly) "audio" else null,
+                    ).joinToString(" · ").ifBlank { id },
+                    mimeType = ext.toMime(),
+                    width = f.width.takeIf { it > 0 },
+                    height = f.height.takeIf { it > 0 },
+                    contentLength = f.fileSize.takeIf { it > 0 }
+                        ?: f.fileSizeApproximate.takeIf { it > 0 },
+                    directUrl = direct,
+                    audioOnly = audioOnly,
+                )
+            }
+            val effectiveFormats = formats.ifEmpty { directFallback(info) }
+            if (effectiveFormats.isEmpty()) {
+                return Outcome.Failure(
+                    AppError.Engine("no downloadable formats were returned for this link")
+                )
+            }
+            return Outcome.Success(
+                MediaInfo(
+                    platformId = platformId,
+                    title = info.title?.takeIf { it.isNotBlank() } ?: "Untitled",
+                    sourceUrl = url.toString(),
+                    thumbnailUrl = info.thumbnail?.takeIf { it.isNotBlank() },
+                    durationMs = info.duration?.takeIf { it > 0 }?.times(1000L),
+                    formats = effectiveFormats,
+                    status = SupportStatus.EXPERIMENTAL,
+                    limitation = "yt-dlp engine result; platform not individually verified.",
+                    description = info.description?.takeIf { it.isNotBlank() },
+                    uploader = info.uploader?.takeIf { it.isNotBlank() },
+                    extractor = info.extractor?.takeIf { it.isNotBlank() }
+                        ?: info.extractorKey?.takeIf { it.isNotBlank() },
+                )
+            )
+        } catch (t: Throwable) {
+            return Outcome.Failure(
+                AppError.Engine(EngineErrorText.sanitize(t, fallback = "extraction failed"))
+            )
+        }
+    }
 
     /** Version reported by the bundled extractor, or null when it never started. */
     suspend fun versionName(): String? = withContext(Dispatchers.IO) {

@@ -10,7 +10,7 @@ package com.karrar.downloadmanager.core.security
 object EngineErrorText {
     private val ANSI = Regex("\u001B\\[[0-9;]*[A-Za-z]")
     private val URL = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
-    private val MAX_LENGTH = 180
+    private val MAX_LENGTH = 400
 
     fun sanitize(throwable: Throwable?, fallback: String = ""): String {
         val raw = throwable?.message ?: return fallback

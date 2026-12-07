@@ -178,11 +178,14 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        errorLabel(error),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    androidx.compose.foundation.text.SelectionContainer {
+                        Text(
+                            errorLabel(error),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
                 }
             }
             if (notice != null) {

@@ -19,6 +19,7 @@ import com.karrar.downloadmanager.platform.adapters.YtDlpAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Manual dependency container: no DI framework needed at this project size. */
 class AppContainer(context: Context) {
@@ -58,4 +59,11 @@ class AppContainer(context: Context) {
     val libraryViewModel = LibraryViewModel(libraryRepository, scope)
     val settingsViewModel = SettingsViewModel(settingsRepository, scope)
     val mainViewModel = MainViewModel()
+
+    init {
+        // The bundled extractor set goes stale within weeks (YouTube above all),
+        // which is what makes every link fail at once. Refresh it from yt-dlp's
+        // official STABLE feed in the background, once per validated release.
+        scope.launch { runCatching { ytDlpAdapter.refreshIfStale() } }
+    }
 }
