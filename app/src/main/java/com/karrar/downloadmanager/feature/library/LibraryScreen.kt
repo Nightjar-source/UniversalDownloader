@@ -115,7 +115,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 },
                                 onLongClick = { viewModel.toggleSelection(item.id) },
                             ),
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = MaterialTheme.shapes.largeIncreased,
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),

@@ -205,7 +205,7 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                 ) {
                     Card(
                         modifier = Modifier.fillMaxWidth().animateContentSize(),
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = MaterialTheme.shapes.extraExtraLarge,
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ),
@@ -236,7 +236,7 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                 items(info.formats) { format ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = MaterialTheme.shapes.extraLargeIncreased,
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ),

@@ -61,9 +61,10 @@ fun AppTheme(settings: Flow<AppSettings>, content: @Composable () -> Unit) {
 }
 
 /**
- * Shape scale supported by the app's resolved `androidx.compose.material3`
- * `Shapes` API. Keep fully rounded shapes at component level (buttons/FABs)
- * rather than inventing constructor parameters that the library does not expose.
+ * Material 3 Expressive shape scale — all 8 roles exposed by
+ * `androidx.compose.material3.Shapes` 1.5+: the five classic sizes plus the
+ * expressive increased / extra-extra-large variants used by playful M3E
+ * surfaces. Fully rounded component shapes stay at component level.
  */
 val KarrarExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
@@ -71,6 +72,9 @@ val KarrarExpressiveShapes = Shapes(
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(32.dp),
+    largeIncreased = RoundedCornerShape(28.dp),
+    extraLargeIncreased = RoundedCornerShape(40.dp),
+    extraExtraLarge = RoundedCornerShape(48.dp),
 )
 
 /** Backwards-compatible name used by existing code. */
