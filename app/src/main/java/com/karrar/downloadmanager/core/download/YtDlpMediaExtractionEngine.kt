@@ -154,8 +154,10 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 },
             )
             if (response.exitCode != 0) {
+                val raw = listOf(response.err, response.out).filter { it.isNotBlank() }
+                    .joinToString("\n")
                 return@withContext DownloadResult.Failure(
-                    response.err.ifBlank { response.out }.take(MAX_MESSAGE)
+                    EngineErrorText.sanitize(RuntimeException(raw), "download failed")
                 )
             }
             val file = extractOutputPath(response.out, outputDir)

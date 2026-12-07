@@ -168,6 +168,15 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
             // Explicit arity: the library exposes two `execute` overloads whose
             // parameters are all optional, so a one-argument call is ambiguous.
             val response = YoutubeDL.execute(request, null, false)
+            if (response.exitCode != 0) {
+                val raw = listOf(response.err, response.out).filter { it.isNotBlank() }
+                    .joinToString("\n")
+                return@withContext Outcome.Failure(
+                    AppError.Engine(
+                        EngineErrorText.sanitize(RuntimeException(raw), "listing extractors failed")
+                    )
+                )
+            }
             val sites = response.out.lineSequence()
                 .map { it.trim() }
                 .filter { it.isNotEmpty() && !it.startsWith("[") && EXTRACTOR_NAME.matches(it) }
@@ -175,12 +184,11 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                 .sorted()
                 .toList()
             if (sites.isEmpty()) {
+                val raw = listOf(response.err, response.out).filter { it.isNotBlank() }
+                    .joinToString("\n")
                 Outcome.Failure(
                     AppError.Engine(
-                        EngineErrorText.sanitize(
-                            RuntimeException(response.err.ifBlank { "no extractors reported" }),
-                            "no extractors reported",
-                        )
+                        EngineErrorText.sanitize(RuntimeException(raw), "listing extractors failed")
                     )
                 )
             } else {

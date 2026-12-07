@@ -14,11 +14,23 @@ object EngineErrorText {
 
     fun sanitize(throwable: Throwable?, fallback: String = ""): String {
         val raw = throwable?.message ?: return fallback
-        val line = raw.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotEmpty() }
+        val lines = raw.lineSequence()
+            .map { ANSI.replace(it, "").trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        val informative = { line: String ->
+            line.contains("error", ignoreCase = true) ||
+                line.contains("exception", ignoreCase = true) ||
+                line.contains("failed", ignoreCase = true) ||
+                line.contains("moov", ignoreCase = true)
+        }
+        // Show the real failure line even when a noisy first line (progress,
+        // banner, etc.) came first, plus up to two follow-up error lines.
+        val chosen = lines.firstOrNull(informative) ?: lines.firstOrNull()
             ?: return fallback
-        val cleaned = URL.replace(ANSI.replace(line, ""), "<url>")
+        val extra = lines.filter { it != chosen && informative(it) }.take(2)
+        val cleaned = (listOf(chosen) + extra).joinToString(" | ")
+            .let { URL.replace(it, "<url>") }
             .replace(Regex("\\s+"), " ")
             .trim()
         return when {
