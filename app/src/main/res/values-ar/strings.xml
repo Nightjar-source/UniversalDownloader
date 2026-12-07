@@ -86,6 +86,7 @@
     <string name="error_oversize">الملف كبير جدًا لهذا الجهاز</string>
     <string name="error_unknown">حدث خطأ ما</string>
     <string name="error_engine">تعذّر على المستخرج قراءة هذا الرابط</string>
+<string name="error_copy">نسخ الخطأ</string>
 
     <string name="notification_channel">التنزيلات</string>
     <string name="notification_title">جارٍ تنزيل الوسائط</string>

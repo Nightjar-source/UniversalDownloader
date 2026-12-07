@@ -178,13 +178,24 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    androidx.compose.foundation.text.SelectionContainer {
+                    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                    val message = errorLabel(error)
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
                         Text(
-                            errorLabel(error),
+                            message,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.weight(1f).padding(16.dp),
                         )
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(message))
+                            },
+                        ) {
+                            Text(stringResource(R.string.error_copy))
+                        }
                     }
                 }
             }
