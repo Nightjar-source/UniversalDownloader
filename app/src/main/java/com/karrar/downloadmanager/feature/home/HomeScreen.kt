@@ -75,7 +75,7 @@ fun HomeScreen(viewModel: HomeViewModel, onShowPlatforms: () -> Unit, onOpenBrow
                 title = { Text(stringResource(R.string.app_name)) },
                 navigationIcon = {
                     Icon(
-                        painter = painterResource(R.drawable.ic_app),
+                        painter = painterResource(R.drawable.dwonicon_logo_img),
                         contentDescription = stringResource(R.string.app_name),
                         modifier = Modifier.padding(start = 12.dp).size(28.dp),
                         tint = androidx.compose.ui.graphics.Color.Unspecified
