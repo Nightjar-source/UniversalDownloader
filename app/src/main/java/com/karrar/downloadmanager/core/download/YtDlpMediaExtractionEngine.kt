@@ -327,6 +327,8 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         "flac" -> "audio/flac"
         "jpg", "jpeg" -> "image/jpeg"
         "png" -> "image/png"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
         else -> "application/octet-stream"
     }
 

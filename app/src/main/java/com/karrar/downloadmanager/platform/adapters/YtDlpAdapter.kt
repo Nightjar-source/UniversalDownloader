@@ -115,8 +115,9 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                         directUrl = direct,
                         audioOnly = audioOnly,
                     )
-                }
-                if (formats.isEmpty()) {
+                } // closes mapNotNull
+                val effectiveFormats = formats.ifEmpty { directFallback(info) }
+                if (effectiveFormats.isEmpty()) {
                     Outcome.Failure(
                         AppError.Engine("no downloadable formats were returned for this link")
                     )
@@ -128,7 +129,7 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                             sourceUrl = url.toString(),
                             thumbnailUrl = info.thumbnail?.takeIf { it.isNotBlank() },
                             durationMs = info.duration?.takeIf { it > 0 }?.times(1000L),
-                            formats = formats,
+                            formats = effectiveFormats,
                             status = SupportStatus.EXPERIMENTAL,
                             limitation = "yt-dlp engine result; platform not individually verified.",
                             description = info.description?.takeIf { it.isNotBlank() },
@@ -208,6 +209,40 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                 AppError.Engine(EngineErrorText.sanitize(t, "engine update failed"))
             )
         }
+    }
+
+    /**
+     * Image-only / direct posts (Instagram photos, X image tweets, Telegram
+     * image posts, Pinterest pins, GIFs…) return no `formats[]`. Fall back to a
+     * single direct format when a real `url` + known extension is present.
+     */
+    private fun directFallback(info: com.yausername.youtubedl_android.mapper.VideoInfo): List<MediaFormat> {
+        val direct = info.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            ?: return emptyList()
+        val ext = info.ext?.lowercase().orEmpty().ifBlank {
+            direct.substringBefore('?').substringAfterLast('.', "").lowercase()
+        }
+        val mime = when (ext) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            "mp4", "m4v" -> "video/mp4"
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
+            "m4a", "aac" -> "audio/mp4"
+            "mp3" -> "audio/mpeg"
+            else -> return emptyList()
+        }
+        return listOf(
+            MediaFormat(
+                id = "direct",
+                label = ext.ifBlank { "original" },
+                mimeType = mime,
+                directUrl = direct,
+                audioOnly = mime.startsWith("audio/"),
+            )
+        )
     }
 
     private fun String.toMime(): String = when (this) {

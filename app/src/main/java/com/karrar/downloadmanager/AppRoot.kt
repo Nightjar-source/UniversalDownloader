@@ -33,10 +33,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarArrangement
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
@@ -225,7 +224,7 @@ fun AppRoot(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
                 ) {
-                    CompactNavigationBar(targets, currentRoute, container.mainViewModel, pane)
+                    CompactNavigationBar(targets, currentRoute, container.mainViewModel)
                 }
             }
         }
@@ -246,11 +245,9 @@ private fun CompactNavigationBar(
     targets: List<NavTarget>,
     current: Route,
     main: MainViewModel,
-    pane: LayoutPane,
 ) {
-    // Material 3 Expressive short navigation bar, detached and rounded. The
-    // arrangement follows the official guidance: EqualWeight on compact widths,
-    // Centered once the window reaches the medium size class.
+    // Bottom navigation, detached + rounded. Classic NavigationBar guarantees
+    // every tab keeps its icon + label on narrow portrait phones.
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -260,22 +257,18 @@ private fun CompactNavigationBar(
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
     ) {
-        ShortNavigationBar(
+        NavigationBar(
             modifier = Modifier.fillMaxWidth(),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             windowInsets = WindowInsets(0, 0, 0, 0),
-            arrangement = if (pane == LayoutPane.MEDIUM) {
-                ShortNavigationBarArrangement.Centered
-            } else {
-                ShortNavigationBarArrangement.EqualWeight
-            },
         ) {
             targets.forEach { target ->
-                ShortNavigationBarItem(
+                NavigationBarItem(
                     selected = current == target.route,
                     onClick = { main.navigate(target.route) },
                     icon = { Icon(target.icon, contentDescription = null) },
                     label = { Text(stringResource(target.label), maxLines = 1) },
+                    alwaysShowLabel = true,
                 )
             }
         }
