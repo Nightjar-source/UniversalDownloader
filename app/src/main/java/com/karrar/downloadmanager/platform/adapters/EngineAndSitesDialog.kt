@@ -25,7 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
@@ -83,8 +85,31 @@ fun EngineAndSitesDialog(
                         ?: stringResource(R.string.engine_version_unknown),
                     style = MaterialTheme.typography.titleSmall,
                 )
+                val initError = engine?.initializationError
+                if (version == null && !initError.isNullOrBlank()) {
+                    val clipboard = LocalClipboardManager.current
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                        Text(
+                            text = initError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(initError)) }) {
+                            Text(stringResource(R.string.error_copy))
+                        }
+                    }
+                }
                 Text(
                     text = stringResource(R.string.engine_status_experimental),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.engine_app_version,
+                        com.karrar.downloadmanager.BuildConfig.VERSION_NAME,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

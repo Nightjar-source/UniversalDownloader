@@ -18,6 +18,14 @@
 -keep class com.fasterxml.jackson.** { *; }
 -dontwarn com.yausername.**
 -dontwarn com.fasterxml.jackson.**
+# The Python runtime is unpacked with Apache Commons IO/Compress. R8 used to
+# merge these into short, package-less classes and the engine then died at init
+# with an obfuscated class name as the message (NoClassDefFoundError: no0).
+# Release builds are unminified today; these rules keep the door open safely.
+-keep class org.apache.commons.io.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-keepnames class org.apache.commons.** { *; }
+-keepclassmembers class org.apache.commons.** { *; }
 # Media3 / OkHttp use reflection/service loading on some OEM paths.
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**

@@ -87,12 +87,23 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         }
         item {
             val context = LocalContext.current
+            val currentVersion = com.karrar.downloadmanager.BuildConfig.VERSION_NAME
             val crash = remember {
                 runCatching {
-                    java.io.File(
+                    val file = java.io.File(
                         context.filesDir,
                         com.karrar.downloadmanager.KarrarDownloadApp.CRASH_FILE,
-                    ).takeIf { it.exists() }?.readText()?.take(600)
+                    )
+                    if (!file.exists()) return@runCatching null
+                    val text = file.readText()
+                    // A report written by an older install says nothing about
+                    // this build; drop it instead of alarming the user forever.
+                    if (text.startsWith("version=$currentVersion ")) {
+                        text.take(600)
+                    } else {
+                        file.delete()
+                        null
+                    }
                 }.getOrNull()
             }
             if (!crash.isNullOrBlank()) {

@@ -6,37 +6,67 @@ package com.karrar.downloadmanager.core.security
  *
  * The engine writes ANSI escapes and full URLs with signed query parameters on
  * failure; neither belongs on screen, and signed URLs must never be persisted.
+ *
+ * Two details matter for a native engine:
+ *  - A failure is often wrapped (`failed to initialize` -> real cause), so the
+ *    cause chain is appended instead of hiding the reason.
+ *  - Minified/obfuscated runtimes can report a bare token as the message (for
+ *    example `no0`, the name of a missing class). A three-character string on
+ *    its own told the user nothing, so the throwable type is prefixed.
  */
 object EngineErrorText {
     private val ANSI = Regex("\u001B\\[[0-9;]*[A-Za-z]")
     private val URL = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
-    private val MAX_LENGTH = 400
+    private const val MAX_LENGTH = 400
+
+    /** A bare identifier/code without any explanatory word around it. */
+    private val OPAQUE_TOKEN = Regex("^[A-Za-z0-9_.:/-]{1,12}$")
+
+    private val INFORMATIVE = listOf("error", "exception", "failed", "failure", "unable", "moov")
 
     fun sanitize(throwable: Throwable?, fallback: String = ""): String {
-        val raw = throwable?.message ?: return fallback
-        val lines = raw.lineSequence()
-            .map { ANSI.replace(it, "").trim() }
-            .filter { it.isNotEmpty() }
+        if (throwable == null) return fallback
+
+        val primary = firstLine(throwable.message)?.let { line ->
+            if (OPAQUE_TOKEN.matches(line)) {
+                "${typeName(throwable)}: $line"
+            } else {
+                line
+            }
+        } ?: return fallback
+
+        val causes = generateSequence(throwable.cause) { it.cause }
+            .take(3)
+            .mapNotNull { cause ->
+                firstLine(cause.message)?.let { "${typeName(cause)}: $it" }
+            }
+            .filter { it != primary }
             .toList()
-        val informative = { line: String ->
-            line.contains("error", ignoreCase = true) ||
-                line.contains("exception", ignoreCase = true) ||
-                line.contains("failed", ignoreCase = true) ||
-                line.contains("moov", ignoreCase = true)
-        }
-        // Show the real failure line even when a noisy first line (progress,
-        // banner, etc.) came first, plus up to two follow-up error lines.
-        val chosen = lines.firstOrNull(informative) ?: lines.firstOrNull()
-            ?: return fallback
-        val extra = lines.filter { it != chosen && informative(it) }.take(2)
-        val cleaned = (listOf(chosen) + extra).joinToString(" | ")
+
+        val cleaned = (listOf(primary) + causes)
+            .joinToString(" | ")
             .let { URL.replace(it, "<url>") }
             .replace(Regex("\\s+"), " ")
             .trim()
+
         return when {
             cleaned.isEmpty() -> fallback
             cleaned.length <= MAX_LENGTH -> cleaned
             else -> cleaned.take(MAX_LENGTH - 1).trimEnd() + "…"
         }
     }
+
+    /** The failure line, not the banner/progress output that usually precedes it. */
+    private fun firstLine(message: String?): String? {
+        val lines = message.orEmpty()
+            .lineSequence()
+            .map { ANSI.replace(it, "").trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        return lines.firstOrNull { line -> INFORMATIVE.any { line.contains(it, ignoreCase = true) } }
+            ?: lines.firstOrNull()
+    }
+
+    private fun typeName(throwable: Throwable): String =
+        throwable.javaClass.simpleName.ifBlank { throwable.javaClass.name }
 }

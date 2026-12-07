@@ -105,6 +105,7 @@
     <string name="engine_version">Engine version: %1$s</string>
     <string name="engine_version_unknown">Engine not initialized on this device</string>
     <string name="engine_status_experimental">Experimental: the engine is real, but no per-site permitted test is recorded.</string>
+    <string name="engine_app_version">App version: %1$s</string>
     <string name="engine_load_sites">List supported sites</string>
     <string name="engine_sites_loading">Reading the engine’s extractor list…</string>
     <string name="engine_sites_count">%1$d extractors reported by the engine</string>

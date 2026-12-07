@@ -52,9 +52,26 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             try {
                 YoutubeDL.getInstance().init(context.applicationContext)
                 ready = true
-            } catch (t: Throwable) {
+            } catch (first: Throwable) {
+                // Repair a runtime that a previous interrupted launch left half
+                // extracted, then report the real (second) failure if any.
+                val repaired = runCatching {
+                    val dir = File(context.applicationContext.noBackupFilesDir, RUNTIME_DIR)
+                    val existed = dir.exists()
+                    if (existed) dir.deleteRecursively()
+                    existed
+                }.getOrDefault(false)
+                if (repaired) {
+                    try {
+                        YoutubeDL.getInstance().init(context.applicationContext)
+                        ready = true
+                        return
+                    } catch (_: Throwable) {
+                        // Fall through to the report below with the first error.
+                    }
+                }
                 throw AppErrorException(
-                    AppError.Engine(EngineErrorText.sanitize(t, "engine initialization failed"))
+                    AppError.Engine(EngineErrorText.sanitize(first, "engine initialization failed"))
                 )
             }
         }
@@ -336,6 +353,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
 
     private companion object {
         const val MAX_MESSAGE = 400
+        const val RUNTIME_DIR = "youtubedl-android"
         val EXTRACTOR_NAME = Regex("""[A-Za-z0-9_:-]+""")
     }
 }

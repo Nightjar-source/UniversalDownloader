@@ -83,19 +83,49 @@ jobs:
       - name: Build signed release APK
         run: ./gradlew assembleRelease --stacktrace --no-daemon
 
-      - name: Verify APK signature
+      - name: Collect and verify release APKs (one per ABI)
         run: |
-          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)
-          if [ -z "$APK" ]; then echo "::error::No release APK found"; exit 1; fi
+          cd app/build/outputs/apk/release
+          ls -1 *.apk
+          ARM64=$(ls -1 *arm64-v8a*.apk 2>/dev/null | head -n 1)
+          ARM32=$(ls -1 *armeabi-v7a*.apk 2>/dev/null | head -n 1)
+          if [ -z "$ARM64" ]; then echo "::error::arm64 release APK missing"; exit 1; fi
+          if [ -z "$ARM32" ]; then echo "::error::armv7 release APK missing"; exit 1; fi
+          cp "$ARM64" "$RUNNER_TEMP/app-arm64-v8a-release.apk"
+          cp "$ARM32" "$RUNNER_TEMP/app-armeabi-v7a-release.apk"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          "$APKSIGNER" verify --print-certs "$APK"
-          echo "RELEASE_APK=$APK" >> "$GITHUB_ENV"
+          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/app-arm64-v8a-release.apk"
+          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/app-armeabi-v7a-release.apk"
 
-      - name: Upload signed APK artifact
+      # The engine only works when its Apache Commons unzipper is present under
+      # its real name; minified builds used to ship it re-package-merged and the
+      # engine failed at init with an obfuscated class name as the message.
+      - name: Verify release dex carries the engine runtime
+        run: |
+          python3 - "$RUNNER_TEMP/app-arm64-v8a-release.apk" <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          blob = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
+          required = [
+              b"Lcom/yausername/youtubedl_android/YoutubeDL;",
+              b"Lorg/apache/commons/compress/archivers/zip/ZipFile;",
+              b"Lorg/apache/commons/io/FileUtils;",
+              b"Lcom/fasterxml/jackson/databind/ObjectMapper;",
+          ]
+          missing = [r.decode() for r in required if r not in blob]
+          if missing:
+              print("missing from release dex:", missing)
+              sys.exit(1)
+          print("release dex contains the full engine runtime")
+          PY
+
+      - name: Upload signed APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: signed-release-apk
-          path: ${{ env.RELEASE_APK }}
+          name: signed-release-apks
+          path: |
+            ${{ runner.temp }}/app-arm64-v8a-release.apk
+            ${{ runner.temp }}/app-armeabi-v7a-release.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -104,7 +134,9 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ -n "${{ github.event.inputs.tag }}" ]; then TAG="${{ github.event.inputs.tag }}"; fi
-          gh release create "$TAG" "$RELEASE_APK" \
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/app-arm64-v8a-release.apk" \
+            "$RUNNER_TEMP/app-armeabi-v7a-release.apk" \
             --title "$TAG" \
             --generate-notes \
             --verify-tag

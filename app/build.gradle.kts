@@ -17,8 +17,8 @@ android {
         applicationId = "com.karrar.downloadmanager"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 143
-        versionName = "1.4.3"
+        versionCode = 144
+        versionName = "1.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -80,9 +80,15 @@ android {
 
     buildTypes {
         getByName("release") {
-            // R8 runs in full mode (gradle.properties: android.enableR8.fullMode=true).
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Deliberately NOT minified. The bundled engine (youtubedl-android)
+            // reaches its Python/FFmpeg layer through reflection, ServiceLoader
+            // and JNI, and full-mode R8 renames/merges those classes. Every
+            // shipped APK then failed at engine init with an obfuscated class
+            // name as the error message (e.g. "no0"), while the unminified PoC
+            // worked. Until the engine can be exercised behind R8 on a device,
+            // ship the configuration that actually runs.
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

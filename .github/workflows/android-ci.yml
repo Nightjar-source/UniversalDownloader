@@ -46,11 +46,6 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
 
-      # AGP 9.1 is below 9.3, so the standalone R8 config analyzer task is not
-      # available; verify R8 actually runs on the release variant instead.
-      - name: R8 minify release (verification, unsigned)
-        run: ./gradlew :app:minifyReleaseWithR8 --stacktrace --no-daemon
-
       - name: Build signed release APK
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/nightjar.keystore
@@ -62,6 +57,30 @@ jobs:
           python -c 'import base64, os; s="".join(os.environ["KS_B64"].lstrip("\ufeff").split()); assert s and s.isascii(), "bad keystore secret"; open(os.environ["ANDROID_KEYSTORE_FILE"], "wb").write(base64.b64decode(s))'
           ls -l "$ANDROID_KEYSTORE_FILE"
           ./gradlew :app:assembleRelease --stacktrace --no-daemon
+
+      # Regression guard for the shipped engine. Release builds are unminified
+      # on purpose: R8 renamed/merged the Apache Commons classes the Python
+      # runtime unzipper depends on, and the engine then died at init with an
+      # obfuscated class name as the error (e.g. "no0").
+      - name: Verify release dex carries the engine runtime
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*arm64-v8a*.apk | head -n 1)
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          blob = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
+          required = [
+              b"Lcom/yausername/youtubedl_android/YoutubeDL;",
+              b"Lorg/apache/commons/compress/archivers/zip/ZipFile;",
+              b"Lorg/apache/commons/io/FileUtils;",
+              b"Lcom/fasterxml/jackson/databind/ObjectMapper;",
+          ]
+          missing = [r.decode() for r in required if r not in blob]
+          if missing:
+              print("missing from release dex:", missing)
+              sys.exit(1)
+          print("release dex contains the full engine runtime")
+          PY
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

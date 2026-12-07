@@ -105,6 +105,7 @@
     <string name="engine_version">إصدار المحرك: %1$s</string>
     <string name="engine_version_unknown">لم يبدأ المحرك على هذا الجهاز</string>
     <string name="engine_status_experimental">تجريبي: المحرك حقيقي، لكن لم يُسجَّل اختبار مسموح لكل موقع على حدة.</string>
+    <string name="engine_app_version">إصدار التطبيق: %1$s</string>
     <string name="engine_load_sites">عرض المواقع المدعومة</string>
     <string name="engine_sites_loading">جارٍ قراءة قائمة المستخرجات من المحرك…</string>
     <string name="engine_sites_count">%1$d مستخرجًا يعلنها المحرك</string>

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import java.io.File
 
 /**
  * Real extraction adapter for the shipped app, backed by the same verified
@@ -77,15 +78,57 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                 YoutubeDL.getInstance().init(context)
                 ready = true
                 initFailure = null
-            } catch (t: Throwable) {
-                initFailure = EngineErrorText.sanitize(t, "engine initialization failed")
+            } catch (first: Throwable) {
+                // A first run that was killed mid-extraction leaves a truncated
+                // Python tree, and every later launch fails the same way. Wipe
+                // the runtime once and retry before reporting the failure.
+                if (resetRuntime()) {
+                    try {
+                        YoutubeDL.getInstance().init(context)
+                        ready = true
+                        initFailure = null
+                    } catch (second: Throwable) {
+                        initFailure = EngineErrorText.sanitize(second, "engine initialization failed")
+                    }
+                } else {
+                    initFailure = EngineErrorText.sanitize(first, "engine initialization failed")
+                }
             }
         }
     }
 
-    /** Parsed engine version (`2025.11.12`), or null when it never reported one. */
-    private fun engineVersion(): String? =
-        runCatching { YoutubeDL.versionName(context) }.getOrNull()?.takeIf { it.isNotBlank() }
+    /** Deletes the extracted runtime; true only when there was something to delete. */
+    private fun resetRuntime(): Boolean = runCatching {
+        val dir = File(context.noBackupFilesDir, RUNTIME_DIR)
+        val existed = dir.exists()
+        if (existed) dir.deleteRecursively()
+        existed
+    }.getOrDefault(false)
+
+    /**
+     * Asks the bundled binary itself for its version (`--version`). Reading the
+     * library preference is not proof that the runtime starts, and an engine
+     * that cannot start is exactly the failure this app has to detect.
+     */
+    private fun probeVersion(): String? = runCatching {
+        val response = YoutubeDL.execute(
+            YoutubeDLRequest("https://example.com").addOption("--version"),
+            null,
+            false,
+        )
+        if (response.exitCode != 0) return@runCatching null
+        response.out.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { VERSION.matches(it) }
+    }.getOrNull()
+
+    /** What the updater recorded. Cheap: no engine process is started. */
+    private fun prefVersion(): String? = runCatching { YoutubeDL.versionName(context) }
+        .getOrNull()
+        ?.takeIf { VERSION.matches(it.trim()) }
+
+    /** Whatever version can be established: the binary first, the preference last. */
+    private fun engineVersion(): String? = probeVersion() ?: prefVersion()
 
     /** True when the running extractor set predates the validated release. */
     private fun isStale(version: String?): Boolean {
@@ -108,7 +151,7 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
      */
     suspend fun refreshIfStale(): Boolean = withContext(Dispatchers.IO) {
         ensureInitialized()
-        if (!ready || !isStale(engineVersion())) return@withContext false
+        if (!ready || !isStale(prefVersion())) return@withContext false
         val key = "stable_$minStableVersion"
         if (prefs.getBoolean(key, false) || refreshAttempts >= 3) return@withContext false
         refreshAttempts++
@@ -215,7 +258,7 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
     suspend fun versionName(): String? = withContext(Dispatchers.IO) {
         ensureInitialized()
         if (!ready) return@withContext null
-        runCatching { YoutubeDL.versionName(context) }.getOrNull()?.takeIf { it.isNotBlank() }
+        engineVersion()
     }
 
     /**
@@ -333,5 +376,7 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
 
     private companion object {
         val EXTRACTOR_NAME = Regex("""[A-Za-z0-9_:-]+""")
+        val VERSION = Regex("^\\d{4}\\.\\d{2}\\.\\d{2}(\\.\\d+)?$")
+        const val RUNTIME_DIR = "youtubedl-android"
     }
 }

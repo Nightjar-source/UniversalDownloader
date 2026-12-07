@@ -47,4 +47,19 @@ class EngineErrorTextTest {
         assertEquals("fallback", EngineErrorText.sanitize(RuntimeException("   \n "), "fallback"))
         assertEquals("", EngineErrorText.sanitize(null))
     }
+
+    @Test
+    fun `names the type of a bare obfuscated class token`() {
+        val text = EngineErrorText.sanitize(NoClassDefFoundError("no0"))
+        assertEquals("NoClassDefFoundError: no0", text)
+    }
+
+    @Test
+    fun `appends the underlying cause of a wrapped failure`() {
+        val text = EngineErrorText.sanitize(
+            RuntimeException("failed to initialize", NoClassDefFoundError("moo"))
+        )
+        assertTrue(text.contains("failed to initialize"))
+        assertTrue(text.contains("NoClassDefFoundError: moo"))
+    }
 }
