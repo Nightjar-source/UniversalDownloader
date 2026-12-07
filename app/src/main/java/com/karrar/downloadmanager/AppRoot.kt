@@ -231,7 +231,7 @@ fun AppRoot(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
                 ) {
-                    AnimatedVisibility(visible = !imeVisible) {
+                    AnimatedHideOnIme(visible = !imeVisible) {
                         CompactNavigationBar(targets, currentRoute, container.mainViewModel)
                     }
                 }
@@ -246,6 +246,16 @@ fun AppRoot(
             onDismiss = { container.mainViewModel.setShowPlatforms(false) },
         )
     }
+}
+
+/**
+ * `AnimatedVisibility` without any inherited `RowScope`/`ColumnScope` receiver:
+ * inside a `Box`, Kotlin would otherwise resolve to the scope-specific
+ * overloads. Separate composable = plain top-level `AnimatedVisibility`.
+ */
+@Composable
+private fun AnimatedHideOnIme(visible: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(visible = visible) { content() }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
