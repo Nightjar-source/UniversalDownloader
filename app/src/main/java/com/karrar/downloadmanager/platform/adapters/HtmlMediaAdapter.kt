@@ -253,6 +253,9 @@ class HtmlMediaAdapter : PlatformAdapter {
                                     mimeType = media.mimeType,
                                     directUrl = media.url,
                                     audioOnly = media.mimeType.startsWith("audio/"),
+                                    container = media.label.lowercase().ifBlank { null },
+                                    hasVideo = media.mimeType.startsWith("video/"),
+                                    hasAudio = media.mimeType.startsWith("audio/"),
                                 )
                             },
                             status = SupportStatus.EXPERIMENTAL,

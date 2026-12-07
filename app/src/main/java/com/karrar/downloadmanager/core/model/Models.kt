@@ -10,7 +10,15 @@ enum class MediaKind { VIDEO, AUDIO, IMAGE, OTHER }
 /** Honest support reporting. Presence in a catalogue is never evidence of support. */
 enum class SupportStatus { VERIFIED, LIMITED, EXPERIMENTAL, UNAVAILABLE, DISABLED }
 
-/** A concrete, directly fetchable representation of a media item. */
+/**
+ * A concrete, directly fetchable representation of a media item.
+ *
+ * [hasVideo]/[hasAudio] are real codec facts reported by the extractor, not
+ * guesses from the container: an audio-only WebM stream and a video WebM share
+ * the same `webm` extension, so the extension alone can never classify it.
+ * [container] keeps the raw extension so technical streams (`m3u8`, `mhtml`)
+ * can be filtered out of the normal picker.
+ */
 data class MediaFormat(
     val id: String,
     val label: String,
@@ -20,7 +28,24 @@ data class MediaFormat(
     val contentLength: Long? = null,
     val directUrl: String,
     val audioOnly: Boolean = false,
-)
+    val fps: Int? = null,
+    val bitrateKbps: Int? = null,
+    val container: String? = null,
+    val hasVideo: Boolean = mimeType.startsWith("video/"),
+    val hasAudio: Boolean = mimeType.startsWith("audio/"),
+    /** Per-format request headers required by some CDNs (e.g. Douyin). */
+    val headers: Map<String, String> = emptyMap(),
+) {
+    val kind: MediaKind
+        get() = when {
+            mimeType.startsWith("image/") -> MediaKind.IMAGE
+            hasVideo -> MediaKind.VIDEO
+            hasAudio || audioOnly -> MediaKind.AUDIO
+            mimeType.startsWith("video/") -> MediaKind.VIDEO
+            mimeType.startsWith("audio/") -> MediaKind.AUDIO
+            else -> MediaKind.OTHER
+        }
+}
 
 data class MediaInfo(
     val platformId: String,
@@ -68,6 +93,14 @@ data class DownloadItem(
     val updatedAt: Long = System.currentTimeMillis(),
     val attempts: Int = 0,
     val thumbnailUrl: String? = null,
+    /**
+     * Per-download request headers required by some CDNs (e.g. Douyin). Kept in
+     * memory only: a retry after process death falls back to the default UA plus
+     * the public page URL as referer, which is the pre-existing behaviour.
+     */
+    val requestHeaders: Map<String, String> = emptyMap(),
+    /** In-memory hint: the selected format is video-only and needs an audio merge. */
+    val needsAudioMerge: Boolean = false,
 ) {
     /** Real progress only; null means indeterminate. Never fabricated. */
     val progress: Float?

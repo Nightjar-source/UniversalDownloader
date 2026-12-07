@@ -1,9 +1,11 @@
 package com.karrar.downloadmanager.feature.home
 
 import androidx.lifecycle.ViewModel
+import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.download.DownloadManager
 import com.karrar.downloadmanager.core.download.LinkAnalyzer
 import com.karrar.downloadmanager.core.model.AppError
+import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
@@ -30,19 +32,25 @@ class HomeViewModel(
     private val _error = MutableStateFlow<AppError?>(null)
     val error: StateFlow<AppError?> = _error.asStateFlow()
 
-    private val _notice = MutableStateFlow<String?>(null)
-    val notice: StateFlow<String?> = _notice.asStateFlow()
+    /** String resource id of a transient confirmation message. */
+    private val _notice = MutableStateFlow<Int?>(null)
+    val notice: StateFlow<Int?> = _notice.asStateFlow()
+
+    private val _sheetOpen = MutableStateFlow(false)
+    val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
 
     fun onInput(value: String) {
         _input.value = value
         _error.value = null
         _media.value = null
+        _sheetOpen.value = false
     }
 
     fun clearInput() {
         _input.value = ""
         _error.value = null
         _media.value = null
+        _sheetOpen.value = false
     }
 
     fun analyze() {
@@ -55,9 +63,13 @@ class HomeViewModel(
             _loading.value = true
             _error.value = null
             _media.value = null
+            _sheetOpen.value = false
             try {
                 when (val result = analyzer.analyze(value)) {
-                    is Outcome.Success -> _media.value = result.value
+                    is Outcome.Success -> {
+                        _media.value = result.value
+                        _sheetOpen.value = !FormatClassifier.group(result.value.formats).isEmpty
+                    }
                     is Outcome.Failure -> _error.value = result.error
                 }
             } catch (t: Throwable) {
@@ -72,13 +84,22 @@ class HomeViewModel(
         }
     }
 
+    fun showFormats() {
+        if (_media.value != null) _sheetOpen.value = true
+    }
+
+    fun hideFormats() {
+        _sheetOpen.value = false
+    }
+
     fun download(format: MediaFormat) {
         val info = _media.value ?: return
         scope.launch {
             try {
                 when (val result = manager.enqueue(info, format)) {
                     is Outcome.Success -> {
-                        _notice.value = "Added to downloads"
+                        _notice.value = R.string.download_added
+                        _sheetOpen.value = false
                         _media.value = null
                         _input.value = ""
                     }
@@ -94,5 +115,7 @@ class HomeViewModel(
         }
     }
 
-    fun consumeNotice() { _notice.value = null }
+    fun consumeNotice() {
+        _notice.value = null
+    }
 }

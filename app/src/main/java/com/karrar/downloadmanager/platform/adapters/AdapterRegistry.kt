@@ -43,23 +43,37 @@ class CatalogAdapter(private val definition: PlatformDefinition) : PlatformAdapt
 class AdapterRegistry(
     directAdapter: DirectMediaAdapter = DirectMediaAdapter(),
     private val definitions: List<PlatformDefinition> = PlatformCatalog.definitions,
+    private val douyinAdapter: PlatformAdapter? = null,
     private val ytDlpAdapter: PlatformAdapter? = null,
     private val htmlAdapter: PlatformAdapter? = null,
 ) {
     val directAdapter: DirectMediaAdapter = directAdapter
-    val adapters: List<PlatformAdapter> =
-        listOf(directAdapter) +
-            listOfNotNull(ytDlpAdapter, htmlAdapter) +
-            definitions.map { CatalogAdapter(it) }
+
+    /** Real extractors, ordered by preference. */
+    private val extractors: List<PlatformAdapter> =
+        listOfNotNull(douyinAdapter, ytDlpAdapter, htmlAdapter)
+
+    val adapters: List<PlatformAdapter> = buildList {
+        add(directAdapter)
+        addAll(extractors)
+        // A catalogue entry never duplicates a real extractor: the implemented
+        // adapter owns the id and its honest capabilities.
+        definitions.forEach { definition ->
+            if (extractors.none { it.platformId == definition.id }) {
+                add(CatalogAdapter(definition))
+            }
+        }
+    }
 
     /** Every adapter that could handle [url], best first. Never empty. */
     fun candidates(url: HttpUrl): List<PlatformAdapter> {
         val result = mutableListOf<PlatformAdapter>()
         if (directAdapter.canHandle(url)) result += directAdapter
-        listOfNotNull(ytDlpAdapter, htmlAdapter).forEach { adapter ->
+        extractors.forEach { adapter ->
             if (adapter.canHandle(url) && adapter !in result) result += adapter
         }
         definitions.forEach { definition ->
+            if (extractors.any { it.platformId == definition.id }) return@forEach
             val catalog = adapters.first { it.platformId == definition.id }
             if (catalog.canHandle(url) && catalog !in result) result += catalog
         }

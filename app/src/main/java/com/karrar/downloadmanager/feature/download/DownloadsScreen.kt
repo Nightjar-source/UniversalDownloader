@@ -1,13 +1,15 @@
 package com.karrar.downloadmanager.feature.download
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -19,14 +21,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatEta
 import com.karrar.downloadmanager.core.designsystem.formatSpeed
+import com.karrar.downloadmanager.core.designsystem.listBottomInset
+import com.karrar.downloadmanager.core.designsystem.listTopInset
 import com.karrar.downloadmanager.core.model.DownloadItem
 import com.karrar.downloadmanager.core.model.DownloadState
 
@@ -36,59 +42,93 @@ fun DownloadsScreen(
     onRequestNotifications: () -> Unit,
 ) {
     val items by viewModel.items.collectAsState()
-    if (items.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text(stringResource(R.string.downloads_empty), style = MaterialTheme.typography.bodyLarge)
-            OutlinedButton(onClick = onRequestNotifications) {
-                Text(stringResource(R.string.permission_notifications))
+
+    Box(Modifier.fillMaxSize()) {
+        if (items.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = 24.dp,
+                        end = 24.dp,
+                        top = listTopInset() + 16.dp,
+                    ),
+            ) {
+                Text(
+                    stringResource(R.string.downloads_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = onRequestNotifications) {
+                    Text(stringResource(R.string.permission_notifications))
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = listTopInset() + 12.dp,
+                    bottom = listBottomInset(withNavigationBar = true),
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(items, key = { it.id }) { item ->
+                    DownloadRow(item, viewModel)
+                }
             }
         }
-        return
-    }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(items, key = { it.id }) { item ->
-            DownloadRow(item, viewModel)
-        }
+        FloatingTopBar(
+            title = stringResource(R.string.downloads_title),
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 
 @Composable
 private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium)
 
             val progress = item.progress
             if (progress != null) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            } else if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.MERGING) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+            } else if (item.state == DownloadState.DOWNLOADING ||
+                item.state == DownloadState.MERGING
+            ) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
             }
             Spacer(Modifier.height(6.dp))
 
             val stateText = stringResource(stateLabel(item.state))
-            val downloadedText = formatBytes(item.bytesDownloaded)
-            val totalText = item.totalBytes?.let { formatBytes(it) }
+            val transferred = if (item.totalBytes != null) {
+                "${formatBytes(item.bytesDownloaded)} / ${formatBytes(item.totalBytes!!)}"
+            } else {
+                formatBytes(item.bytesDownloaded)
+            }
             val speedText = item.speedBps?.let { formatSpeed(it) }
             val etaText = item.etaSeconds?.let { stringResource(R.string.remaining, formatEta(it)) }
-            val parts = listOfNotNull(
-                stateText,
-                downloadedText,
-                totalText,
-                speedText,
-                etaText,
+            val parts = listOfNotNull(stateText, transferred, speedText, etaText)
+            Text(
+                text = parts.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            val detail = parts.joinToString(" · ")
-            Text(detail, style = MaterialTheme.typography.bodySmall)
 
             item.error?.let {
-                Text(errorLabel(it), color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = errorLabel(it),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -42,6 +42,8 @@ data class DownloadRequest(
     val permittedPublicContentOnly: Boolean = true,
     val audioOnly: Boolean = false,
     val maxHeight: Int? = null,
+    /** True when the chosen format has no audio track and must be merged. */
+    val needsAudioMerge: Boolean = false,
 )
 
 data class DownloadProgress(

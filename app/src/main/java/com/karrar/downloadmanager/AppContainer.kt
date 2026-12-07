@@ -8,6 +8,7 @@ import com.karrar.downloadmanager.core.download.DownloadManager
 import com.karrar.downloadmanager.core.download.LinkAnalyzer
 import com.karrar.downloadmanager.core.network.NetworkModule
 import com.karrar.downloadmanager.core.network.NetworkMonitor
+import com.karrar.downloadmanager.feature.browser.BrowserViewModel
 import com.karrar.downloadmanager.feature.download.DownloadsViewModel
 import com.karrar.downloadmanager.feature.home.HomeViewModel
 import com.karrar.downloadmanager.feature.library.LibraryViewModel
@@ -33,7 +34,11 @@ class AppContainer(context: Context) {
     // go through DirectMediaAdapter first. Status remains EXPERIMENTAL.
     val ytDlpAdapter = YtDlpAdapter(app)
     val mediaExtractionEngine = com.karrar.downloadmanager.core.download.YtDlpMediaExtractionEngine(app)
+    // Cookie-free public share page; registered before yt-dlp because the
+    // official Douyin extractor currently gets HTTP 403 without a browser cookie.
+    val douyinAdapter = com.karrar.downloadmanager.platform.adapters.DouyinAdapter()
     val registry = AdapterRegistry(
+        douyinAdapter = douyinAdapter,
         ytDlpAdapter = ytDlpAdapter,
         htmlAdapter = HtmlMediaAdapter(),
     )
@@ -55,6 +60,7 @@ class AppContainer(context: Context) {
     )
 
     val homeViewModel = HomeViewModel(linkAnalyzer, downloadManager, scope)
+    val browserViewModel = BrowserViewModel(linkAnalyzer, downloadManager, scope)
     val downloadsViewModel = DownloadsViewModel(downloadManager, scope)
     val libraryViewModel = LibraryViewModel(libraryRepository, scope)
     val settingsViewModel = SettingsViewModel(settingsRepository, scope)

@@ -17,6 +17,21 @@
     <string name="home_open_browser">فتح في المتصفح</string>
     <string name="home_supported_hint">الروابط المباشرة تعمل دائمًا. روابط الصفحات تمر أولًا على المحرك الحقيقي ثم على مستخرج البيانات الوصفية العامة.</string>
     <string name="home_see_platforms">المحرك والمواقع المدعومة</string>
+    <string name="home_version">الإصدار %1$s</string>
+    <string name="untitled">وسائط بدون عنوان</string>
+    <string name="download_added">أُضيف إلى التنزيلات</string>
+
+    <string name="formats_video">فيديو</string>
+    <string name="formats_audio">صوت</string>
+    <string name="formats_images">صور</string>
+    <string name="formats_other">صيغ أخرى (%1$d)</string>
+    <string name="formats_other_title">صيغ أخرى</string>
+    <string name="formats_other_desc">مسارات تقنية (HLS أو صيغ مدمجة أو حاويات غير شائعة). غالبًا تحتاج نفس المشغل الذي يستخدمه الموقع.</string>
+    <string name="formats_best">الأفضل</string>
+    <string name="formats_count">%1$d صيغة</string>
+    <string name="format_change">تغيير الصيغة</string>
+    <string name="download_best">تنزيل الأفضل</string>
+    <string name="format_best_summary">الأفضل: %1$s · %2$s</string>
 
     <string name="inspecting">جارٍ فحص الرابط…</string>
     <string name="inspect_error">تعذر فحص هذا الرابط</string>
@@ -89,7 +104,13 @@
 <string name="error_copy">نسخ الخطأ</string>
 
     <string name="notification_channel">التنزيلات</string>
+    <string name="notification_channel_desc">تقدّم حي لكل تنزيل نشط.</string>
     <string name="notification_title">جارٍ تنزيل الوسائط</string>
+    <string name="notification_complete_title">اكتمل التنزيل</string>
+    <string name="notification_complete_text">حُفظ: %1$s</string>
+    <string name="notification_failed_title">فشل التنزيل</string>
+    <string name="notification_failed_text">تعذّر تنزيل: %1$s</string>
+    <string name="notification_summary">%1$d تنزيلات نشطة</string>
     <string name="permission_notifications">الإشعارات مطلوبة لإبقاء التنزيلات تعمل في الخلفية.</string>
 
     <string name="status_verified">مُختبرة</string>
@@ -121,4 +142,14 @@
     <string name="engine_direct_note">الروابط المباشرة (mp4، m4a، mp3، webm…) يتولاها المنزّل المدمج دائمًا.</string>
     <string name="settings_version">الإصدار %1$s</string>
     <string name="settings_last_crash">آخر خطأ مسجَّل</string>
+
+    <string name="browser_reload">إعادة تحميل الصفحة</string>
+    <string name="browser_detecting">جارٍ البحث عن وسائط قابلة للتنزيل…</string>
+    <string name="browser_media_found">تم اكتشاف وسائط في هذه الصفحة</string>
+    <string name="browser_download_this_page">تنزيل من هذه الصفحة</string>
+
+    <string name="player_audio">صوت</string>
+    <string name="player_video">فيديو</string>
+    <string name="player_mute">كتم الصوت</string>
+    <string name="player_unmute">إلغاء الكتم</string>
 </resources>

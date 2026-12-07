@@ -4,10 +4,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,7 +38,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.formatBytes
+import com.karrar.downloadmanager.core.designsystem.listBottomInset
+import com.karrar.downloadmanager.core.designsystem.listTopInset
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
 
@@ -48,7 +53,18 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     val filter by viewModel.filter.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = listTopInset() + 8.dp,
+                bottom = listBottomInset(withNavigationBar = true),
+            )
+    ) {
         if (selectedIds.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -150,6 +166,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                 }
             }
         }
+    }
+
+    FloatingTopBar(
+        title = stringResource(R.string.library_title),
+        modifier = Modifier.align(Alignment.TopCenter),
+    )
     }
 }
 

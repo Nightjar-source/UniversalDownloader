@@ -1,45 +1,106 @@
 package com.karrar.downloadmanager.feature.player
 
+import android.content.Context
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.model.LibraryItem
+import com.karrar.downloadmanager.core.model.MediaKind
+import kotlinx.coroutines.delay
 import java.io.File
 
-@androidx.annotation.OptIn(markerClass = arrayOf(UnstableApi::class))
+/**
+ * Compose-first Media3 player.
+ *
+ * The bundled [PlayerView] is used only as the rendering surface (its own
+ * controller is off); every control is Material 3 Expressive Compose: a large
+ * centre play/pause/replay button, a rounded seek surface, speed chips, mute,
+ * resume-from-last-position and keep-screen-on. Works for video, audio and
+ * images alike.
+ */
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
     if (item == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            FilledTonalIconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
+            FilledIconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.close),
+                )
             }
         }
+        return
+    }
+
+    // Images are not decodable by ExoPlayer; show them in the same full-screen
+    // surface so the library stays playable from one place.
+    if (item.kind == MediaKind.IMAGE) {
+        ImageViewer(item, onBack)
         return
     }
 
@@ -47,7 +108,7 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
         if (item.filePath.startsWith("/")) Uri.fromFile(File(item.filePath))
         else Uri.parse(item.filePath)
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val player = remember(uri) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(uri))
@@ -57,11 +118,70 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
         }
     }
 
+    var isPlaying by remember { mutableStateOf(true) }
+    var ended by remember { mutableStateOf(false) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var speed by remember { mutableFloatStateOf(1f) }
+    var muted by remember { mutableStateOf(false) }
+    var scrubbing by remember { mutableStateOf(false) }
+    var scrubValue by remember { mutableFloatStateOf(0f) }
+
+    val prefs = remember {
+        context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
+    }
+    val positionKey = remember(item.filePath) { "pos_${item.filePath.hashCode()}" }
+
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                ended = playbackState == Player.STATE_ENDED
+                if (playbackState == Player.STATE_READY) {
+                    durationMs = player.duration.coerceAtLeast(0L)
+                }
+            }
+        }
+        player.addListener(listener)
+        val saved = prefs.getLong(positionKey, 0L)
+        if (saved > 5_000L) player.seekTo(saved)
+        onDispose {
+            runCatching { prefs.edit().putLong(positionKey, player.currentPosition).apply() }
+            player.removeListener(listener)
+            player.release()
+        }
     }
 
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+    LaunchedEffect(player) {
+        while (true) {
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+            durationMs = player.duration.coerceAtLeast(0L)
+            delay(300)
+        }
+    }
+
+    LaunchedEffect(controlsVisible, isPlaying) {
+        if (controlsVisible && isPlaying) {
+            delay(3_500)
+            controlsVisible = false
+        }
+    }
+
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -70,21 +190,261 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     this.player = player
-                    useController = true
+                    useController = false
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    setBackgroundColor(android.graphics.Color.BLACK)
                 }
             },
             modifier = Modifier.fillMaxSize(),
             onRelease = { view -> view.player = null },
         )
-        FilledTonalIconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(12.dp),
+
+        // Transparent tap layer: PlayerView's own touch handling is disabled, so
+        // this is what toggles the Compose control surface.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures { controlsVisible = !controlsVisible }
+                }
+        )
+
+        if (item.kind == MediaKind.AUDIO && !item.thumbnailUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = item.thumbnailUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth(0.72f)
+                    .clip(RoundedCornerShape(36.dp)),
+                contentScale = ContentScale.Crop,
+            )
+        } else if (item.kind == MediaKind.AUDIO) {
+            Icon(
+                Icons.Filled.Audiotrack,
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.Center).size(96.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(),
+            exit = fadeOut(),
         ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
+            Box(Modifier.fillMaxSize()) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(12.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                    tonalElevation = 4.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.close),
+                            )
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (item.kind == MediaKind.AUDIO) {
+                                    stringResource(R.string.player_audio)
+                                } else {
+                                    stringResource(R.string.player_video)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                FilledIconButton(
+                    onClick = {
+                        when {
+                            ended -> {
+                                player.seekTo(0L)
+                                player.play()
+                                ended = false
+                            }
+                            isPlaying -> player.pause()
+                            else -> player.play()
+                        }
+                        controlsVisible = true
+                    },
+                    modifier = Modifier.align(Alignment.Center).size(80.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(
+                        imageVector = when {
+                            ended -> Icons.Filled.Replay
+                            isPlaying -> Icons.Filled.Pause
+                            else -> Icons.Filled.PlayArrow
+                        },
+                        contentDescription = stringResource(
+                            if (isPlaying) R.string.pause else R.string.play
+                        ),
+                        modifier = Modifier.size(42.dp),
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(12.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    tonalElevation = 4.dp,
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        val sliderValue = when {
+                            scrubbing -> scrubValue
+                            durationMs > 0L -> (positionMs.toFloat() / durationMs)
+                                .coerceIn(0f, 1f)
+                            else -> 0f
+                        }
+                        Slider(
+                            value = sliderValue,
+                            onValueChange = {
+                                scrubbing = true
+                                scrubValue = it
+                            },
+                            onValueChangeFinished = {
+                                if (durationMs > 0L) {
+                                    player.seekTo((scrubValue * durationMs).toLong())
+                                }
+                                scrubbing = false
+                            },
+                            enabled = durationMs > 0L,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = formatDuration(positionMs / 1000L),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = formatDuration(durationMs / 1000L),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(0.5f, 1f, 1.5f, 2f).forEach { value ->
+                                FilterChip(
+                                    selected = speed == value,
+                                    onClick = {
+                                        speed = value
+                                        player.setPlaybackSpeed(value)
+                                    },
+                                    label = {
+                                        Text(
+                                            text = if (value == value.toInt().toFloat()) {
+                                                "${value.toInt()}x"
+                                            } else {
+                                                "${value}x"
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(
+                                onClick = {
+                                    muted = !muted
+                                    player.volume = if (muted) 0f else 1f
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (muted) {
+                                        Icons.Filled.VolumeOff
+                                    } else {
+                                        Icons.Filled.VolumeUp
+                                    },
+                                    contentDescription = stringResource(
+                                        if (muted) R.string.player_unmute else R.string.player_mute
+                                    ),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                    }
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
+    val model = remember(item.filePath) {
+        if (item.filePath.startsWith("/")) Uri.fromFile(File(item.filePath))
+        else Uri.parse(item.filePath)
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        AsyncImage(
+            model = model,
+            contentDescription = item.title,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+        )
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(12.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+            tonalElevation = 4.dp,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.close),
+                    )
+                }
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                )
+            }
+        }
+    }
+}
+

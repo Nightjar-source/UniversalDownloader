@@ -1,0 +1,372 @@
+package com.karrar.downloadmanager.feature.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.VideoFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.formatBytes
+import com.karrar.downloadmanager.core.designsystem.formatDuration
+import com.karrar.downloadmanager.core.model.FormatClassifier
+import com.karrar.downloadmanager.core.model.GroupedFormats
+import com.karrar.downloadmanager.core.model.MediaFormat
+import com.karrar.downloadmanager.core.model.MediaInfo
+
+/**
+ * Shared format picker: one bottom sheet for the home flow and the in-app
+ * browser flow. Video is listed best-first (resolution, then combined
+ * audio+video, then fps/bitrate), followed by audio and images. Storyboard /
+ * HTML pseudo-formats never appear; technical leftovers sit behind a separate
+ * "other formats" dialog.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FormatPickerSheet(
+    info: MediaInfo,
+    onDismiss: () -> Unit,
+    onDownload: (MediaFormat) -> Unit,
+) {
+    val grouped = remember(info) { FormatClassifier.group(info.formats) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showOther by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 4.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.choose_quality),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!info.thumbnailUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = info.thumbnailUrl,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(20.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = info.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val meta = listOfNotNull(
+                            info.uploader,
+                            info.durationMs?.takeIf { it > 0 }
+                                ?.let { formatDuration(it / 1000L) },
+                            info.extractor,
+                        ).joinToString(" · ")
+                        if (meta.isNotBlank()) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+
+            if (grouped.isEmpty) {
+                item {
+                    Text(
+                        text = stringResource(R.string.no_formats),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+            }
+
+            section(
+                titleRes = R.string.formats_video,
+                icon = Icons.Filled.VideoFile,
+                formats = grouped.videos,
+                bestId = grouped.videos.firstOrNull()?.id,
+                onDownload = onDownload,
+            )
+            section(
+                titleRes = R.string.formats_audio,
+                icon = Icons.Filled.AudioFile,
+                formats = grouped.audios,
+                bestId = grouped.audios.firstOrNull()?.id,
+                onDownload = onDownload,
+            )
+            section(
+                titleRes = R.string.formats_images,
+                icon = Icons.Filled.Image,
+                formats = grouped.images,
+                bestId = grouped.images.firstOrNull()?.id,
+                onDownload = onDownload,
+            )
+            if (grouped.others.isNotEmpty()) {
+                item {
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    TextButton(
+                        onClick = { showOther = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.MoreHoriz, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            stringResource(R.string.formats_other, grouped.others.size),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showOther) {
+        OtherFormatsDialog(
+            formats = grouped.others,
+            onDismiss = { showOther = false },
+            onDownload = { format ->
+                showOther = false
+                onDownload(format)
+            },
+        )
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    titleRes: Int,
+    icon: ImageVector,
+    formats: List<MediaFormat>,
+    bestId: String?,
+    onDownload: (MediaFormat) -> Unit,
+) {
+    if (formats.isEmpty()) return
+    item(key = "header-$titleRes") {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = stringResource(titleRes),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+    items(formats, key = { "${titleRes}-${it.id}" }) { format ->
+        FormatRow(
+            format = format,
+            isBest = format.id == bestId,
+            onDownload = { onDownload(format) },
+        )
+    }
+}
+
+@Composable
+private fun FormatRow(
+    format: MediaFormat,
+    isBest: Boolean,
+    onDownload: () -> Unit,
+) {
+    val detail = listOfNotNull(
+        format.contentLength?.let { formatBytes(it) },
+        format.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" },
+        format.container?.uppercase(),
+    ).distinct().joinToString(" · ")
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.largeIncreased,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = format.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (isBest) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Star,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Spacer(Modifier.size(3.dp))
+                                Text(
+                                    text = stringResource(R.string.formats_best),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = detail.ifBlank { stringResource(R.string.unknown_size) },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Button(
+                onClick = onDownload,
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.download))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OtherFormatsDialog(
+    formats: List<MediaFormat>,
+    onDismiss: () -> Unit,
+    onDownload: (MediaFormat) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(R.string.formats_other_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.formats_other_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                formats.take(30).forEach { format ->
+                    val detail = listOfNotNull(
+                        format.container?.uppercase(),
+                        format.contentLength?.let { formatBytes(it) },
+                    ).joinToString(" · ")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = format.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (detail.isNotBlank()) {
+                                Text(
+                                    text = detail,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        TextButton(onClick = { onDownload(format) }) {
+                            Text(stringResource(R.string.download))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.close))
+            }
+        },
+    )
+}

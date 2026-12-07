@@ -1,6 +1,7 @@
 package com.karrar.downloadmanager.platform.adapters
 
 import android.content.Context
+import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
@@ -206,16 +207,25 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                 val id = f.formatId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val direct = f.url?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
                 val ext = f.ext?.lowercase().orEmpty()
-                val audioOnly = (f.height == 0 || f.height <= 0) &&
-                    f.vcodec.isNullOrBlank() && !f.acodec.isNullOrBlank()
+                val vcodec = f.vcodec?.takeUnless { it.isBlank() || it.equals("none", true) }
+                val acodec = f.acodec?.takeUnless { it.isBlank() || it.equals("none", true) }
+                val hasVideo = vcodec != null || f.height > 0
+                val hasAudio = acodec != null
+                val audioOnly = hasAudio && !hasVideo
+                val bitrate = when {
+                    f.tbr > 0 -> f.tbr
+                    f.abr > 0 -> f.abr
+                    f.asr > 0 -> f.asr
+                    else -> 0
+                }
                 MediaFormat(
                     id = id,
-                    label = listOfNotNull(
-                        f.height.takeIf { it > 0 }?.let { "${it}p" },
-                        f.fps.takeIf { it > 0 }?.let { "${it}fps" },
-                        ext.takeIf { it.isNotBlank() },
-                        if (audioOnly) "audio" else null,
-                    ).joinToString(" · ").ifBlank { id },
+                    label = buildList {
+                        if (f.height > 0) add("${f.height}p")
+                        if (f.fps > 0) add("${f.fps}fps")
+                        if (bitrate > 0) add("${bitrate}kbps")
+                        if (ext.isNotBlank()) add(ext)
+                    }.joinToString(" · ").ifBlank { id },
                     mimeType = ext.toMime(),
                     width = f.width.takeIf { it > 0 },
                     height = f.height.takeIf { it > 0 },
@@ -223,6 +233,11 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                         ?: f.fileSizeApproximate.takeIf { it > 0 },
                     directUrl = direct,
                     audioOnly = audioOnly,
+                    fps = f.fps.takeIf { it > 0 },
+                    bitrateKbps = bitrate.takeIf { it > 0 },
+                    container = ext.ifBlank { null },
+                    hasVideo = hasVideo,
+                    hasAudio = hasAudio,
                 )
             }
             val effectiveFormats = formats.ifEmpty { directFallback(info) }
@@ -234,7 +249,8 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
             return Outcome.Success(
                 MediaInfo(
                     platformId = platformId,
-                    title = info.title?.takeIf { it.isNotBlank() } ?: "Untitled",
+                    title = info.title?.takeIf { it.isNotBlank() }
+                        ?: context.getString(R.string.untitled),
                     sourceUrl = url.toString(),
                     thumbnailUrl = info.thumbnail?.takeIf { it.isNotBlank() },
                     durationMs = info.duration?.takeIf { it > 0 }?.times(1000L),
@@ -353,10 +369,13 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
         return listOf(
             MediaFormat(
                 id = "direct",
-                label = ext.ifBlank { "original" },
+                label = ext.uppercase().ifBlank { "MEDIA" },
                 mimeType = mime,
                 directUrl = direct,
                 audioOnly = mime.startsWith("audio/"),
+                container = ext.ifBlank { null },
+                hasVideo = mime.startsWith("video/"),
+                hasAudio = mime.startsWith("audio/"),
             )
         )
     }

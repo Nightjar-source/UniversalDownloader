@@ -17,6 +17,21 @@
     <string name="home_open_browser">Open in browser</string>
     <string name="home_supported_hint">Direct media links always work. Page links go through the real engine first, then a public-metadata extractor.</string>
     <string name="home_see_platforms">Engine &amp; supported sites</string>
+    <string name="home_version">Version %1$s</string>
+    <string name="untitled">Untitled media</string>
+    <string name="download_added">Added to downloads</string>
+
+    <string name="formats_video">Video</string>
+    <string name="formats_audio">Audio</string>
+    <string name="formats_images">Images</string>
+    <string name="formats_other">Other formats (%1$d)</string>
+    <string name="formats_other_title">Other formats</string>
+    <string name="formats_other_desc">Technical streams (HLS, merged or uncommon containers). They usually need the exact player the site uses.</string>
+    <string name="formats_best">Best</string>
+    <string name="formats_count">%1$d formats</string>
+    <string name="format_change">Change format</string>
+    <string name="download_best">Download best</string>
+    <string name="format_best_summary">Best: %1$s · %2$s</string>
 
     <string name="inspecting">Checking link…</string>
     <string name="inspect_error">Could not inspect this link</string>
@@ -89,7 +104,13 @@
 <string name="error_copy">Copy error</string>
 
     <string name="notification_channel">Downloads</string>
+    <string name="notification_channel_desc">Live progress for every active download.</string>
     <string name="notification_title">Downloading media</string>
+    <string name="notification_complete_title">Download complete</string>
+    <string name="notification_complete_text">Saved: %1$s</string>
+    <string name="notification_failed_title">Download failed</string>
+    <string name="notification_failed_text">Could not download: %1$s</string>
+    <string name="notification_summary">%1$d active downloads</string>
     <string name="permission_notifications">Notifications are needed to keep downloads running in the background.</string>
 
     <string name="status_verified">Verified</string>
@@ -121,4 +142,14 @@
     <string name="engine_direct_note">Direct media links (mp4, m4a, mp3, webm…) are always handled by the built-in downloader.</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_last_crash">Last recorded crash</string>
+
+    <string name="browser_reload">Reload page</string>
+    <string name="browser_detecting">Looking for downloadable media…</string>
+    <string name="browser_media_found">Media detected on this page</string>
+    <string name="browser_download_this_page">Download from this page</string>
+
+    <string name="player_audio">Audio</string>
+    <string name="player_video">Video</string>
+    <string name="player_mute">Mute</string>
+    <string name="player_unmute">Unmute</string>
 </resources>

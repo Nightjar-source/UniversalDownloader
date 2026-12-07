@@ -3,6 +3,7 @@ package com.karrar.downloadmanager
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -13,9 +14,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -79,7 +82,11 @@ private const val TRANSITION_KIND = "karrar.transition"
 private const val TRANSITION_TAB = "tab"
 private val TAB_METADATA: Map<String, Any> = mapOf(TRANSITION_KIND to TRANSITION_TAB)
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun AppRoot(
     container: AppContainer,
@@ -106,6 +113,7 @@ fun AppRoot(
     val pane = rememberLayoutPane()
     val usesRail = pane.usesRail
     val isDetailRoute = currentRoute == Route.PLAYER || currentRoute == Route.BROWSER
+    val imeVisible = WindowInsets.isImeVisible
 
     val onBack: () -> Unit = { container.mainViewModel.popBack() }
 
@@ -119,6 +127,7 @@ fun AppRoot(
                 viewModel = container.homeViewModel,
                 onShowPlatforms = { container.mainViewModel.setShowPlatforms(true) },
                 onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
+                onRequestNotifications = onRequestNotifications,
             )
         }
         entry<AppNavKey.Downloads>(metadata = TAB_METADATA) {
@@ -140,7 +149,12 @@ fun AppRoot(
             PlayerScreen(item = key.item, onBack = onBack)
         }
         entry<AppNavKey.Browser> { key ->
-            BrowserScreen(url = key.url, onBack = onBack, onUseUrl = {})
+            BrowserScreen(
+                url = key.url,
+                viewModel = container.browserViewModel,
+                onBack = onBack,
+                onRequestNotifications = onRequestNotifications,
+            )
         }
     }
 
@@ -166,22 +180,7 @@ fun AppRoot(
                         } else {
                             Modifier.fillMaxSize()
                         })
-                            .statusBarsPadding()
-                            .then(
-                                if (!usesRail && !isDetailRoute) {
-                                    Modifier.padding(bottom = 96.dp)
-                                } else {
-                                    Modifier
-                                }
-                            )
                     ) {
-                        if (!network.online) {
-                            OfflineBanner(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                            )
-                        }
                         NavDisplay(
                             backStack = backStack,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -218,13 +217,23 @@ fun AppRoot(
                     }
                 }
             }
+            if (!network.online && !isDetailRoute) {
+                OfflineBanner(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 76.dp, start = 24.dp, end = 24.dp)
+                )
+            }
             if (!usesRail && !isDetailRoute) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
                 ) {
-                    CompactNavigationBar(targets, currentRoute, container.mainViewModel)
+                    AnimatedVisibility(visible = !imeVisible) {
+                        CompactNavigationBar(targets, currentRoute, container.mainViewModel)
+                    }
                 }
             }
         }

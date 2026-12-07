@@ -1,6 +1,7 @@
 package com.karrar.downloadmanager.core.download
 
 import android.content.Context
+import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.AppErrorException
 import com.karrar.downloadmanager.core.model.DownloadItem
@@ -130,11 +131,25 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             .addOption("--no-mtime")
             .addOption("--newline")
             .addOption("--progress")
+            .addOption(
+                "--progress-template",
+                "download:$PROGRESS_TOKEN%(progress.downloaded_bytes)s|" +
+                    "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|" +
+                    "%(progress.speed)s|%(progress.eta)s",
+            )
             .addOption("--print", "after_move:filepath")
             .addOption("-o", outputTemplate)
 
         if (request.audioOnly) {
-            ytRequest.addOption("-f", "bestaudio/best")
+            // Honour the audio format the user picked; fall back to the best
+            // available audio when it is a pseudo-id.
+            val f = when {
+                formatId.isBlank() || formatId == "best" || formatId == "bestaudio" ->
+                    "bestaudio/best"
+                formatId.contains('+') -> formatId
+                else -> "$formatId/bestaudio/best"
+            }
+            ytRequest.addOption("-f", f)
             ytRequest.addOption("--extract-audio")
                 .addOption("--audio-format", "mp3")
                 .addOption("--audio-quality", "0")
@@ -144,7 +159,8 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 formatId.isBlank() || formatId == "best" -> "bestvideo*+bestaudio/best"
                 formatId.contains('+') -> formatId
                 formatId == "bestaudio" -> "bestaudio/best"
-                else -> "$formatId+bestaudio/bestvideo*+bestaudio/best"
+                request.needsAudioMerge -> "$formatId+bestaudio/$formatId/best"
+                else -> "$formatId/best"
             }
             ytRequest.addOption("-f", f)
             ytRequest.addOption("--merge-output-format", "mp4")
@@ -158,13 +174,17 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 ytRequest,
                 processId,
                 callback = { percent, etaSeconds, line ->
+                    val raw = parseProgressLine(line)
+                    val bytes = raw?.bytes ?: 0L
+                    val total = raw?.total
+                    val resolvedPercent = raw?.percent ?: percent.takeIf { it >= 0f }
                     onProgress(
                         DownloadProgress(
-                            percent = percent.takeIf { it >= 0f },
-                            bytesDownloaded = 0L,
-                            totalBytes = null,
-                            speedBps = null,
-                            etaSeconds = etaSeconds.takeIf { it >= 0L },
+                            percent = resolvedPercent,
+                            bytesDownloaded = bytes,
+                            totalBytes = total,
+                            speedBps = raw?.speed,
+                            etaSeconds = raw?.eta ?: etaSeconds.takeIf { it >= 0L },
                             state = DownloadState.DOWNLOADING,
                         )
                     )
@@ -244,7 +264,8 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             parseFormat(format)
         }
         val sourceUrl = json.optString("webpage_url").ifBlank { fallbackUrl }
-        val title = json.optString("title").ifBlank { json.optString("fulltitle") }.ifBlank { "Untitled" }
+        val title = json.optString("title").ifBlank { json.optString("fulltitle") }
+            .ifBlank { context.getString(R.string.untitled) }
         val durationSeconds = json.optDouble("duration", Double.NaN)
         return MediaInfo(
             platformId = json.optString("extractor_key").ifBlank { json.optString("extractor") }.ifBlank { "yt-dlp" },
@@ -268,20 +289,20 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         val id = obj.optString("format_id").takeIf { it.isNotBlank() } ?: return null
         val direct = obj.optString("url").takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return null
         val ext = obj.optString("ext").lowercase()
-        val vcodec = obj.optString("vcodec")
-        val acodec = obj.optString("acodec")
+        val vcodec = obj.optString("vcodec").takeUnless { it.isBlank() || it.equals("none", true) }
+        val acodec = obj.optString("acodec").takeUnless { it.isBlank() || it.equals("none", true) }
         val height = obj.optInt("height", 0)
         val width = obj.optInt("width", 0)
-        val audioOnly = (height <= 0) && vcodec.isBlank() && acodec.isNotBlank()
         val fps = obj.optDouble("fps", 0.0)
+        val bitrate = obj.optDouble("tbr", 0.0).takeIf { it > 0 }
+            ?: obj.optDouble("abr", 0.0).takeIf { it > 0 }
+            ?: obj.optDouble("vbr", 0.0).takeIf { it > 0 }
+        val hasVideo = vcodec != null || height > 0
+        val hasAudio = acodec != null
+        val audioOnly = hasAudio && !hasVideo
         return MediaFormat(
             id = id,
-            label = listOfNotNull(
-                height.takeIf { it > 0 }?.let { "${it}p" },
-                fps.takeIf { it > 0.0 }?.let { "${it.toInt()}fps" },
-                ext.takeIf { it.isNotBlank() },
-                if (audioOnly) "audio" else null,
-            ).joinToString(" · ").ifBlank { id },
+            label = formatLabel(id, height, fps, bitrate, ext),
             mimeType = mimeFor(ext),
             width = width.takeIf { it > 0 },
             height = height.takeIf { it > 0 },
@@ -289,8 +310,51 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 ?: obj.optLong("filesize_approx", 0L).takeIf { it > 0 },
             directUrl = direct,
             audioOnly = audioOnly,
+            fps = fps.takeIf { it > 0.0 }?.toInt(),
+            bitrateKbps = bitrate?.toInt(),
+            container = ext.ifBlank { null },
+            hasVideo = hasVideo,
+            hasAudio = hasAudio,
         )
     }
+
+    private fun formatLabel(
+        id: String,
+        height: Int,
+        fps: Double,
+        bitrate: Double?,
+        ext: String,
+    ): String = buildList {
+        if (height > 0) add("${height}p")
+        if (fps > 0.0) add("${fps.toInt()}fps")
+        bitrate?.let { add("${it.toInt()}kbps") }
+        if (ext.isNotBlank()) add(ext)
+    }.joinToString(" · ").ifBlank { id }
+
+    /** `download:__KARRAR__bytes|total|totalEstimate|speed|eta` from `--progress-template`. */
+    private fun parseProgressLine(line: String): RawProgress? {
+        val marker = line.indexOf(PROGRESS_TOKEN)
+        if (marker < 0) return null
+        val tokens = line.substring(marker + PROGRESS_TOKEN.length).trim().split('|')
+        if (tokens.size < 5) return null
+        val bytes = tokens[0].trim().toLongOrNull() ?: return null
+        val total = tokens[1].trim().toLongOrNull()?.takeIf { it > 0L }
+            ?: tokens[2].trim().toLongOrNull()?.takeIf { it > 0L }
+        val speed = tokens[3].trim().toDoubleOrNull()?.toLong()?.takeIf { it > 0L }
+        val eta = tokens[4].trim().toDoubleOrNull()?.toLong()?.takeIf { it > 0L }
+        val percent = total?.let {
+            (bytes * 100.0 / it).toFloat().coerceIn(0f, 100f)
+        }
+        return RawProgress(bytes, total, speed, eta, percent)
+    }
+
+    private class RawProgress(
+        val bytes: Long,
+        val total: Long?,
+        val speed: Long?,
+        val eta: Long?,
+        val percent: Float?,
+    )
 
     private fun parseSubtitles(obj: JSONObject?, automatic: Boolean): List<MediaSubtitle> {
         if (obj == null) return emptyList()
@@ -354,6 +418,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
     private companion object {
         const val MAX_MESSAGE = 400
         const val RUNTIME_DIR = "youtubedl-android"
+        const val PROGRESS_TOKEN = "__KARRAR_PROGRESS__"
         val EXTRACTOR_NAME = Regex("""[A-Za-z0-9_:-]+""")
     }
 }

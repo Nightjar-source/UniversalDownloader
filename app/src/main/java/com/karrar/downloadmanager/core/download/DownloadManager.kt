@@ -73,7 +73,14 @@ class DownloadManager(
         }
         scope.launch {
             activeCount.collect { count ->
-                if (count > 0) DownloadService.start(context) else DownloadService.stop(context)
+                if (count > 0) {
+                    // A background start restriction must never crash the UI; the
+                    // transfer itself continues and the in-app list still updates.
+                    runCatching { DownloadService.start(context) }
+                    DownloadService.updateSummary(context, count)
+                } else {
+                    DownloadService.stop(context)
+                }
             }
         }
     }
@@ -101,6 +108,8 @@ class DownloadManager(
             state = DownloadState.QUEUED,
             totalBytes = format.contentLength,
             thumbnailUrl = info.thumbnailUrl,
+            requestHeaders = format.headers,
+            needsAudioMerge = format.hasVideo && !format.hasAudio,
         )
         val id = repository.insert(item)
         launch(id)
@@ -180,6 +189,15 @@ class DownloadManager(
                 continue
             }
             repository.update(item.copy(state = DownloadState.DOWNLOADING, updatedAt = now()))
+            DownloadService.updateProgress(
+                context = context,
+                downloadId = item.id,
+                fileName = item.title,
+                bytesDownloaded = item.bytesDownloaded,
+                totalBytes = item.totalBytes,
+                speedBps = null,
+                etaSeconds = null,
+            )
             try {
                 transfer(item, startFrom) { bytes ->
                     val current = repository.get(id) ?: return@transfer
@@ -242,9 +260,11 @@ class DownloadManager(
         val builder = Request.Builder()
             .url(item.directUrl)
             .header("Accept", "*/*")
+            .header("User-Agent", USER_AGENT)
             // Public CDNs commonly require the page as referer; it is the URL the
             // user already supplied, never a credential or a cookie.
             .header("Referer", item.sourceUrl)
+        item.requestHeaders.forEach { (name, value) -> builder.header(name, value) }
         if (startFrom > 0) builder.header("Range", "bytes=$startFrom-")
         client.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful && response.code != 206) {
@@ -307,6 +327,15 @@ class DownloadManager(
                                     updatedAt = now,
                                 )
                             )
+                            DownloadService.updateProgress(
+                                context = context,
+                                downloadId = item.id,
+                                fileName = item.title,
+                                bytesDownloaded = bytes,
+                                totalBytes = declared,
+                                speedBps = smoothedSpeed.takeIf { it > 0 },
+                                etaSeconds = eta,
+                            )
                             onProgress(bytes)
                         }
                     }
@@ -357,6 +386,9 @@ class DownloadManager(
 
     private fun shouldUseEngine(item: DownloadItem): Boolean {
         if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
+        // Direct CDN media that needs its own request headers (e.g. Douyin) must
+        // be fetched by OkHttp, not re-extracted from the page by yt-dlp.
+        if (item.requestHeaders.isNotEmpty()) return false
         if (item.directUrl == item.sourceUrl) return false
         return item.sourceUrl.startsWith("http://", true) || item.sourceUrl.startsWith("https://", true)
     }
@@ -374,6 +406,7 @@ class DownloadManager(
                 formatId = item.formatId,
                 outputDir = destDir().absolutePath,
                 audioOnly = item.kind == com.karrar.downloadmanager.core.model.MediaKind.AUDIO,
+                needsAudioMerge = item.needsAudioMerge,
             ),
             onProgress = { progress ->
                 scope.launch {
@@ -388,8 +421,15 @@ class DownloadManager(
                                 updatedAt = now(),
                             )
                         )
-                        val pct = progress.percent?.let { (it * 100).toInt() }
-                        DownloadService.updateProgress(context, current.id, current.title, pct, pct == null)
+                        DownloadService.updateProgress(
+                            context = context,
+                            downloadId = current.id,
+                            fileName = current.title,
+                            bytesDownloaded = progress.bytesDownloaded,
+                            totalBytes = progress.totalBytes,
+                            speedBps = progress.speedBps,
+                            etaSeconds = progress.etaSeconds,
+                        )
                     }
                     onProgress(progress.bytesDownloaded)
                 }
@@ -400,7 +440,10 @@ class DownloadManager(
             is DownloadResult.Success -> {
                 val finalFile = File(result.path)
                 val current = repository.get(item.id) ?: item
-                val exportedUri = exportToMediaStore(finalFile, finalFile.name, current.mimeType)
+                // The engine may post-process to a different container (audio ->
+                // mp3, merge -> mp4), so the stored MIME follows the real file.
+                val mime = mimeForFile(finalFile.name) ?: current.mimeType
+                val exportedUri = exportToMediaStore(finalFile, finalFile.name, mime)
                 val storedPath = exportedUri ?: finalFile.absolutePath
                 val storedSize = if (exportedUri != null) {
                     runCatching { finalFile.delete() }
@@ -409,6 +452,8 @@ class DownloadManager(
                 val completed = current.copy(
                     state = DownloadState.COMPLETED,
                     filePath = storedPath,
+                    mimeType = mime,
+                    kind = DirectMediaAdapter.mediaKind(mime),
                     bytesDownloaded = storedSize,
                     totalBytes = storedSize,
                     speedBps = null,
@@ -464,6 +509,23 @@ class DownloadManager(
         }
     }
 
+    private fun mimeForFile(name: String): String? = when (name.substringAfterLast('.', "").lowercase()) {
+        "mp4", "m4v" -> "video/mp4"
+        "webm" -> "video/webm"
+        "mkv" -> "video/x-matroska"
+        "mov" -> "video/quicktime"
+        "mp3" -> "audio/mpeg"
+        "m4a", "aac" -> "audio/mp4"
+        "ogg", "opus" -> "audio/ogg"
+        "wav" -> "audio/wav"
+        "flac" -> "audio/flac"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        else -> null
+    }
+
     private suspend fun fail(item: DownloadItem, error: AppError, retryable: Boolean) {
         repository.update(
             item.copy(
@@ -473,6 +535,7 @@ class DownloadManager(
                 attempts = if (retryable) item.attempts else item.attempts,
             )
         )
+        DownloadService.notifyFailed(context, item.id, item.title, null)
     }
 
     fun tempFile(id: Long): File = File(destDir(), ".$id.part")
@@ -508,4 +571,11 @@ class DownloadManager(
     private fun now() = System.currentTimeMillis()
 
     private class PauseSignal(val bytesRead: Long) : Exception()
+
+    private companion object {
+        /** Mobile Chrome UA: public CDNs reject the default OkHttp agent. */
+        const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+    }
 }

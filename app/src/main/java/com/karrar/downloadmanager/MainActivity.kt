@@ -24,6 +24,17 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { /* downloads continue regardless; UI explains why notifications matter */ }
 
+    private fun requestNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as KarrarDownloadApp).container
@@ -42,6 +53,7 @@ class MainActivity : ComponentActivity() {
         }
 
         handleIncomingIntent(intent, container)
+        com.karrar.downloadmanager.core.download.DownloadService.ensureChannel(this)
 
         // Edge-to-edge: content draws behind system bars; Scaffold + safe insets keep
         // critical UI tappable. adjustResize is set in the manifest. System bar icon
@@ -53,11 +65,7 @@ class MainActivity : ComponentActivity() {
                 AppRoot(
                     container = container,
                     modifier = Modifier.fillMaxSize(),
-                    onRequestNotifications = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    },
+                    onRequestNotifications = { requestNotifications() },
                 )
             }
         }
@@ -69,6 +77,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?, container: AppContainer) {
+        if (intent?.getBooleanExtra(
+                com.karrar.downloadmanager.core.download.DownloadService.EXTRA_OPEN_DOWNLOADS,
+                false,
+            ) == true
+        ) {
+            container.mainViewModel.navigate(Route.DOWNLOADS)
+            return
+        }
         val shared = intent?.getStringExtra(Intent.EXTRA_TEXT)
         val data = intent?.data?.toString()
         val candidate = shared?.trim()?.takeIf { it.contains("http", ignoreCase = true) }

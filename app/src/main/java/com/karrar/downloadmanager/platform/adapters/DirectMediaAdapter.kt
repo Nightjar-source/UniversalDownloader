@@ -71,10 +71,21 @@ class DirectMediaAdapter : PlatformAdapter {
                     ?: "media"
                 val format = MediaFormat(
                     id = "direct",
-                    label = "Original",
+                    label = url.pathSegments.lastOrNull()
+                        ?.substringBefore('?')
+                        ?.substringAfterLast('.', "")
+                        ?.uppercase()
+                        ?.ifBlank { "MEDIA" } ?: "MEDIA",
                     mimeType = mime,
                     contentLength = probe.contentLength,
                     directUrl = finalUrl.toString(),
+                    container = url.pathSegments.lastOrNull()
+                        ?.substringBefore('?')
+                        ?.substringAfterLast('.', "")
+                        ?.lowercase()
+                        ?.ifBlank { null },
+                    hasVideo = mime.startsWith("video/"),
+                    hasAudio = mime.startsWith("audio/"),
                 )
                 Outcome.Success(
                     MediaInfo(

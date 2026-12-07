@@ -1,0 +1,109 @@
+package com.karrar.downloadmanager.core.model
+
+/**
+ * Formats grouped for the picker sheet: video best-first, then audio, then
+ * images, with everything technical (HLS/DASH/merged oddities) hidden behind a
+ * separate "other formats" section.
+ */
+data class GroupedFormats(
+    val videos: List<MediaFormat> = emptyList(),
+    val audios: List<MediaFormat> = emptyList(),
+    val images: List<MediaFormat> = emptyList(),
+    val others: List<MediaFormat> = emptyList(),
+) {
+    val mediaCount: Int get() = videos.size + audios.size + images.size
+    val isEmpty: Boolean get() = mediaCount == 0 && others.isEmpty()
+}
+
+/**
+ * Pure, unit-testable classification of extractor formats.
+ *
+ * Rules:
+ *  - Storyboard / subtitle / HTML / JSON pseudo-formats are dropped entirely
+ *    (they are metadata, not media, and used to appear as `html` rows).
+ *  - Video is sorted by resolution (height) descending, then combined
+ *    audio+video, then fps, then bitrate, then size.
+ *  - Audio is sorted by bitrate/size descending and de-duplicated per container.
+ *  - Images are sorted by size descending.
+ *  - Anything else that still carries a real media URL stays in [GroupedFormats.others].
+ */
+object FormatClassifier {
+
+    private val NON_MEDIA_CONTAINERS = setOf(
+        "html", "mhtml", "json", "json3", "xml", "txt", "vtt", "srt", "ttml", "dfxp",
+        "srv1", "srv2", "srv3", "js", "css",
+    )
+
+    private val IMAGE_CONTAINERS = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "bmp")
+
+    private val STREAM_CONTAINERS = setOf("m3u8", "mpd", "ism", "f4m", "ts")
+
+    fun group(formats: List<MediaFormat>): GroupedFormats {
+        val videos = ArrayList<MediaFormat>()
+        val audios = ArrayList<MediaFormat>()
+        val images = ArrayList<MediaFormat>()
+        val others = LinkedHashSet<MediaFormat>()
+
+        formats.forEach { format ->
+            val container = (format.container ?: "")
+                .lowercase()
+                .ifBlank { format.id.substringBefore('-').lowercase() }
+
+            if (format.directUrl.isBlank()) return@forEach
+            if (container in NON_MEDIA_CONTAINERS) return@forEach
+            if (format.id.startsWith("sb")) return@forEach
+
+            val byMimeImage = format.mimeType.startsWith("image/")
+            val byMimeAudio = format.mimeType.startsWith("audio/")
+            val byMimeVideo = format.mimeType.startsWith("video/")
+
+            when {
+                container in STREAM_CONTAINERS -> others += format
+                byMimeImage || container in IMAGE_CONTAINERS -> images += format
+                format.hasVideo || (container != "m4a" && (format.height ?: 0) > 0) ||
+                    (byMimeVideo && !format.audioOnly) -> videos += format
+                format.hasAudio || format.audioOnly || byMimeAudio -> audios += format
+                else -> others += format
+            }
+        }
+
+        return GroupedFormats(
+            videos = rankVideos(videos),
+            audios = rankAudios(audios),
+            images = images.sortedWith(
+                compareByDescending<MediaFormat> { it.contentLength ?: 0L }
+                    .thenByDescending { it.height ?: 0 }
+            ),
+            others = others.toList(),
+        )
+    }
+
+    private fun rankVideos(source: List<MediaFormat>): List<MediaFormat> {
+        val sorted = source.sortedWith(
+            compareByDescending<MediaFormat> { it.height ?: 0 }
+                .thenByDescending { it.hasAudio }
+                .thenByDescending { it.fps ?: 0 }
+                .thenByDescending { it.bitrateKbps ?: 0 }
+                .thenByDescending { it.contentLength ?: 0L }
+                .thenBy { if (it.container == "mp4") 0 else 1 }
+        )
+        // One row per resolution + container; the sort already prefers the
+        // version that carries audio, so the kept row is the friendliest one.
+        val seen = HashSet<String>()
+        return sorted.filter { format ->
+            seen.add("${format.height ?: 0}|${format.container ?: "?"}")
+        }
+    }
+
+    private fun rankAudios(source: List<MediaFormat>): List<MediaFormat> {
+        val sorted = source.sortedWith(
+            compareByDescending<MediaFormat> { it.bitrateKbps ?: 0 }
+                .thenByDescending { it.contentLength ?: 0L }
+                .thenByDescending { it.height ?: 0 }
+        )
+        val seen = HashSet<String>()
+        return sorted.filter { format ->
+            seen.add(format.container ?: "audio")
+        }
+    }
+}
