@@ -1,9 +1,9 @@
 package com.karrar.downloadmanager.core.designsystem
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextDirection
@@ -18,7 +18,7 @@ fun NoBreakMixedDirectionText(
     overflow: TextOverflow = TextOverflow.Ellipsis,
     style: TextStyle? = null,
 ) {
-    val base = style ?: LocalTextStyle.current
+    val base = style ?: MaterialTheme.typography.bodyMedium
     Text(
         text = bidiSafe(text),
         modifier = modifier,
