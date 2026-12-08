@@ -116,7 +116,8 @@ class MainActivity : ComponentActivity() {
             streamUri(intent)?.let { openLocalMedia(container, it, mimeType); return }
         }
 
-        val shared = intent?.getStringExtra(Intent.EXTRA_TEXT)
+        // EXTRA_TEXT is a CharSequence; styled shares arrive as SpannableString, not String.
+        val shared = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
         val candidate = extractHttpUrl(shared) ?: extractHttpUrl(dataUri?.toString())
         if (!candidate.isNullOrBlank()) {
             container.homeViewModel.onInput(candidate)

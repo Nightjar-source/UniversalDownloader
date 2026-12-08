@@ -11,17 +11,19 @@ class MediaDeletionTest {
     private val context = ContextWrapper(null)
 
     @Test
-    fun `missing plain file is already gone`() {
+    fun `file proven missing is already gone`() {
         val missing = File.createTempFile("missing", ".tmp")
         assertTrue(missing.delete())
-        assertEquals(DeletionResult.AlreadyGone, MediaDeletion.delete(context, missing.absolutePath))
+        val result = MediaDeletion.delete(context, missing.absolutePath) { FileExistence.MISSING }
+        assertEquals(DeletionResult.AlreadyGone, result)
     }
 
     @Test
     fun `existing plain file is deleted`() {
         val file = File.createTempFile("delete", ".tmp")
         file.writeText("payload")
-        assertEquals(DeletionResult.Deleted, MediaDeletion.delete(context, file.absolutePath))
+        val result = MediaDeletion.delete(context, file.absolutePath) { FileExistence.PRESENT }
+        assertEquals(DeletionResult.Deleted, result)
         assertFalse(file.exists())
     }
 
@@ -29,13 +31,29 @@ class MediaDeletionTest {
     fun `file URI is deleted`() {
         val file = File.createTempFile("delete-uri", ".tmp")
         file.writeText("payload")
-        assertEquals(DeletionResult.Deleted, MediaDeletion.delete(context, file.toURI().toString()))
+        val result = MediaDeletion.delete(context, file.toURI().toString()) { FileExistence.PRESENT }
+        assertEquals(DeletionResult.Deleted, result)
         assertFalse(file.exists())
     }
 
     @Test
-    fun `blank path is safe no-op`() {
-        assertEquals(DeletionResult.AlreadyGone, MediaDeletion.delete(context, ""))
-        assertEquals(DeletionResult.AlreadyGone, MediaDeletion.delete(context, null))
+    fun `unprovable absence keeps the record`() {
+        val path = File("unprovable-${System.nanoTime()}.tmp").absolutePath
+        val result = MediaDeletion.delete(context, path) { FileExistence.UNKNOWN }
+        assertTrue(result is DeletionResult.Failed)
+    }
+
+    @Test
+    fun `file that stays present after delete keeps the record`() {
+        val path = File("stuck-${System.nanoTime()}.tmp").absolutePath
+        val result = MediaDeletion.delete(context, path) { FileExistence.PRESENT }
+        assertTrue(result is DeletionResult.Failed)
+    }
+
+    @Test
+    fun `blank path is never treated as deleted`() {
+        assertTrue(MediaDeletion.delete(context, "") is DeletionResult.Failed)
+        assertTrue(MediaDeletion.delete(context, null) is DeletionResult.Failed)
+        assertTrue(MediaDeletion.delete(context, "   ") is DeletionResult.Failed)
     }
 }

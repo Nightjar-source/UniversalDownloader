@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -675,8 +676,9 @@ private fun PinchZoomBox(
     onSingleTap: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    // Zoom survives orientation changes from entering/leaving fullscreen.
+    var scale by rememberSaveable { mutableStateOf(1f) }
+    var offset by rememberSaveable(stateSaver = PinchOffsetSaver) { mutableStateOf(Offset.Zero) }
 
     Box(
         modifier = modifier
@@ -711,4 +713,9 @@ private fun PinchZoomBox(
         content()
     }
 }
+
+private val PinchOffsetSaver = listSaver<Offset, Float>(
+    save = { listOf(it.x, it.y) },
+    restore = { Offset(it[0], it[1]) },
+)
 

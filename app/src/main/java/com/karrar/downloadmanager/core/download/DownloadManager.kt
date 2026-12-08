@@ -241,14 +241,15 @@ class DownloadManager(
         }
     }
 
-    fun delete(id: Long) {
+    fun delete(id: Long, onPermissionRequired: (android.content.IntentSender) -> Unit = {}) {
         cancel(id)
         scope.launch {
             val item = repository.get(id) ?: return@launch
-            when (MediaDeletion.delete(context, item.filePath)) {
+            when (val result = MediaDeletion.delete(context, item.filePath)) {
                 com.karrar.downloadmanager.core.storage.DeletionResult.Deleted,
                 com.karrar.downloadmanager.core.storage.DeletionResult.AlreadyGone -> repository.delete(id)
-                is com.karrar.downloadmanager.core.storage.DeletionResult.PermissionRequired,
+                is com.karrar.downloadmanager.core.storage.DeletionResult.PermissionRequired ->
+                    onPermissionRequired(result.intentSender)
                 is com.karrar.downloadmanager.core.storage.DeletionResult.Failed -> Unit
             }
             tempFile(id).delete()

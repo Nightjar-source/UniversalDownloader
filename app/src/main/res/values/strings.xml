@@ -74,6 +74,7 @@
     <string name="library_delete_from_phone">Delete from phone</string>
     <string name="library_delete_phone_warning">Remove from app keeps the file. Delete from phone removes it completely and frees storage.</string>
     <string name="library_delete_failed">The file could not be deleted. Your library item was kept. Please try again.</string>
+    <string name="delete_failed">The file could not be deleted. The download entry was kept. Please try again.</string>
     <string name="share_download_started">Downloading started</string>
     <string name="library_selected_count">%1$d selected</string>
     <string name="search">Search</string>
