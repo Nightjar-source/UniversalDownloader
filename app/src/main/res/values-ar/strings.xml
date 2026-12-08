@@ -20,6 +20,11 @@
     <string name="home_version">الإصدار %1$s</string>
     <string name="untitled">وسائط بدون عنوان</string>
     <string name="download_added">أُضيف إلى التنزيلات</string>
+    <string name="download_all">تحميل الكل</string>
+    <string name="download_all_images">تحميل كل الصور</string>
+    <string name="view_all_images">عرض كل الصور (%1$d)</string>
+    <string name="image_slideshow">عرض شرائح الصور</string>
+    <string name="page_count">%1$d / %2$d</string>
     <string name="download_location_app_private">اكتمل %1$s؛ حُفظ داخل التطبيق لأن النسخ إلى تنزيلات الهاتف المشتركة تعذّر.</string>
 
     <string name="formats_video">فيديو</string>

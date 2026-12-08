@@ -346,6 +346,10 @@ fun HomeScreen(
                 onRequestNotifications()
                 viewModel.download(format)
             },
+            onDownloadAll = { formats ->
+                onRequestNotifications()
+                viewModel.downloadAll(formats)
+            },
         )
     }
 }

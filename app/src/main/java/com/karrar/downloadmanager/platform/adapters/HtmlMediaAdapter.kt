@@ -297,6 +297,7 @@ class HtmlMediaAdapter : PlatformAdapter {
                                     container = media.label.lowercase().ifBlank { null },
                                     hasVideo = media.mimeType.startsWith("video/"),
                                     hasAudio = media.mimeType.startsWith("audio/"),
+                                    itemKey = "page-$index",
                                 )
                             },
                             status = SupportStatus.EXPERIMENTAL,

@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
@@ -73,8 +76,10 @@ fun FormatPickerSheet(
     info: MediaInfo,
     onDismiss: () -> Unit,
     onDownload: (MediaFormat) -> Unit,
+    onDownloadAll: (List<MediaFormat>) -> Unit,
 ) {
     val grouped = remember(info) { FormatClassifier.group(info.formats) }
+    val allFormats = remember(info) { preferredDownloadFormats(info) }
     val sourceHeaders = remember(info) {
         info.formats.firstOrNull { it.headers.isNotEmpty() }?.headers.orEmpty()
     }
@@ -99,6 +104,7 @@ fun FormatPickerSheet(
     } else grouped.audios
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showOther by remember { mutableStateOf(false) }
+    var showImageSlideshow by remember(info) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -121,6 +127,30 @@ fun FormatPickerSheet(
                     text = stringResource(R.string.choose_quality),
                     style = MaterialTheme.typography.headlineSmall,
                 )
+                if (allFormats.size > 1) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { onDownloadAll(allFormats) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.download_all))
+                    }
+                }
+                if (grouped.images.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { showImageSlideshow = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Icon(Icons.Filled.Image, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.view_all_images, grouped.images.size))
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -212,6 +242,14 @@ fun FormatPickerSheet(
                 }
             }
         }
+    }
+
+    if (showImageSlideshow && grouped.images.isNotEmpty()) {
+        ImageSlideshowDialog(
+            images = grouped.images,
+            onDismiss = { showImageSlideshow = false },
+            onDownloadAllImages = { onDownloadAll(grouped.images) },
+        )
     }
 
     if (showOther) {
@@ -339,6 +377,50 @@ private fun FormatRow(
             }
         }
     }
+}
+
+@Composable
+private fun ImageSlideshowDialog(
+    images: List<MediaFormat>,
+    onDismiss: () -> Unit,
+    onDownloadAllImages: () -> Unit,
+) {
+    val pagerState = rememberPagerState(pageCount = { images.size })
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.image_slideshow)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp),
+                ) { page ->
+                    AsyncImage(
+                        model = images[page].directUrl,
+                        contentDescription = images[page].label,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                Text(
+                    stringResource(R.string.page_count, pagerState.currentPage + 1, images.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDownloadAllImages, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.download_all_images))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+    )
 }
 
 @Composable

@@ -109,6 +109,28 @@ class BrowserViewModel(
         }
     }
 
+    fun downloadAll(formats: List<MediaFormat>, confirmationMessage: Int = R.string.download_added) {
+        val info = _media.value ?: return
+        if (formats.isEmpty()) return
+        scope.launch {
+            try {
+                when (val result = manager.enqueueAll(info, formats)) {
+                    is Outcome.Success -> {
+                        _notice.value = confirmationMessage
+                        _sheetOpen.value = false
+                    }
+                    is Outcome.Failure -> _error.value = result.error
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                _error.value = AppError.Engine(
+                    EngineErrorText.sanitize(t, "could not queue all downloads")
+                )
+            }
+        }
+    }
+
     fun consumeNotice() {
         _notice.value = null
     }

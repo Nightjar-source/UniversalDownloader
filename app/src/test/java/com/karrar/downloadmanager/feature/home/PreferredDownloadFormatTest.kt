@@ -46,7 +46,35 @@ class PreferredDownloadFormatTest {
     }
 
     @Test
+    fun `mixed image video and audio posts keep every distinct item`() {
+        val video = format("video", "video/mp4").copy(itemKey = "video-1", container = "mp4")
+        val videoLowerQuality = format("video-low", "video/mp4").copy(
+            itemKey = "video-1",
+            container = "mp4",
+            height = 480,
+        )
+        val videoBestQuality = video.copy(height = 1080)
+        val image1 = format("image-1", "image/jpeg")
+        val image2 = format("image-2", "image/webp")
+        val audio = format("audio", "audio/mpeg")
+
+        val selected = preferredDownloadFormats(
+            info(listOf(image1, videoLowerQuality, image2, audio, videoBestQuality)),
+        )
+
+        assertEquals(listOf(videoBestQuality, audio, image1, image2), selected)
+    }
+
+    @Test
+    fun `multiple videos are not collapsed by shared resolution and container`() {
+        val first = format("first", "video/mp4").copy(itemKey = "1", container = "mp4", height = 1080)
+        val second = format("second", "video/mp4").copy(itemKey = "2", container = "mp4", height = 1080)
+        assertEquals(listOf(first, second), preferredDownloadFormats(info(listOf(first, second))))
+    }
+
+    @Test
     fun `no formats means no automatic choice`() {
         assertNull(preferredDownloadFormat(info(emptyList())))
+        assertEquals(emptyList<MediaFormat>(), preferredDownloadFormats(info(emptyList())))
     }
 }

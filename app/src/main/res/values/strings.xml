@@ -20,6 +20,11 @@
     <string name="home_version">Version %1$s</string>
     <string name="untitled">Untitled media</string>
     <string name="download_added">Added to downloads</string>
+    <string name="download_all">Download all</string>
+    <string name="download_all_images">Download all images</string>
+    <string name="view_all_images">View all images (%1$d)</string>
+    <string name="image_slideshow">Image slideshow</string>
+    <string name="page_count">%1$d / %2$d</string>
     <string name="download_location_app_private">%1$s completed; saved inside app because copying to shared Downloads failed.</string>
 
     <string name="formats_video">Video</string>

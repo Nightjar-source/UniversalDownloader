@@ -91,7 +91,11 @@ class DownloadManager(
         }
     }
 
-    suspend fun enqueue(info: MediaInfo, format: MediaFormat): Outcome<DownloadItem> {
+    suspend fun enqueue(
+        info: MediaInfo,
+        format: MediaFormat,
+        outputTitleSuffix: String? = null,
+    ): Outcome<DownloadItem> {
         if (info.status == com.karrar.downloadmanager.core.model.SupportStatus.UNAVAILABLE ||
             info.status == com.karrar.downloadmanager.core.model.SupportStatus.DISABLED
         ) return Outcome.Failure(AppError.PlatformUnavailable)
@@ -103,7 +107,7 @@ class DownloadManager(
 
         val mime = format.mimeType.ifEmpty { "application/octet-stream" }
         val kind = DirectMediaAdapter.mediaKind(mime)
-        val title = SafeFileNames.withExtension(info.title, mime)
+        val title = SafeFileNames.withExtension(info.title + outputTitleSuffix.orEmpty(), mime)
         val item = DownloadItem(
             sourceUrl = info.sourceUrl,
             directUrl = format.directUrl,
@@ -120,6 +124,34 @@ class DownloadManager(
         val id = repository.insert(item)
         launch(id)
         return Outcome.Success(item.copy(id = id))
+    }
+
+    /** Enqueue every item in a mixed/multi-media post without sacrificing alternate formats of one item. */
+    suspend fun enqueueAll(info: MediaInfo, formats: List<MediaFormat>): Outcome<List<DownloadItem>> {
+        val selected = formats
+            .filter { it.directUrl.isNotBlank() }
+            .distinctBy { it.directUrl.ifBlank { it.id } + "|" + it.mimeType }
+        if (selected.isEmpty()) return Outcome.Failure(AppError.Unknown)
+
+        val added = mutableListOf<DownloadItem>()
+        var lastFailure: AppError? = null
+        val mixed = selected.size > 1
+        selected.forEachIndexed { index, format ->
+            val result = enqueue(
+                info = info,
+                format = format,
+                outputTitleSuffix = if (mixed) " ${index + 1}" else null,
+            )
+            when (result) {
+                is Outcome.Success -> added += result.value
+                is Outcome.Failure -> lastFailure = result.error
+            }
+        }
+        return if (added.isEmpty()) {
+            Outcome.Failure(lastFailure ?: AppError.Duplicate)
+        } else {
+            Outcome.Success(added)
+        }
     }
 
     fun pause(id: Long) {

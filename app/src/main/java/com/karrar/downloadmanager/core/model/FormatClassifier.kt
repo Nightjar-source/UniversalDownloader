@@ -87,11 +87,12 @@ object FormatClassifier {
                 .thenByDescending { it.contentLength ?: 0L }
                 .thenBy { if (it.container == "mp4") 0 else 1 }
         )
-        // One row per resolution + container; the sort already prefers the
-        // version that carries audio, so the kept row is the friendliest one.
+        // One row per resolution + container *per item*; the sort already prefers
+        // the version that carries audio, so the kept row is the friendliest one.
         val seen = HashSet<String>()
         return sorted.filter { format ->
-            seen.add("${format.height ?: 0}|${format.container ?: "?"}")
+            val item = format.itemKey?.ifBlank { null } ?: "__single_item__"
+            seen.add("$item|${format.height ?: 0}|${format.container ?: "?"}")
         }
     }
 
@@ -103,7 +104,9 @@ object FormatClassifier {
         )
         val seen = HashSet<String>()
         return sorted.filter { format ->
-            seen.add(format.container ?: "audio")
+            val item = format.itemKey?.ifBlank { null }
+            val container = format.container ?: "audio"
+            seen.add(if (item == null) container else "$item|$container")
         }
     }
 }

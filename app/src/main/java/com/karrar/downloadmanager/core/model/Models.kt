@@ -35,6 +35,8 @@ data class MediaFormat(
     val hasAudio: Boolean = mimeType.startsWith("audio/"),
     /** Per-format request headers required by some CDNs (e.g. Douyin). */
     val headers: Map<String, String> = emptyMap(),
+    /** Stable key shared by alternate formats of one item in a mixed/multi-item post. */
+    val itemKey: String? = null,
 ) {
     val kind: MediaKind
         get() = when {

@@ -97,11 +97,11 @@ class HomeViewModel(
                 when (val result = analyzer.analyze(value)) {
                     is Outcome.Success -> {
                         _media.value = result.value
-                        val format = preferredDownloadFormat(result.value)
-                        if (format == null) {
+                        val formats = preferredDownloadFormats(result.value)
+                        if (formats.isEmpty()) {
                             _sheetOpen.value = !FormatClassifier.group(result.value.formats).isEmpty
                         } else {
-                            download(format, confirmationMessage = R.string.share_download_started)
+                            downloadAll(formats, confirmationMessage = R.string.share_download_started)
                         }
                     }
                     is Outcome.Failure -> _error.value = result.error
@@ -149,15 +149,52 @@ class HomeViewModel(
         }
     }
 
+    fun downloadAll(formats: List<MediaFormat>, confirmationMessage: Int = R.string.download_added) {
+        val info = _media.value ?: return
+        if (formats.isEmpty()) return
+        scope.launch {
+            try {
+                when (val result = manager.enqueueAll(info, formats)) {
+                    is Outcome.Success -> {
+                        _notice.value = confirmationMessage
+                        _sheetOpen.value = false
+                        _media.value = null
+                        _input.value = ""
+                    }
+                    is Outcome.Failure -> _error.value = result.error
+                }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                _error.value = AppError.Engine(
+                    com.karrar.downloadmanager.core.security.EngineErrorText
+                        .sanitize(t, "could not queue all downloads")
+                )
+            }
+        }
+    }
+
     fun consumeNotice() {
         _notice.value = null
     }
 }
 
-/** Best immediate choice for shared links, including image-only and audio-only pages. */
-internal fun preferredDownloadFormat(info: MediaInfo): MediaFormat? {
+/** Best immediate choices for shared links, including mixed, image-only, and audio-only pages. */
+internal fun preferredDownloadFormats(info: MediaInfo): List<MediaFormat> {
     val grouped = FormatClassifier.group(info.formats)
-    return grouped.videos.firstOrNull()
-        ?: grouped.audios.firstOrNull()
-        ?: grouped.images.firstOrNull()
+    val videos = bestVideoPerItem(grouped.videos)
+    val audios = grouped.audios.distinctBy { it.directUrl.ifBlank { it.id } }
+    val images = grouped.images.distinctBy { it.directUrl.ifBlank { it.id } }
+    return videos + audios + images
+}
+
+/** Backwards-compatible single choice; mixed callers should use [preferredDownloadFormats]. */
+internal fun preferredDownloadFormat(info: MediaInfo): MediaFormat? = preferredDownloadFormats(info).firstOrNull()
+
+private fun bestVideoPerItem(videos: List<MediaFormat>): List<MediaFormat> {
+    if (videos.isEmpty()) return emptyList()
+    if (videos.all { it.itemKey.isNullOrBlank() }) return listOf(videos.first())
+    return videos
+        .groupBy { it.itemKey?.takeIf { key -> key.isNotBlank() } ?: it.directUrl.ifBlank { it.id } }
+        .values
+        .mapNotNull { alternatives -> alternatives.firstOrNull() }
 }

@@ -273,8 +273,10 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
 
     private fun parseMediaInfo(raw: String, fallbackUrl: String): MediaInfo {
         val json = JSONObject(raw)
+        val itemKey = json.optString("id").ifBlank { json.optString("url") }
+            .takeIf { it.isNotBlank() }
         val formats = json.optJSONArray("formats").toList().mapNotNull { format ->
-            parseFormat(format)
+            parseFormat(format, itemKey)
         }
         val sourceUrl = json.optString("webpage_url").ifBlank { fallbackUrl }
         val title = json.optString("title").ifBlank { json.optString("fulltitle") }
@@ -298,7 +300,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         )
     }
 
-    private fun parseFormat(obj: JSONObject): MediaFormat? {
+    private fun parseFormat(obj: JSONObject, itemKey: String? = null): MediaFormat? {
         val id = obj.optString("format_id").takeIf { it.isNotBlank() } ?: return null
         val direct = obj.optString("url").takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return null
         val ext = obj.optString("ext").lowercase()
@@ -328,6 +330,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             container = ext.ifBlank { null },
             hasVideo = hasVideo,
             hasAudio = hasAudio,
+            itemKey = itemKey,
         )
     }
 
