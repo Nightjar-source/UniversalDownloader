@@ -100,19 +100,31 @@ class DownloadManager(
             info.status == com.karrar.downloadmanager.core.model.SupportStatus.DISABLED
         ) return Outcome.Failure(AppError.PlatformUnavailable)
 
-        val duplicate = repository.findDuplicate(info.sourceUrl, format.id)
+        val mime = format.mimeType.ifEmpty { "application/octet-stream" }
+        val kind = DirectMediaAdapter.mediaKind(mime)
+        val title = SafeFileNames.withExtension(info.title + outputTitleSuffix.orEmpty(), mime)
+        val itemSourceUrl = if (kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE) {
+            format.directUrl
+        } else {
+            format.sourceUrl?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+                ?: info.sourceUrl
+        }
+        val persistedFormatId = if (kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE) {
+            "direct"
+        } else {
+            format.id
+        }
+
+        val duplicate = repository.findDuplicate(itemSourceUrl, persistedFormatId)
         if (duplicate != null && duplicate.state != DownloadState.FAILED &&
             duplicate.state != DownloadState.CANCELLED
         ) return Outcome.Failure(AppError.Duplicate)
 
-        val mime = format.mimeType.ifEmpty { "application/octet-stream" }
-        val kind = DirectMediaAdapter.mediaKind(mime)
-        val title = SafeFileNames.withExtension(info.title + outputTitleSuffix.orEmpty(), mime)
         val item = DownloadItem(
-            sourceUrl = info.sourceUrl,
+            sourceUrl = itemSourceUrl,
             directUrl = format.directUrl,
             title = title,
-            formatId = format.id,
+            formatId = persistedFormatId,
             mimeType = mime,
             kind = kind,
             state = DownloadState.QUEUED,

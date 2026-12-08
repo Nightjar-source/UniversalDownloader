@@ -291,7 +291,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             )
         }
     }
-    items(formats, key = { "${titleRes}-${it.id}" }) { format ->
+    items(
+        formats,
+        key = { format ->
+            "$titleRes-${format.itemKey.orEmpty()}-${format.id}-${format.directUrl}"
+        },
+    ) { format ->
         FormatRow(
             format = format,
             isBest = format.id == bestId,

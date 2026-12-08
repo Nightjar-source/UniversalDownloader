@@ -644,6 +644,7 @@ private fun PlayerTrackDialog(
     )
 }
 
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 private fun trackLabel(group: Tracks.Group, index: Int): String {
     val format = group.getTrackFormat(index)
     val parts = mutableListOf<String>()

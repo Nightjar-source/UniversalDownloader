@@ -83,9 +83,8 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         try {
             val response = YoutubeDL.execute(
                 YoutubeDLRequest(url)
-                    .addOption("--no-playlist")
                     .addOption("--no-warnings")
-                    .addOption("--dump-json"),
+                    .addOption("--dump-single-json"),
                 null,
                 false,
             )
@@ -275,10 +274,20 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         val json = JSONObject(raw)
         val itemKey = json.optString("id").ifBlank { json.optString("url") }
             .takeIf { it.isNotBlank() }
-        val formats = json.optJSONArray("formats").toList().mapNotNull { format ->
-            parseFormat(format, itemKey)
-        }
         val sourceUrl = json.optString("webpage_url").ifBlank { fallbackUrl }
+        val entries = buildList<JSONObject> {
+            val array = json.optJSONArray("entries")
+            if (array != null) {
+                for (index in 0 until array.length()) array.optJSONObject(index)?.let(::add)
+            }
+        }
+        val formats = if (entries.isNotEmpty()) {
+            entries.flatMap { child -> parsePlaylistEntry(child, sourceUrl) }
+        } else {
+            json.optJSONArray("formats").toList().mapNotNull { format ->
+                parseFormat(format, itemKey, sourceUrl)
+            }
+        }
         val title = json.optString("title").ifBlank { json.optString("fulltitle") }
             .ifBlank { context.getString(R.string.untitled) }
         val durationSeconds = json.optDouble("duration", Double.NaN)
@@ -300,10 +309,36 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         )
     }
 
-    private fun parseFormat(obj: JSONObject, itemKey: String? = null): MediaFormat? {
-        val id = obj.optString("format_id").takeIf { it.isNotBlank() } ?: return null
+    /** Flatten one `_type=playlist` / `entries` child while preserving per-item source + key. */
+    private fun parsePlaylistEntry(obj: JSONObject, fallbackUrl: String): List<MediaFormat> {
+        val childSource = obj.optString("webpage_url")
+            .ifBlank { obj.optString("original_url") }
+            .ifBlank { obj.optString("url") }
+            .ifBlank { fallbackUrl }
+        val key = obj.optString("id").ifBlank { obj.optString("url").ifBlank { childSource } }
+            .takeIf { it.isNotBlank() }
+        val nested = buildList<JSONObject> {
+            val array = obj.optJSONArray("formats")
+            if (array != null) {
+                for (index in 0 until array.length()) array.optJSONObject(index)?.let(::add)
+            }
+        }
+        if (nested.isNotEmpty()) {
+            return nested.mapNotNull { format -> parseFormat(format, key, childSource) }
+        }
+        return listOfNotNull(parseFormat(obj, key, childSource))
+    }
+
+    private fun parseFormat(
+        obj: JSONObject,
+        itemKey: String? = null,
+        sourceUrl: String? = null,
+    ): MediaFormat? {
         val direct = obj.optString("url").takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return null
-        val ext = obj.optString("ext").lowercase()
+        val id = obj.optString("format_id").ifBlank { obj.optString("id").ifBlank { obj.optString("format").ifBlank { "media" } } }
+        val ext = obj.optString("ext").lowercase().ifBlank {
+            direct.substringBefore('?').substringAfterLast('.', "").lowercase()
+        }
         val vcodec = obj.optString("vcodec").takeUnless { it.isBlank() || it.equals("none", true) }
         val acodec = obj.optString("acodec").takeUnless { it.isBlank() || it.equals("none", true) }
         val height = obj.optInt("height", 0)
@@ -331,6 +366,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             hasVideo = hasVideo,
             hasAudio = hasAudio,
             itemKey = itemKey,
+            sourceUrl = sourceUrl,
         )
     }
 

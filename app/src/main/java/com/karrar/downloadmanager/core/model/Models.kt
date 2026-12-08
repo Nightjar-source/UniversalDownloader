@@ -37,6 +37,8 @@ data class MediaFormat(
     val headers: Map<String, String> = emptyMap(),
     /** Stable key shared by alternate formats of one item in a mixed/multi-item post. */
     val itemKey: String? = null,
+    /** Per-item source page/media URL for one item inside a mixed or multi-item post. */
+    val sourceUrl: String? = null,
 ) {
     val kind: MediaKind
         get() = when {
