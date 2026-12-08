@@ -26,6 +26,10 @@
 -dontwarn com.github.luben.zstd.**
 -dontwarn org.xerial.snappy.**
 -dontwarn org.apache.commons.lang3.**
+# AndroidX Test annotations (androidTest APK is minified too).
+-dontwarn com.google.errorprone.**
+-dontwarn org.checkerframework.**
+-dontwarn com.google.j2objc.**
 
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**

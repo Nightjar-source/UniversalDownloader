@@ -42,6 +42,9 @@
 -dontwarn com.github.luben.zstd.**
 -dontwarn org.xerial.snappy.**
 -dontwarn org.apache.commons.lang3.**
+-dontwarn com.google.errorprone.**
+-dontwarn org.checkerframework.**
+-dontwarn com.google.j2objc.**
 # Media3 / OkHttp use reflection/service loading on some OEM paths.
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
