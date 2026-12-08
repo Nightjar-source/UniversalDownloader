@@ -35,6 +35,13 @@
 -keep class org.apache.commons.compress.** { *; }
 -keepnames class org.apache.commons.** { *; }
 -keepclassmembers class org.apache.commons.** { *; }
+# commons-compress links optional codecs at compile time; they are not shipped
+# and are never reached by the zip unzipper.
+-dontwarn org.tukaani.xz.**
+-dontwarn org.brotli.dec.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.xerial.snappy.**
+-dontwarn org.apache.commons.lang3.**
 # Media3 / OkHttp use reflection/service loading on some OEM paths.
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
