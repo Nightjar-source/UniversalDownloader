@@ -20,6 +20,7 @@
     <string name="home_version">الإصدار %1$s</string>
     <string name="untitled">وسائط بدون عنوان</string>
     <string name="download_added">أُضيف إلى التنزيلات</string>
+    <string name="download_location_app_private">اكتمل %1$s؛ حُفظ داخل التطبيق لأن النسخ إلى تنزيلات الهاتف المشتركة تعذّر.</string>
 
     <string name="formats_video">فيديو</string>
     <string name="formats_audio">صوت</string>

@@ -20,6 +20,7 @@
     <string name="home_version">Version %1$s</string>
     <string name="untitled">Untitled media</string>
     <string name="download_added">Added to downloads</string>
+    <string name="download_location_app_private">%1$s completed; saved inside app because copying to shared Downloads failed.</string>
 
     <string name="formats_video">Video</string>
     <string name="formats_audio">Audio</string>

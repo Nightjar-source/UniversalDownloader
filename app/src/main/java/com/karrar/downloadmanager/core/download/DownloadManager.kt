@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
+import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.database.DownloadRepository
 import com.karrar.downloadmanager.core.database.LibraryRepository
 import com.karrar.downloadmanager.core.model.AppError
@@ -435,7 +436,14 @@ class DownloadManager(
                     updatedAt = now(),
                 ) ?: item
             )
-            DownloadService.notifyComplete(context, item.id, item.title)
+            DownloadService.notifyComplete(
+                context,
+                item.id,
+                item.title,
+                contentText = if (exportedUri == null) {
+                    context.getString(R.string.download_location_app_private, item.title)
+                } else null,
+            )
         }
     }
 
@@ -534,7 +542,14 @@ class DownloadManager(
                     )
                 )
                 repository.update(completed)
-                DownloadService.notifyComplete(context, completed.id, completed.title)
+                DownloadService.notifyComplete(
+                    context,
+                    completed.id,
+                    completed.title,
+                    contentText = if (exportedUri == null) {
+                        context.getString(R.string.download_location_app_private, completed.title)
+                    } else null,
+                )
             }
             is DownloadResult.Failure -> throw AppErrorException(AppError.Engine(result.message))
             DownloadResult.Cancelled -> {

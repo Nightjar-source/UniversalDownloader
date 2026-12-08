@@ -30,7 +30,8 @@ object MediaDeletion {
         return try {
             when {
                 rawPath.startsWith("content://", ignoreCase = true) -> deleteContent(context, Uri.parse(rawPath))
-                rawPath.startsWith("file://", ignoreCase = true) -> {
+                rawPath.startsWith("file://", ignoreCase = true) ||
+                    rawPath.startsWith("file:", ignoreCase = true) -> {
                     val file = Uri.parse(rawPath).path?.let(::File)
                         ?: return DeletionResult.Failed("invalid file URI")
                     deleteFile(file)

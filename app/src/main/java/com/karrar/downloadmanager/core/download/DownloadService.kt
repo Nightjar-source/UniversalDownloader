@@ -244,20 +244,23 @@ class DownloadService : Service() {
             }
         }
 
-        fun notifyComplete(context: Context, downloadId: Long, fileName: String?) {
+        fun notifyComplete(
+            context: Context,
+            downloadId: Long,
+            fileName: String?,
+            contentText: String? = null,
+        ) {
             terminalNotifications.add(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val id = progressId(downloadId)
             val name = fileName?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.notification_title)
+            val message = contentText ?: context.getString(R.string.notification_complete_text, name)
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle(context.getString(R.string.notification_complete_title))
-                .setContentText(context.getString(R.string.notification_complete_text, name))
-                .setStyle(
-                    NotificationCompat.BigTextStyle()
-                        .bigText(context.getString(R.string.notification_complete_text, name))
-                )
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
                 .setContentIntent(openDownloadsIntent(context))
                 .setAutoCancel(true)
                 .setGroup(GROUP_KEY)
