@@ -68,6 +68,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // The instrumented test APK is minified by AGP 9 as well, and it
+            // consumes its own rule set (`testProguardFiles`), not the app set.
+            // Without this, androidx.test's errorprone annotations failed R8.
+            testProguardFiles("proguard-rules.pro")
         }
         getByName("release") {
             isMinifyEnabled = true
@@ -76,6 +80,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            testProguardFiles("proguard-rules.pro")
         }
     }
 }
