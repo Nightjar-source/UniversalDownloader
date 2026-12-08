@@ -34,15 +34,15 @@ class HtmlMediaParserTest {
         assertEquals("https://page.example.com/thumb.jpg", page.thumbnailUrl)
         assertEquals(
             listOf(
+                "https://page.example.com/thumb.jpg",
                 "https://cdn.example.com/v.mp4?sig=1&t=2",
                 "https://cdn.example.com/s.webm",
-                "https://page.example.com/thumb.jpg",
             ),
             page.media.map { it.url },
         )
-        assertEquals("video/mp4", page.media.first().mimeType)
-        assertEquals("video/webm", page.media[1].mimeType)
-        assertEquals("image/jpeg", page.media[2].mimeType)
+        assertEquals("image/jpeg", page.media.first().mimeType)
+        assertEquals("video/mp4", page.media[1].mimeType)
+        assertEquals("video/webm", page.media[2].mimeType)
     }
 
     @Test
