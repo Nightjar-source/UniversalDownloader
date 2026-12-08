@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -59,7 +60,7 @@ fun DownloadsScreen(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onRequestNotifications) {
+                OutlinedButton(onClick = onRequestNotifications, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.permission_notifications))
                 }
             }
@@ -139,34 +140,34 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (item.state) {
                     DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
-                        OutlinedButton(onClick = { viewModel.pause(item.id) }) {
+                        OutlinedButton(onClick = { viewModel.pause(item.id) }, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(R.string.pause))
                         }
                     }
                     DownloadState.PAUSED -> {
-                        Button(onClick = { viewModel.resume(item.id) }) {
+                        Button(onClick = { viewModel.resume(item.id) }, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(R.string.resume))
                         }
                     }
                     DownloadState.FAILED -> {
-                        Button(onClick = { viewModel.retry(item.id) }) {
+                        Button(onClick = { viewModel.retry(item.id) }, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(R.string.retry))
                         }
                     }
                     else -> Unit
                 }
                 if (item.state != DownloadState.COMPLETED) {
-                    OutlinedButton(onClick = { viewModel.cancel(item.id) }) {
+                    OutlinedButton(onClick = { viewModel.cancel(item.id) }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.cancel))
                     }
-                    OutlinedButton(onClick = { viewModel.stop(item.id) }) {
+                    OutlinedButton(onClick = { viewModel.stop(item.id) }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.notification_stop))
                     }
                 }
-                OutlinedButton(onClick = { viewModel.dismiss(item.id) }) {
+                OutlinedButton(onClick = { viewModel.dismiss(item.id) }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.notification_dismiss))
                 }
-                OutlinedButton(onClick = { viewModel.delete(item.id) }) {
+                OutlinedButton(onClick = { viewModel.delete(item.id) }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.delete))
                 }
             }

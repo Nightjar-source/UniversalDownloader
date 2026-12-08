@@ -21,11 +21,13 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -127,14 +129,14 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { viewModel.onInput(clipboard.getText()?.text ?: "") },
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(R.string.home_paste))
                     }
                     OutlinedButton(
                         onClick = viewModel::clearInput,
                         enabled = input.isNotEmpty(),
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(R.string.home_clear))
                     }
@@ -153,7 +155,7 @@ fun HomeScreen(
                             viewModel.analyze()
                         },
                         enabled = !loading && input.isNotBlank(),
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) {
                         if (loading) {
@@ -173,7 +175,7 @@ fun HomeScreen(
                             it.startsWith("http://") || it.startsWith("https://")
                         },
                         modifier = Modifier.size(56.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             Icons.Filled.OpenInBrowser,
@@ -263,7 +265,7 @@ fun HomeScreen(
                                         onRequestNotifications()
                                         viewModel.showFormats()
                                     },
-                                    shape = MaterialTheme.shapes.extraLarge,
+                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         Icons.Filled.Tune,
@@ -279,7 +281,7 @@ fun HomeScreen(
                                             onRequestNotifications()
                                             viewModel.download(best)
                                         },
-                                        shape = MaterialTheme.shapes.extraLarge,
+                                        shapes = ButtonDefaults.shapes(),
                                     ) {
                                         Icon(
                                             Icons.Filled.Download,
@@ -314,7 +316,7 @@ fun HomeScreen(
                 Text(stringResource(R.string.home_supported_hint), style = MaterialTheme.typography.bodySmall)
                 TextButton(
                     onClick = onShowPlatforms,
-                    shape = MaterialTheme.shapes.medium,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(R.string.home_see_platforms))
                 }

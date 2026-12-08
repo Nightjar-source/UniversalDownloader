@@ -27,8 +27,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -116,7 +118,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Row {
-                    TextButton(onClick = { viewModel.clearSelection() }) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { viewModel.clearSelection() }, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(R.string.cancel))
+                    }
                     Button(
                         onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
                         shapes = ButtonDefaults.shapes(),
@@ -143,6 +147,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                 selected = filter == null,
                 onClick = { viewModel.onFilter(null) },
                 label = { Text(stringResource(R.string.all)) },
+                shapes = FilterChipDefaults.shapes(),
             )
             kindChip(MediaKind.VIDEO, R.string.video, filter, viewModel)
             kindChip(MediaKind.AUDIO, R.string.audio, filter, viewModel)
@@ -203,6 +208,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 IconButton(
                                     onClick = { pendingDelete = PendingDelete(item = item, name = item.title) },
                                     modifier = Modifier.size(44.dp),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
                                 }
@@ -299,6 +305,7 @@ private fun kindChip(
         selected = current == kind,
         onClick = { viewModel.onFilter(if (current == kind) null else kind) },
         label = { Text(stringResource(label)) },
+        shapes = FilterChipDefaults.shapes(),
     )
 }
 

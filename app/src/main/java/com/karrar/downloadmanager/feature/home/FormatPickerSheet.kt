@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -200,6 +201,7 @@ fun FormatPickerSheet(
                     TextButton(
                         onClick = { showOther = true },
                         modifier = Modifier.fillMaxWidth(),
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Filled.MoreHoriz, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
@@ -329,7 +331,7 @@ private fun FormatRow(
             }
             Button(
                 onClick = onDownload,
-                shape = MaterialTheme.shapes.extraLarge,
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
@@ -381,7 +383,10 @@ private fun OtherFormatsDialog(
                                 )
                             }
                         }
-                        TextButton(onClick = { onDownload(format) }) {
+                        TextButton(
+                            onClick = { onDownload(format) },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
                             Text(stringResource(R.string.download))
                         }
                     }
@@ -389,7 +394,7 @@ private fun OtherFormatsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.close))
             }
         },

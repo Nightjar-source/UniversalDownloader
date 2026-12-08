@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,10 +43,13 @@ import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -347,7 +349,7 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                         controlsVisible = true
                     },
                     modifier = Modifier.align(Alignment.Center).size(80.dp),
-                    shape = CircleShape,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = when {
@@ -419,6 +421,7 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                                         speed = value
                                         player.setPlaybackSpeed(value)
                                     },
+                                    shapes = FilterChipDefaults.shapes(),
                                     label = {
                                         Text(
                                             text = if (value == value.toInt().toFloat()) {
@@ -490,11 +493,14 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Button(onClick = {
-                        playerError = null
-                        player.prepare()
-                        player.play()
-                    }) {
+                    Button(
+                        onClick = {
+                            playerError = null
+                            player.prepare()
+                            player.play()
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Text(stringResource(R.string.retry))
                     }
                 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -95,7 +96,10 @@ fun EngineAndSitesDialog(
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(initError)) }) {
+                        TextButton(
+                            onClick = { clipboard.setText(AnnotatedString(initError)) },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
                             Text(stringResource(R.string.error_copy))
                         }
                     }
@@ -132,12 +136,14 @@ fun EngineAndSitesDialog(
                             }
                         },
                         enabled = !loadingSites,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(R.string.engine_load_sites), maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = { confirmUpdate = true },
                         enabled = !updating,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(R.string.engine_update), maxLines = 1)
                     }
@@ -230,7 +236,7 @@ fun EngineAndSitesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.close))
             }
         },
@@ -269,13 +275,14 @@ fun EngineAndSitesDialog(
                             }
                             updating = false
                         }
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(R.string.engine_update))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmUpdate = false }) {
+                TextButton(onClick = { confirmUpdate = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.cancel))
                 }
             },
