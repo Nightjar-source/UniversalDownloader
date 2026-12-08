@@ -89,6 +89,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
@@ -271,11 +272,11 @@ fun PlayerScreen(
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setBackgroundColor(android.graphics.Color.BLACK)
-                        resizeMode = PlayerView.RESIZE_MODE_FIT
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 },
                 update = { view ->
-                    view.resizeMode = if (fillScreen) PlayerView.RESIZE_MODE_FILL else PlayerView.RESIZE_MODE_FIT
+                    view.resizeMode = if (fillScreen) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT
                 },
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { view -> view.player = null },
