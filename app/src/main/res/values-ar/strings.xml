@@ -62,6 +62,11 @@
 
     <string name="library_title">مكتبتك</string>
     <string name="library_empty">ستظهر الوسائط المُنزّلة هنا وتعمل دون اتصال.</string>
+    <string name="library_delete_confirm_title">حذف الملف؟</string>
+    <string name="library_delete_confirm_text">هل تريد حذف %1$s؟</string>
+    <string name="library_delete_from_app">حذف من التطبيق</string>
+    <string name="library_delete_from_phone">حذف من الهاتف</string>
+    <string name="library_delete_phone_warning">الحذف من التطبيق يبقي الملف. الحذف من الهاتف يحذفه نهائيًا ويحرر المساحة.</string>
     <string name="library_selected_count">%1$d محدد</string>
     <string name="search">بحث</string>
     <string name="all">الكل</string>
@@ -106,6 +111,17 @@
     <string name="notification_channel">التنزيلات</string>
     <string name="notification_channel_desc">تقدّم حي لكل تنزيل نشط.</string>
     <string name="notification_title">جارٍ تنزيل الوسائط</string>
+    <string name="notification_pause">إيقاف مؤقت</string>
+    <string name="notification_resume">استئناف</string>
+    <string name="notification_cancel">إلغاء</string>
+    <string name="notification_stop">إيقاف</string>
+    <string name="notification_dismiss">إخفاء</string>
+    <string name="notification_paused">متوقف مؤقتًا</string>
+    <string name="notification_pause_all">إيقاف الكل مؤقتًا</string>
+    <string name="notification_resume_all">استئناف الكل</string>
+    <string name="notification_cancel_all">إلغاء الكل</string>
+    <string name="notification_stop_all">إيقاف الكل</string>
+    <string name="notification_dismiss_all">إخفاء الكل</string>
     <string name="notification_complete_title">اكتمل التنزيل</string>
     <string name="notification_complete_text">حُفظ: %1$s</string>
     <string name="notification_failed_title">فشل التنزيل</string>

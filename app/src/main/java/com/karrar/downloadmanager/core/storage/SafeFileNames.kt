@@ -26,7 +26,15 @@ object SafeFileNames {
 
     fun withExtension(name: String, mimeType: String): String {
         val ext = extensionForMime(mimeType)
-        return if (name.endsWith(".$ext", ignoreCase = true)) name else "$name.$ext"
+        if (name.endsWith(".$ext", ignoreCase = true)) return name
+        val existingExt = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val replaceable = existingExt in setOf(
+            "mp4", "m4v", "webm", "mov", "mkv", "mp3", "m4a", "aac", "ogg",
+            "opus", "wav", "flac", "jpg", "jpeg", "png", "webp", "gif", "avif",
+            "bin", "html", "mhtml", "json", "txt", "vtt", "srt",
+        )
+        val stem = if (replaceable && name.contains('.')) name.substringBeforeLast('.') else name
+        return "$stem.$ext"
     }
 
     fun extensionForMime(mimeType: String): String = when (mimeType.lowercase(Locale.ROOT)) {

@@ -36,11 +36,13 @@ class HtmlMediaParserTest {
             listOf(
                 "https://cdn.example.com/v.mp4?sig=1&t=2",
                 "https://cdn.example.com/s.webm",
+                "https://page.example.com/thumb.jpg",
             ),
             page.media.map { it.url },
         )
         assertEquals("video/mp4", page.media.first().mimeType)
         assertEquals("video/webm", page.media[1].mimeType)
+        assertEquals("image/jpeg", page.media[2].mimeType)
     }
 
     @Test
@@ -60,6 +62,25 @@ class HtmlMediaParserTest {
             page.media.map { it.url },
         )
         assertTrue(page.media[1].mimeType.startsWith("audio/"))
+    }
+
+    @Test
+    fun `reads image-only X Twitter tweet webp image`() {
+        val html = """
+            <html><head>
+              <meta property="og:title" content="Mitchell on X: How I see every big AI CEO">
+              <meta property="og:image" content="https://pbs.twimg.com/media/HY577GUWUAA6DYk?format=webp&amp;name=large">
+              <meta property="og:image" content="https://pbs.twimg.com/media/HY577GUWUAA6DYk?format=webp&amp;name=large">
+              <meta name="twitter:card" content="summary_large_image">
+              <meta name="twitter:image" content="https://pbs.twimg.com/media/HY577GUWUAA6DYk?format=webp&amp;name=large">
+            </head></html>
+        """.trimIndent()
+
+        val page = HtmlMediaParser.parse(html, "https://x.com/i/status/2129953829663965405".toHttpUrl())
+
+        assertEquals(1, page.media.size)
+        assertEquals("image/webp", page.media.single().mimeType)
+        assertEquals("WEBP", page.media.single().label)
     }
 
     @Test

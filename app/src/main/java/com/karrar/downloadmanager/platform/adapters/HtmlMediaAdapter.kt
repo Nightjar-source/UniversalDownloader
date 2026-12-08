@@ -40,7 +40,7 @@ data class PageExtract(
  */
 object HtmlMediaParser {
     private val META_TAG = Regex("""<meta\b[^>]*>""", RegexOption.IGNORE_CASE)
-    private val MEDIA_TAG = Regex("""<(?:video|source|audio)\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val MEDIA_TAG = Regex("""<(?:video|source|audio|img)\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val ATTR = Regex(
         """([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"""
     )
@@ -81,6 +81,24 @@ object HtmlMediaParser {
         "wav" to "audio/wav",
     )
 
+    private val IMAGE_MIME_BY_EXTENSION = mapOf(
+        "jpg" to "image/jpeg",
+        "jpeg" to "image/jpeg",
+        "png" to "image/png",
+        "webp" to "image/webp",
+        "gif" to "image/gif",
+        "avif" to "image/avif",
+    )
+
+    private val IMAGE_META_KEYS = setOf(
+        "og:image",
+        "og:image:url",
+        "og:image:secure_url",
+        "twitter:image",
+        "twitter:image:src",
+        "twitter:image:url",
+    )
+
     fun parse(html: String, baseUrl: HttpUrl): PageExtract {
         val found = LinkedHashMap<String, PageMedia>()
         var title: String? = null
@@ -92,17 +110,22 @@ object HtmlMediaParser {
             val content = attrs["content"] ?: return@forEach
             when {
                 key in MEDIA_META_KEYS -> add(found, content, baseUrl)
+                key in IMAGE_META_KEYS -> {
+                    addImage(found, content, baseUrl)
+                    if (thumbnail == null) thumbnail = absolute(content, baseUrl)
+                }
                 key == "og:title" || key == "twitter:title" -> if (title.isNullOrBlank()) {
                     title = content.text()
                 }
-                key == "og:image" || key == "og:image:url" || key == "twitter:image" ->
-                    if (thumbnail == null) thumbnail = absolute(content, baseUrl)
             }
         }
 
         MEDIA_TAG.findAll(html).forEach { tag ->
             val attrs = attributes(tag.value)
-            attrs["src"]?.let { add(found, it, baseUrl) }
+            val isImage = tag.value.startsWith("<img", ignoreCase = true)
+            attrs["src"]?.let { raw ->
+                if (isImage) addImage(found, raw, baseUrl) else add(found, raw, baseUrl)
+            }
         }
 
         JSON_CONTENT_URL.findAll(html).forEach { match ->
@@ -117,6 +140,24 @@ object HtmlMediaParser {
             title = title?.text()?.trim()?.takeIf { it.isNotBlank() },
             thumbnailUrl = thumbnail?.trim()?.takeIf { it.isNotBlank() },
             media = found.values.toList(),
+        )
+    }
+
+    private fun addImage(target: MutableMap<String, PageMedia>, raw: String, baseUrl: HttpUrl) {
+        if (target.size >= MAX_CANDIDATES) return
+        val url = absolute(raw, baseUrl) ?: return
+        val pathExtension = url.substringBefore('?').substringAfterLast('.', "").lowercase()
+        val queryFormat = Regex("""[?&]format=([A-Za-z0-9]+)""").find(url)
+            ?.groupValues?.getOrNull(1)?.lowercase().orEmpty()
+        val format = queryFormat.ifBlank { pathExtension }
+        val mime = IMAGE_MIME_BY_EXTENSION[format] ?: return
+        target.putIfAbsent(
+            url,
+            PageMedia(
+                url = url,
+                mimeType = mime,
+                label = format.uppercase().ifEmpty { "IMAGE" },
+            ),
         )
     }
 

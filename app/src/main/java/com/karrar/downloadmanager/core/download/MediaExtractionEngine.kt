@@ -44,6 +44,8 @@ data class DownloadRequest(
     val maxHeight: Int? = null,
     /** True when the chosen format has no audio track and must be merged. */
     val needsAudioMerge: Boolean = false,
+    /** Public per-format request headers required by some CDNs; no cookies. */
+    val requestHeaders: Map<String, String> = emptyMap(),
 )
 
 data class DownloadProgress(

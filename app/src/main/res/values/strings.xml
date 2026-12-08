@@ -62,6 +62,11 @@
 
     <string name="library_title">Your library</string>
     <string name="library_empty">Downloaded media appears here and works offline.</string>
+    <string name="library_delete_confirm_title">Delete file?</string>
+    <string name="library_delete_confirm_text">Do you want to delete %1$s?</string>
+    <string name="library_delete_from_app">Remove from app</string>
+    <string name="library_delete_from_phone">Delete from phone</string>
+    <string name="library_delete_phone_warning">Remove from app keeps the file. Delete from phone removes it completely and frees storage.</string>
     <string name="library_selected_count">%1$d selected</string>
     <string name="search">Search</string>
     <string name="all">All</string>
@@ -106,6 +111,17 @@
     <string name="notification_channel">Downloads</string>
     <string name="notification_channel_desc">Live progress for every active download.</string>
     <string name="notification_title">Downloading media</string>
+    <string name="notification_pause">Pause</string>
+    <string name="notification_resume">Resume</string>
+    <string name="notification_cancel">Cancel</string>
+    <string name="notification_stop">Stop</string>
+    <string name="notification_dismiss">Dismiss</string>
+    <string name="notification_paused">Paused</string>
+    <string name="notification_pause_all">Pause all</string>
+    <string name="notification_resume_all">Resume all</string>
+    <string name="notification_cancel_all">Cancel all</string>
+    <string name="notification_stop_all">Stop all</string>
+    <string name="notification_dismiss_all">Dismiss all</string>
     <string name="notification_complete_title">Download complete</string>
     <string name="notification_complete_text">Saved: %1$s</string>
     <string name="notification_failed_title">Download failed</string>

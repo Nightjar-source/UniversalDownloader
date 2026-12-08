@@ -19,6 +19,12 @@ class DownloadsViewModel(
     fun pause(id: Long) = manager.pause(id)
     fun resume(id: Long) = manager.resume(id)
     fun cancel(id: Long) = manager.cancel(id)
+    fun stop(id: Long) = manager.cancel(id)
+    fun dismiss(id: Long) = manager.dismiss(id)
     fun retry(id: Long) = manager.retry(id)
     fun delete(id: Long) = manager.delete(id)
+    fun pauseAll() = manager.pauseAll()
+    fun resumeAll() = manager.resumeAll()
+    fun stopAll() = manager.cancelAll()
+    fun dismissAll() = manager.dismissAll()
 }

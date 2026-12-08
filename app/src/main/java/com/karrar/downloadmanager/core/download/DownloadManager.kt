@@ -18,6 +18,7 @@ import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.network.NetworkMonitor
 import com.karrar.downloadmanager.core.security.Redactor
+import com.karrar.downloadmanager.core.storage.MediaDeletion
 import com.karrar.downloadmanager.core.storage.SafeFileNames
 import com.karrar.downloadmanager.feature.settings.SettingsRepository
 import com.karrar.downloadmanager.platform.adapters.DirectMediaAdapter
@@ -119,6 +120,16 @@ class DownloadManager(
     fun pause(id: Long) {
         if (!active.containsKey(id)) return
         pauseSignals.getOrPut(id) { CompletableDeferred() }
+        scope.launch {
+            val current = repository.get(id)
+            DownloadService.notifyPaused(
+                context = context,
+                downloadId = id,
+                fileName = current?.title,
+                bytesDownloaded = current?.bytesDownloaded ?: 0L,
+                totalBytes = current?.totalBytes,
+            )
+        }
         mediaExtractionEngine?.let { engine ->
             scope.launch { runCatching { engine.cancel(id.toString()) } }
         }
@@ -126,19 +137,55 @@ class DownloadManager(
 
     fun resume(id: Long) {
         pauseSignals.remove(id)?.complete(Unit)
+        scope.launch {
+            val current = repository.get(id)
+            if (current != null) {
+                DownloadService.updateProgress(
+                    context = context,
+                    downloadId = current.id,
+                    fileName = current.title,
+                    bytesDownloaded = current.bytesDownloaded,
+                    totalBytes = current.totalBytes,
+                    speedBps = current.speedBps,
+                    etaSeconds = current.etaSeconds,
+                )
+            }
+        }
     }
 
     fun cancel(id: Long) {
         active[id]?.cancel(CancellationException("cancelled by user"))
         pauseSignals.remove(id)?.complete(Unit)
+        DownloadService.cancelProgress(context, id)
         mediaExtractionEngine?.let { engine ->
             scope.launch { runCatching { engine.cancel(id.toString()) } }
         }
     }
 
+    fun dismiss(id: Long) {
+        DownloadService.cancelProgress(context, id)
+    }
+
+    fun pauseAll() {
+        active.keys.toList().forEach(::pause)
+    }
+
+    fun resumeAll() {
+        (active.keys + pauseSignals.keys).toList().forEach(::resume)
+    }
+
+    fun cancelAll() {
+        (active.keys + pauseSignals.keys).toList().forEach(::cancel)
+    }
+
+    fun dismissAll() {
+        DownloadService.cancelAllNotifications(context)
+    }
+
     fun retry(id: Long) {
         scope.launch {
             val item = repository.get(id) ?: return@launch
+            DownloadService.resetProgress(id)
             val updated = item.copy(state = DownloadState.QUEUED, error = null, attempts = 0)
             repository.update(updated)
             launch(id)
@@ -149,7 +196,7 @@ class DownloadManager(
         cancel(id)
         scope.launch {
             val item = repository.get(id) ?: return@launch
-            item.filePath?.let { File(it).delete() }
+            MediaDeletion.delete(context, item.filePath)
             tempFile(id).delete()
             repository.delete(id)
         }
@@ -224,6 +271,7 @@ class DownloadManager(
                         updatedAt = now()
                     ) ?: return
                 )
+                DownloadService.cancelProgress(context, id)
                 return
             } catch (e: Exception) {
                 attempts += 1
@@ -386,8 +434,9 @@ class DownloadManager(
     private fun shouldUseEngine(item: DownloadItem): Boolean {
         if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
         // Direct CDN media that needs its own request headers (e.g. Douyin) must
-        // be fetched by OkHttp, not re-extracted from the page by yt-dlp.
-        if (item.requestHeaders.isNotEmpty()) return false
+        // be fetched by OkHttp, not re-extracted from the page by yt-dlp. The
+        // explicit MP3 extraction always uses yt-dlp + FFmpeg with headers.
+        if (item.requestHeaders.isNotEmpty() && item.formatId != "extract_mp3") return false
         if (item.directUrl == item.sourceUrl) return false
         return item.sourceUrl.startsWith("http://", true) || item.sourceUrl.startsWith("https://", true)
     }
@@ -406,11 +455,17 @@ class DownloadManager(
                 outputDir = destDir().absolutePath,
                 audioOnly = item.kind == com.karrar.downloadmanager.core.model.MediaKind.AUDIO,
                 needsAudioMerge = item.needsAudioMerge,
+                requestHeaders = item.requestHeaders,
             ),
             onProgress = { progress ->
                 scope.launch {
                     val current = repository.get(item.id)
-                    if (current != null) {
+                    val inactive = current != null &&
+                        (current.state == DownloadState.COMPLETED ||
+                            current.state == DownloadState.FAILED ||
+                            current.state == DownloadState.CANCELLED ||
+                            current.state == DownloadState.PAUSED)
+                    if (current != null && !inactive) {
                         repository.update(
                             current.copy(
                                 bytesDownloaded = progress.bytesDownloaded,
@@ -429,8 +484,8 @@ class DownloadManager(
                             speedBps = progress.speedBps,
                             etaSeconds = progress.etaSeconds,
                         )
+                        onProgress(progress.bytesDownloaded)
                     }
-                    onProgress(progress.bytesDownloaded)
                 }
             },
         )

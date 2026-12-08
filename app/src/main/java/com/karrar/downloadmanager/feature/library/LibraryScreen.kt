@@ -17,19 +17,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +58,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     val query by viewModel.query.collectAsState()
     val filter by viewModel.filter.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
+    var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
+    val selectedName = stringResource(R.string.library_selected_count, selectedIds.size)
 
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -77,7 +85,10 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                 )
                 Row {
                     TextButton(onClick = { viewModel.clearSelection() }) { Text(stringResource(R.string.cancel)) }
-                    Button(onClick = { viewModel.deleteSelected() }) {
+                    Button(
+                        onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Icon(Icons.Filled.Delete, contentDescription = null)
                         Text(" ${stringResource(R.string.delete)}")
                     }
@@ -157,7 +168,10 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 )
                             }
                             if (selectedIds.isEmpty()) {
-                                IconButton(onClick = { viewModel.delete(item) }) {
+                                IconButton(
+                                    onClick = { pendingDelete = PendingDelete(item = item, name = item.title) },
+                                    modifier = Modifier.size(44.dp),
+                                ) {
                                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
                                 }
                             }
@@ -173,7 +187,68 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
         modifier = Modifier.align(Alignment.TopCenter),
     )
     }
+
+    val pending = pendingDelete
+    if (pending != null) {
+        val closeDialog = { pendingDelete = null }
+        val applyDeleteFromApp = {
+            val item = pending.item
+            if (item == null) viewModel.deleteSelectedFromApp()
+            else viewModel.deleteFromApp(item)
+            closeDialog()
+        }
+        val applyDeleteFromPhone = {
+            val item = pending.item
+            if (item == null) viewModel.deleteSelectedFromPhone()
+            else viewModel.deleteFromPhone(item)
+            closeDialog()
+        }
+        AlertDialog(
+            onDismissRequest = closeDialog,
+            icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            title = { Text(stringResource(R.string.library_delete_confirm_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(R.string.library_delete_confirm_text, pending.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        stringResource(R.string.library_delete_phone_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = applyDeleteFromApp,
+                        modifier = Modifier.fillMaxWidth(),
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(R.string.library_delete_from_app)) }
+                    Button(
+                        onClick = applyDeleteFromPhone,
+                        modifier = Modifier.fillMaxWidth(),
+                        shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ),
+                    ) { Text(stringResource(R.string.library_delete_from_phone)) }
+                    OutlinedButton(
+                        onClick = closeDialog,
+                        modifier = Modifier.fillMaxWidth(),
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(R.string.cancel)) }
+                }
+            },
+            confirmButton = {},
+            shape = MaterialTheme.shapes.extraLarge,
+        )
+    }
 }
+
+private data class PendingDelete(
+    val item: LibraryItem?,
+    val name: String,
+)
 
 @Composable
 private fun kindChip(

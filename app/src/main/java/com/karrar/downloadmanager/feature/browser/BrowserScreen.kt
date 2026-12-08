@@ -6,9 +6,11 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
@@ -16,7 +18,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,6 +41,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.errorLabel
+import com.karrar.downloadmanager.core.designsystem.navigationBarsBottom
+import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.feature.home.FormatPickerSheet
 
 /**
@@ -64,6 +68,10 @@ fun BrowserScreen(
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val browserTopInset: Dp = statusBarsTop() + 80.dp
+    val browserBottomInset: Dp = navigationBarsBottom() + 24.dp +
+        (if (media != null) 88.dp else 0.dp) +
+        (if (detecting) 44.dp else 0.dp)
     val detectedMessage = if (media != null) {
         stringResource(R.string.browser_media_found)
     } else {
@@ -84,7 +92,10 @@ fun BrowserScreen(
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .padding(top = browserTopInset, bottom = browserBottomInset),
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
@@ -124,7 +135,7 @@ fun BrowserScreen(
         )
 
         if (pageProgress in 1..99) {
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 progress = { pageProgress / 100f },
                 modifier = Modifier
                     .fillMaxWidth()

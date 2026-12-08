@@ -34,6 +34,13 @@ class SafeFileNamesTest {
     }
 
     @Test
+    fun `mime conversion replaces a known media extension instead of stacking`() {
+        assertEquals("clip.mp3", SafeFileNames.withExtension("clip.mp4", "audio/mpeg"))
+        assertEquals("clip.mp3", SafeFileNames.withExtension("clip.m4a", "audio/mpeg"))
+        assertEquals("Mr. Bean.mp3", SafeFileNames.withExtension("Mr. Bean", "audio/mpeg"))
+    }
+
+    @Test
     fun `only media mime types are accepted`() {
         assertTrue(SafeFileNames.isAllowedMediaMime("video/mp4"))
         assertTrue(SafeFileNames.isAllowedMediaMime("audio/mpeg"))

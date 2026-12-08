@@ -16,6 +16,7 @@ import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatEta
 import com.karrar.downloadmanager.core.designsystem.formatSpeed
+import java.util.Collections
 
 /**
  * Keeps user-initiated transfers alive while the app is backgrounded and posts
@@ -42,9 +43,29 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        /** Guards against stale async progress replacing a terminal notification. */
+        private val terminalNotifications: MutableSet<Long> =
+            Collections.synchronizedSet(mutableSetOf())
+
         private const val CHANNEL_ID = "downloads"
         const val NOTIFICATION_ID = 1001
         private const val PROGRESS_ID_BASE = 20000
+
+        /** Android notification group: one per-download child + one summary. */
+        const val GROUP_KEY = "com.karrar.downloadmanager.DOWNLOADS"
+        const val EXTRA_DOWNLOAD_ID = "com.karrar.downloadmanager.DOWNLOAD_ID"
+
+        const val ACTION_PAUSE = "com.karrar.downloadmanager.ACTION_PAUSE_DOWNLOAD"
+        const val ACTION_RESUME = "com.karrar.downloadmanager.ACTION_RESUME_DOWNLOAD"
+        const val ACTION_CANCEL = "com.karrar.downloadmanager.ACTION_CANCEL_DOWNLOAD"
+        const val ACTION_STOP = "com.karrar.downloadmanager.ACTION_STOP_DOWNLOAD"
+        const val ACTION_DISMISS = "com.karrar.downloadmanager.ACTION_DISMISS_DOWNLOAD"
+        const val ACTION_RETRY = "com.karrar.downloadmanager.ACTION_RETRY_DOWNLOAD"
+        const val ACTION_PAUSE_ALL = "com.karrar.downloadmanager.ACTION_PAUSE_ALL"
+        const val ACTION_RESUME_ALL = "com.karrar.downloadmanager.ACTION_RESUME_ALL"
+        const val ACTION_CANCEL_ALL = "com.karrar.downloadmanager.ACTION_CANCEL_ALL"
+        const val ACTION_STOP_ALL = "com.karrar.downloadmanager.ACTION_STOP_ALL"
+        const val ACTION_DISMISS_ALL = "com.karrar.downloadmanager.ACTION_DISMISS_ALL"
 
         /** Extra understood by [MainActivity]: open the Downloads tab. */
         const val EXTRA_OPEN_DOWNLOADS = "com.karrar.downloadmanager.OPEN_DOWNLOADS"
@@ -92,6 +113,7 @@ class DownloadService : Service() {
             speedBps: Long?,
             etaSeconds: Long?,
         ) {
+            if (downloadId in terminalNotifications) return
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val knownTotal = totalBytes?.takeIf { it > 0L }
             val percent = knownTotal?.let {
@@ -121,8 +143,29 @@ class DownloadService : Service() {
                 .setOnlyAlertOnce(true)
                 .setOngoing(true)
                 .setSilent(true)
+                .setGroup(GROUP_KEY)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_pause),
+                    actionPendingIntent(context, ACTION_PAUSE, downloadId, 1),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_cancel),
+                    actionPendingIntent(context, ACTION_CANCEL, downloadId, 2),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_stop),
+                    actionPendingIntent(context, ACTION_STOP, downloadId, 3),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_dismiss),
+                    actionPendingIntent(context, ACTION_DISMISS, downloadId, 4),
+                )
             if (knownTotal != null && percent != null) {
                 builder.setProgress(100, percent, false)
             } else {
@@ -131,7 +174,78 @@ class DownloadService : Service() {
             runCatching { manager.notify(progressId(downloadId), builder.build()) }
         }
 
+        fun notifyPaused(
+            context: Context,
+            downloadId: Long,
+            fileName: String?,
+            bytesDownloaded: Long,
+            totalBytes: Long?,
+        ) {
+            terminalNotifications.remove(downloadId)
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val name = fileName?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.notification_title)
+            val knownTotal = totalBytes?.takeIf { it > 0L }
+            val percent = knownTotal?.let {
+                ((bytesDownloaded.coerceAtLeast(0L) * 100L) / it).toInt().coerceIn(0, 100)
+            }
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setContentTitle(name)
+                .setContentText(context.getString(R.string.notification_paused))
+                .setContentIntent(openDownloadsIntent(context))
+                .setOnlyAlertOnce(true)
+                .setOngoing(false)
+                .setSilent(true)
+                .setGroup(GROUP_KEY)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_resume),
+                    actionPendingIntent(context, ACTION_RESUME, downloadId, 1),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_cancel),
+                    actionPendingIntent(context, ACTION_CANCEL, downloadId, 2),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_dismiss),
+                    actionPendingIntent(context, ACTION_DISMISS, downloadId, 3),
+                )
+            if (knownTotal != null && percent != null) builder.setProgress(100, percent, false)
+            runCatching { manager.notify(progressId(downloadId), builder.build()) }
+        }
+
+        fun cancelProgress(context: Context, downloadId: Long) {
+            terminalNotifications.add(downloadId)
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            runCatching { manager.cancel(progressId(downloadId)) }
+        }
+
+        fun resetProgress(downloadId: Long) {
+            terminalNotifications.remove(downloadId)
+        }
+
+        fun cancelSummary(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            runCatching { manager.cancel(NOTIFICATION_ID) }
+        }
+
+        fun cancelAllNotifications(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            runCatching {
+                val active = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    manager.activeNotifications.filter { it.notification.group == GROUP_KEY }
+                } else emptyList()
+                active.forEach { manager.cancel(it.id) }
+                manager.cancel(NOTIFICATION_ID)
+            }
+        }
+
         fun notifyComplete(context: Context, downloadId: Long, fileName: String?) {
+            terminalNotifications.add(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val id = progressId(downloadId)
             val name = fileName?.takeIf { it.isNotBlank() }
@@ -146,11 +260,18 @@ class DownloadService : Service() {
                 )
                 .setContentIntent(openDownloadsIntent(context))
                 .setAutoCancel(true)
+                .setGroup(GROUP_KEY)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_dismiss),
+                    actionPendingIntent(context, ACTION_DISMISS, downloadId, 4),
+                )
             runCatching { manager.notify(id, builder.build()) }
         }
 
         fun notifyFailed(context: Context, downloadId: Long, fileName: String?, reason: String?) {
+            terminalNotifications.add(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val id = progressId(downloadId)
             val name = fileName?.takeIf { it.isNotBlank() }
@@ -166,29 +287,90 @@ class DownloadService : Service() {
                 )
                 .setContentIntent(openDownloadsIntent(context))
                 .setAutoCancel(true)
+                .setGroup(GROUP_KEY)
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.retry),
+                    actionPendingIntent(context, ACTION_RETRY, downloadId, 1),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_dismiss),
+                    actionPendingIntent(context, ACTION_DISMISS, downloadId, 4),
+                )
             runCatching { manager.notify(id, builder.build()) }
         }
 
-        private fun progressId(downloadId: Long): Int =
+        fun progressId(downloadId: Long): Int =
             (downloadId % 10000L + PROGRESS_ID_BASE).toInt()
 
         private fun buildSummary(context: Context, activeCount: Int): Notification {
+            val title = context.getString(R.string.notification_title)
             val text = if (activeCount > 0) {
                 context.getString(R.string.notification_summary, activeCount)
             } else {
                 context.getString(R.string.state_downloading)
             }
+            val style = NotificationCompat.InboxStyle().setBigContentTitle(title)
+            if (activeCount > 0) style.addLine(text)
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
-                .setContentTitle(context.getString(R.string.notification_title))
+                .setContentTitle(title)
                 .setContentText(text)
+                .setStyle(style)
                 .setContentIntent(openDownloadsIntent(context))
-                .setOngoing(true)
+                .setOngoing(activeCount > 0)
                 .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setGroup(GROUP_KEY)
+                .setGroupSummary(true)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-                .setProgress(0, 0, true)
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_pause_all),
+                    actionPendingIntent(context, ACTION_PAUSE_ALL, null, 11),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_resume_all),
+                    actionPendingIntent(context, ACTION_RESUME_ALL, null, 12),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_cancel_all),
+                    actionPendingIntent(context, ACTION_CANCEL_ALL, null, 13),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_stop_all),
+                    actionPendingIntent(context, ACTION_STOP_ALL, null, 14),
+                )
+                .addAction(
+                    R.drawable.ic_stat_notify,
+                    context.getString(R.string.notification_dismiss_all),
+                    actionPendingIntent(context, ACTION_DISMISS_ALL, null, 15),
+                )
                 .build()
+        }
+
+        private fun actionPendingIntent(
+            context: Context,
+            action: String,
+            downloadId: Long?,
+            slot: Int,
+        ): PendingIntent {
+            val intent = Intent(context, DownloadNotificationReceiver::class.java).apply {
+                this.action = action
+                if (downloadId != null) putExtra(EXTRA_DOWNLOAD_ID, downloadId)
+            }
+            val requestCode = ((downloadId ?: -1L).toInt() * 32 + slot)
+            return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
 
         private fun openDownloadsIntent(context: Context): PendingIntent {

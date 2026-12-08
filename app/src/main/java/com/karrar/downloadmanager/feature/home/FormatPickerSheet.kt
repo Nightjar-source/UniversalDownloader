@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.model.FormatClassifier
@@ -57,12 +57,14 @@ import com.karrar.downloadmanager.core.model.GroupedFormats
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 
+const val EXTRACT_MP3_FORMAT_ID = "extract_mp3"
+
 /**
  * Shared format picker: one bottom sheet for the home flow and the in-app
  * browser flow. Video is listed best-first (resolution, then combined
  * audio+video, then fps/bitrate), followed by audio and images. Storyboard /
  * HTML pseudo-formats never appear; technical leftovers sit behind a separate
- * "other formats" dialog.
+ * "other formats" dialog. Any audio/video source can be converted to MP3.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +74,28 @@ fun FormatPickerSheet(
     onDownload: (MediaFormat) -> Unit,
 ) {
     val grouped = remember(info) { FormatClassifier.group(info.formats) }
+    val sourceHeaders = remember(info) {
+        info.formats.firstOrNull { it.headers.isNotEmpty() }?.headers.orEmpty()
+    }
+    val canExtractMp3 = remember(info) {
+        info.formats.any { it.hasVideo || it.hasAudio || it.audioOnly }
+    }
+    val mp3Format = remember(sourceHeaders) {
+        MediaFormat(
+            id = EXTRACT_MP3_FORMAT_ID,
+            label = "MP3",
+            mimeType = "audio/mpeg",
+            directUrl = "",
+            audioOnly = true,
+            container = "mp3",
+            hasVideo = false,
+            hasAudio = true,
+            headers = sourceHeaders,
+        )
+    }
+    val audioFormats = if (canExtractMp3 && grouped.audios.none { it.id == EXTRACT_MP3_FORMAT_ID }) {
+        grouped.audios + mp3Format
+    } else grouped.audios
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showOther by remember { mutableStateOf(false) }
 
@@ -159,7 +183,7 @@ fun FormatPickerSheet(
             section(
                 titleRes = R.string.formats_audio,
                 icon = Icons.Filled.AudioFile,
-                formats = grouped.audios,
+                formats = audioFormats,
                 bestId = grouped.audios.firstOrNull()?.id,
                 onDownload = onDownload,
             )
@@ -244,7 +268,7 @@ private fun FormatRow(
 ) {
     val detail = listOfNotNull(
         format.contentLength?.let { formatBytes(it) },
-        format.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" },
+        format.bitrateKbps?.takeIf { it > 0 }?.let { "${it}kbps" },
         format.container?.uppercase(),
     ).distinct().joinToString(" · ")
 
@@ -264,7 +288,7 @@ private fun FormatRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
+                    NoBreakMixedDirectionText(
                         text = format.label,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
@@ -286,7 +310,7 @@ private fun FormatRow(
                                     modifier = Modifier.size(12.dp),
                                 )
                                 Spacer(Modifier.size(3.dp))
-                                Text(
+                                NoBreakMixedDirectionText(
                                     text = stringResource(R.string.formats_best),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
@@ -294,10 +318,11 @@ private fun FormatRow(
                         }
                     }
                 }
-                Text(
+                NoBreakMixedDirectionText(
                     text = detail.ifBlank { stringResource(R.string.unknown_size) },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

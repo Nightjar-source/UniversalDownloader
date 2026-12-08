@@ -141,9 +141,11 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             .addOption("-o", outputTemplate)
 
         if (request.audioOnly) {
-            // Honour the audio format the user picked; fall back to the best
-            // available audio when it is a pseudo-id.
+            // Honour the audio format the user picked; explicit MP3 extraction
+            // always starts from bestaudio with best combined fallback. FFmpeg
+            // then re-encodes either to MP3. `formatId` pseudo-ids are safe.
             val f = when {
+                formatId == "extract_mp3" -> "bestaudio/best"
                 formatId.isBlank() || formatId == "best" || formatId == "bestaudio" ->
                     "bestaudio/best"
                 formatId.contains('+') -> formatId
@@ -167,6 +169,17 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         }
         request.maxHeight?.let { height ->
             if (height > 0) ytRequest.addOption("-S", "res:$height")
+        }
+        request.requestHeaders.forEach { (name, value) ->
+            val safeName = name.trim()
+            val headerBlocked = safeName.equals("Cookie", ignoreCase = true) ||
+                safeName.equals("Set-Cookie", ignoreCase = true) ||
+                safeName.equals("Authorization", ignoreCase = true)
+            val malformed = safeName.any { it == '\r' || it == '\n' || it == ':' } ||
+                value.any { it == '\r' || it == '\n' }
+            if (safeName.isNotBlank() && !headerBlocked && !malformed) {
+                ytRequest.addOption("--add-header", "$safeName:$value")
+            }
         }
 
         try {

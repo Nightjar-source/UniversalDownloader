@@ -14,7 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -94,17 +94,22 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
             Text(item.title, style = MaterialTheme.typography.titleMedium)
 
             val progress = item.progress
-            if (progress != null) {
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-            } else if (item.state == DownloadState.DOWNLOADING ||
-                item.state == DownloadState.MERGING
-            ) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
+            val progressModifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            when (item.state) {
+                DownloadState.COMPLETED,
+                DownloadState.FAILED,
+                DownloadState.CANCELLED,
+                DownloadState.QUEUED,
+                DownloadState.RESOLVING -> Unit
+                DownloadState.PAUSED -> if (progress != null) {
+                    LinearWavyProgressIndicator(progress = { progress }, modifier = progressModifier)
+                }
+                DownloadState.DOWNLOADING,
+                DownloadState.MERGING -> if (progress != null) {
+                    LinearWavyProgressIndicator(progress = { progress }, modifier = progressModifier)
+                } else {
+                    LinearWavyProgressIndicator(modifier = progressModifier)
+                }
             }
             Spacer(Modifier.height(6.dp))
 
@@ -154,6 +159,12 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
                     OutlinedButton(onClick = { viewModel.cancel(item.id) }) {
                         Text(stringResource(R.string.cancel))
                     }
+                    OutlinedButton(onClick = { viewModel.stop(item.id) }) {
+                        Text(stringResource(R.string.notification_stop))
+                    }
+                }
+                OutlinedButton(onClick = { viewModel.dismiss(item.id) }) {
+                    Text(stringResource(R.string.notification_dismiss))
                 }
                 OutlinedButton(onClick = { viewModel.delete(item.id) }) {
                     Text(stringResource(R.string.delete))

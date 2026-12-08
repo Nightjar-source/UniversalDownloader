@@ -1,9 +1,11 @@
 package com.karrar.downloadmanager.feature.library
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import com.karrar.downloadmanager.core.database.LibraryRepository
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
+import com.karrar.downloadmanager.core.storage.MediaDeletion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,11 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
 
 class LibraryViewModel(
     private val repository: LibraryRepository,
     private val scope: CoroutineScope,
+    private val appContext: Context,
 ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -47,25 +49,36 @@ class LibraryViewModel(
 
     fun clearSelection() { _selectedIds.value = emptySet() }
 
-    fun delete(item: LibraryItem) {
+    /** Remove from app library only; keep the physical file. */
+    fun deleteFromApp(item: LibraryItem) = remove(listOf(item), deleteFile = false)
+
+    /** Remove from app library and delete the physical file / MediaStore row. */
+    fun deleteFromPhone(item: LibraryItem) = remove(listOf(item), deleteFile = true)
+
+    /** Backwards-compatible app-only delete. UI uses explicit confirmation. */
+    fun delete(item: LibraryItem) = deleteFromApp(item)
+
+    fun deleteSelectedFromApp() = removeSelected(deleteFile = false)
+    fun deleteSelectedFromPhone() = removeSelected(deleteFile = true)
+
+    /** Backwards-compatible app-only bulk delete. UI uses explicit confirmation. */
+    fun deleteSelected() = deleteSelectedFromApp()
+
+    private fun removeSelected(deleteFile: Boolean) {
+        val ids = _selectedIds.value
         scope.launch {
-            if (item.filePath.startsWith("/")) {
-                runCatching { File(item.filePath).delete() }
-            }
-            repository.delete(item.id)
+            val toDelete = all.value.filter { it.id in ids }
+            remove(toDelete, deleteFile, clearSelection = true)
         }
     }
 
-    fun deleteSelected() {
+    private fun remove(items: List<LibraryItem>, deleteFile: Boolean, clearSelection: Boolean = true) {
         scope.launch {
-            val toDelete = all.value.filter { it.id in _selectedIds.value }
-            toDelete.forEach { item ->
-                if (item.filePath.startsWith("/")) {
-                    runCatching { File(item.filePath).delete() }
-                }
+            items.forEach { item ->
+                if (deleteFile) MediaDeletion.delete(appContext, item.filePath)
                 repository.delete(item.id)
             }
-            _selectedIds.value = emptySet()
+            if (clearSelection) _selectedIds.value = emptySet()
         }
     }
 }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,14 +23,12 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatDuration
@@ -73,13 +71,12 @@ fun HomeScreen(
     val notice by viewModel.notice.collectAsState()
     val sheetOpen by viewModel.sheetOpen.collectAsState()
     val clipboard = LocalClipboardManager.current
-    val resources = LocalResources.current
-    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
     val grouped = remember(media) { media?.let { FormatClassifier.group(it.formats) } }
 
     LaunchedEffect(notice) {
         val message = notice ?: return@LaunchedEffect
-        snackbar.showSnackbar(resources.getString(message))
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
         viewModel.consumeNotice()
     }
 
@@ -160,10 +157,7 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) {
                         if (loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
+                            LoadingIndicator(modifier = Modifier.size(20.dp))
                         } else {
                             Text(stringResource(R.string.home_inspect))
                         }
@@ -277,7 +271,7 @@ fun HomeScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.format_change))
+                                    NoBreakMixedDirectionText(stringResource(R.string.format_change))
                                 }
                                 if (best != null) {
                                     OutlinedButton(
@@ -293,21 +287,22 @@ fun HomeScreen(
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text(stringResource(R.string.download_best))
+                                        NoBreakMixedDirectionText(stringResource(R.string.download_best))
                                     }
                                 }
                             }
                             best?.let {
                                 Spacer(Modifier.height(6.dp))
-                                Text(
+                                NoBreakMixedDirectionText(
                                     text = stringResource(
                                         R.string.format_best_summary,
                                         it.label,
                                         it.contentLength?.let { size -> formatBytes(size) }
                                             ?: stringResource(R.string.unknown_size),
                                     ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
                                 )
                             }
                         }
@@ -339,14 +334,6 @@ fun HomeScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 108.dp),
-        )
     }
 
     if (sheetOpen && media != null) {

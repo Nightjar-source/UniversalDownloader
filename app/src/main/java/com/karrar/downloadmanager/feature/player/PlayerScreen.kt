@@ -9,8 +9,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,7 +53,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -182,32 +186,27 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    layoutParams = FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
-                    this.player = player
-                    useController = false
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                }
-            },
+        PinchZoomBox(
             modifier = Modifier.fillMaxSize(),
-            onRelease = { view -> view.player = null },
-        )
-
-        // Transparent tap layer: PlayerView's own touch handling is disabled, so
-        // this is what toggles the Compose control surface.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures { controlsVisible = !controlsVisible }
-                }
-        )
+            onSingleTap = { controlsVisible = !controlsVisible },
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                        this.player = player
+                        useController = false
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                onRelease = { view -> view.player = null },
+            )
+        }
 
         if (item.kind == MediaKind.AUDIO && !item.thumbnailUrl.isNullOrBlank()) {
             AsyncImage(
@@ -410,12 +409,14 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        AsyncImage(
-            model = model,
-            contentDescription = item.title,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Fit,
-        )
+        PinchZoomBox(modifier = Modifier.fillMaxSize()) {
+            AsyncImage(
+                model = model,
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+        }
         Surface(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -445,6 +446,49 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PinchZoomBox(
+    modifier: Modifier = Modifier,
+    onSingleTap: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = modifier
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onSingleTap?.invoke() },
+                    onDoubleTap = {
+                        scale = 1f
+                        offset = Offset.Zero
+                    },
+                )
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, panChange, zoomChange, _ ->
+                    val newScale = (scale * zoomChange).coerceIn(1f, 5f)
+                    val scaleRatio = if (scale > 0f) newScale / scale else 1f
+                    scale = newScale
+                    offset = if (scale <= 1.01f) {
+                        Offset.Zero
+                    } else {
+                        offset * scaleRatio + panChange
+                    }
+                }
+            }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = offset.x
+                translationY = offset.y
+            },
+    ) {
+        content()
     }
 }
 
