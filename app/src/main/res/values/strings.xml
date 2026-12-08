@@ -170,4 +170,11 @@
     <string name="player_video">Video</string>
     <string name="player_mute">Mute</string>
     <string name="player_unmute">Unmute</string>
+    <string name="player_tracks">Tracks</string>
+    <string name="player_tracks_video">Video quality</string>
+    <string name="player_tracks_audio">Audio</string>
+    <string name="player_tracks_subtitles">Subtitles</string>
+    <string name="player_no_tracks">No selectable tracks</string>
+    <string name="player_fill_fit">Fill / fit</string>
+    <string name="player_fullscreen">Fullscreen</string>
 </resources>

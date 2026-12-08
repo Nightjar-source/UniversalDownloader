@@ -1,9 +1,14 @@
 package com.karrar.downloadmanager.feature.player
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,11 +33,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -41,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,8 +76,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -131,6 +148,30 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
     var muted by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     var scrubValue by remember { mutableFloatStateOf(0f) }
+    var fullscreen by remember { mutableStateOf(false) }
+    var fillScreen by remember { mutableStateOf(false) }
+    var trackMenuOpen by remember { mutableStateOf(false) }
+    var currentTracks by remember(player) { mutableStateOf(player.currentTracks) }
+    var playerError by remember(player) { mutableStateOf<String?>(null) }
+    var videoWidth by remember(player) { mutableStateOf(0) }
+    var videoHeight by remember(player) { mutableStateOf(0) }
+
+    val activity = remember(context) { context.findActivity() }
+    val originalOrientation = remember {
+        activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    DisposableEffect(activity) {
+        onDispose { activity?.requestedOrientation = originalOrientation }
+    }
+
+    LaunchedEffect(activity, fullscreen) {
+        activity?.requestedOrientation = if (fullscreen) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            originalOrientation
+        }
+    }
 
     val prefs = remember {
         context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
@@ -147,7 +188,21 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                 ended = playbackState == Player.STATE_ENDED
                 if (playbackState == Player.STATE_READY) {
                     durationMs = player.duration.coerceAtLeast(0L)
+                    playerError = null
                 }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                playerError = error.message ?: error.javaClass.simpleName
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                currentTracks = tracks
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                videoWidth = videoSize.width
+                videoHeight = videoSize.height
             }
         }
         player.addListener(listener)
@@ -201,7 +256,11 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setBackgroundColor(android.graphics.Color.BLACK)
+                        resizeMode = PlayerView.RESIZE_MODE_FIT
                     }
+                },
+                update = { view ->
+                    view.resizeMode = if (fillScreen) PlayerView.RESIZE_MODE_FILL else PlayerView.RESIZE_MODE_FIT
                 },
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { view -> view.player = null },
@@ -372,6 +431,9 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                                 )
                             }
                             Spacer(Modifier.weight(1f))
+                            IconButton(onClick = { trackMenuOpen = true }) {
+                                Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.player_tracks))
+                            }
                             IconButton(
                                 onClick = {
                                     muted = !muted
@@ -389,12 +451,63 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
                                     ),
                                 )
                             }
+                            IconButton(onClick = { fillScreen = !fillScreen }) {
+                                Icon(
+                                    Icons.Filled.Crop,
+                                    contentDescription = stringResource(R.string.player_fill_fit),
+                                )
+                            }
+                            IconButton(onClick = { fullscreen = !fullscreen }) {
+                                Icon(
+                                    if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                                    contentDescription = stringResource(R.string.player_fullscreen),
+                                )
+                            }
                         }
                         Spacer(Modifier.height(2.dp))
                     }
                 }
             }
         }
+
+        val error = playerError
+        if (error != null) {
+            Surface(
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                tonalElevation = 4.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Button(onClick = {
+                        playerError = null
+                        player.prepare()
+                        player.play()
+                    }) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
+            }
+        }
+    }
+
+    if (trackMenuOpen) {
+        PlayerTrackDialog(
+            player = player,
+            tracks = currentTracks,
+            onDismiss = { trackMenuOpen = false },
+        )
     }
 }
 
@@ -447,6 +560,92 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
             }
         }
     }
+}
+
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@Composable
+private fun PlayerTrackDialog(
+    player: Player,
+    tracks: Tracks,
+    onDismiss: () -> Unit,
+) {
+    val supportedGroups = tracks.groups.mapNotNull { group ->
+        if (group.type != C.TRACK_TYPE_VIDEO &&
+            group.type != C.TRACK_TYPE_AUDIO &&
+            group.type != C.TRACK_TYPE_TEXT
+        ) return@mapNotNull null
+        val supportedIndices = (0 until group.length).filter { group.isTrackSupported(it) }
+        if (supportedIndices.isEmpty()) null else group to supportedIndices
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.player_tracks)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (supportedGroups.isEmpty()) {
+                    Text(stringResource(R.string.player_no_tracks))
+                } else {
+                    supportedGroups.forEach { (group, supportedIndices) ->
+                        val section = when (group.type) {
+                            C.TRACK_TYPE_VIDEO -> R.string.player_tracks_video
+                            C.TRACK_TYPE_AUDIO -> R.string.player_tracks_audio
+                            else -> R.string.player_tracks_subtitles
+                        }
+                        Text(
+                            stringResource(section),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        supportedIndices.forEach { index ->
+                            val selected = group.isTrackSelected(index)
+                            TextButton(onClick = {
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setTrackTypeDisabled(group.type, false)
+                                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(index)))
+                                    .build()
+                                onDismiss()
+                            }) {
+                                Text(if (selected) "✓ ${trackLabel(group, index)}" else trackLabel(group, index))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+    )
+}
+
+private fun trackLabel(group: Tracks.Group, index: Int): String {
+    val format = group.getTrackFormat(index)
+    val parts = mutableListOf<String>()
+    format.label?.takeIf { it.isNotBlank() }?.let(parts::add)
+    format.language?.takeIf { it.isNotBlank() && it != "und" }?.let(parts::add)
+    when (group.type) {
+        C.TRACK_TYPE_VIDEO -> {
+            if (format.width > 0 && format.height > 0) parts += "${format.width}×${format.height}"
+            if (format.bitrate > 0) parts += "${format.bitrate / 1000}kbps"
+        }
+        C.TRACK_TYPE_AUDIO -> if (format.bitrate > 0) parts += "${format.bitrate / 1000}kbps"
+    }
+    return parts.distinct().joinToString(" · ").ifBlank { "Track ${index + 1}" }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current != null) {
+        if (current is Activity) return current
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
 }
 
 @Composable

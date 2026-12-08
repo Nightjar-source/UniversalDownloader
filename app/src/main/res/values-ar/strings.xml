@@ -170,4 +170,11 @@
     <string name="player_video">فيديو</string>
     <string name="player_mute">كتم الصوت</string>
     <string name="player_unmute">إلغاء الكتم</string>
+    <string name="player_tracks">المسارات</string>
+    <string name="player_tracks_video">جودة الفيديو</string>
+    <string name="player_tracks_audio">الصوت</string>
+    <string name="player_tracks_subtitles">الترجمة</string>
+    <string name="player_no_tracks">لا توجد مسارات قابلة للاختيار</string>
+    <string name="player_fill_fit">ملء / احتواء</string>
+    <string name="player_fullscreen">ملء الشاشة</string>
 </resources>
