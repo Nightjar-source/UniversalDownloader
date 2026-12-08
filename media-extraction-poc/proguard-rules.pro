@@ -1,0 +1,26 @@
+# Mirrors the shipped :app release rules. The PoC emulator job runs this
+# minified build against the real yt-dlp/CPython runtime, so any reflective
+# surface R8 breaks shows up here before an :app release is cut.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
+-keepattributes AnnotationDefault,InnerClasses,EnclosingMethod,Signature
+-keep class kotlin.Metadata { *; }
+
+-keep class com.yausername.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.yausername.**
+-dontwarn com.fasterxml.jackson.**
+
+# The Python runtime is unpacked with Apache Commons IO/Compress; R8 merging
+# these into package-less classes made the engine fail at init.
+-keep class org.apache.commons.io.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-keepnames class org.apache.commons.** { *; }
+-keepclassmembers class org.apache.commons.** { *; }
+
+-keep class androidx.media3.** { *; }
+-dontwarn androidx.media3.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.slf4j.impl.**

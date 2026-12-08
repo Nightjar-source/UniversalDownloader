@@ -56,6 +56,28 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    buildTypes {
+        getByName("debug") {
+            // CI-only module. Debug is the instrumented-test target, so minify
+            // it with the same rules the shipped :app uses; the emulator job
+            // then proves the reflective Python/yt-dlp runtime survives R8.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
 }
 
 dependencies {

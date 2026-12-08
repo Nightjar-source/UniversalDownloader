@@ -17,8 +17,8 @@ android {
         applicationId = "com.karrar.downloadmanager"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 152
-        versionName = "1.5.2"
+        versionCode = 153
+        versionName = "1.5.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -30,6 +30,12 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/*.version"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/INDEX.LIST"
+            excludes += "**/*.kotlin_metadata"
+            excludes += "DebugProbesKt.bin"
+            excludes += "kotlin-tooling-metadata.json"
         }
         // youtubedl-android bundles Python/yt-dlp/FFmpeg/aria2c native runtime
         // that must be extracted to a filesystem path before execution.
@@ -80,15 +86,15 @@ android {
 
     buildTypes {
         getByName("release") {
-            // Deliberately NOT minified. The bundled engine (youtubedl-android)
-            // reaches its Python/FFmpeg layer through reflection, ServiceLoader
-            // and JNI, and full-mode R8 renames/merges those classes. Every
-            // shipped APK then failed at engine init with an obfuscated class
-            // name as the error message (e.g. "no0"), while the unminified PoC
-            // worked. Until the engine can be exercised behind R8 on a device,
-            // ship the configuration that actually runs.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 shrinks the unminified ~77 MB dex down to the classes the app
+            // really reaches. Obfuscation stays off on purpose: the engine's
+            // Python unzipper reported opaque class names (e.g. "no0") when R8
+            // renamed merged Apache Commons classes, so names are kept while
+            // unused code is still removed. The keep rules in proguard-rules.pro
+            // pin the reflective engine surface, and the PoC emulator job runs
+            // the same rules against a real minified release build.
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -159,11 +165,13 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
 
-    // Real yt-dlp extraction engine in the shipped app. GPL-3.0 wrapper +
-    // GPL-2.0 aria2 + FFmpeg/Python terms: see docs/THIRD_PARTY_LICENSE_AUDIT.md.
+    // Real yt-dlp extraction engine in the shipped app. FFmpeg is required for
+    // video+audio merging and the guaranteed MP3 path. aria2c is intentionally
+    // NOT bundled: the app never passes `--downloader libaria2c.so`, so the
+    // ~6 MB per ABI binary was dead weight (the PoC module still uses it).
+    // GPL-3.0 wrapper + FFmpeg/Python terms: see docs/THIRD_PARTY_LICENSE_AUDIT.md.
     implementation(libs.youtubedl.android.library)
     implementation(libs.youtubedl.android.ffmpeg)
-    implementation(libs.youtubedl.android.aria2c)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

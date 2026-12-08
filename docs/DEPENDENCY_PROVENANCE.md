@@ -12,7 +12,7 @@ All baseline versions come from `caliq5`'s version catalog (see `REFERENCE_GRADL
 | `androidx.compose.material:material-icons-extended` | 1.7.8 | Google Maven `maven-metadata.xml` | Navigation and action icons |
 | `junit:junit` | 4.13.2 | Established stable release | JVM unit tests (no extra mocking framework needed; fakes are hand-written) |
 | `androidx.compose.material3.adaptive:adaptive` | 1.3.0 | Google Maven `group-index.xml` (1.3.0 stable; 1.4.0-alpha03 deliberately not used), `adaptive-android-1.3.0.module` requires `window-core:1.5.0` | Official window size classes (`currentWindowAdaptiveInfoV2()`) for the adaptive shell, replacing `BoxWithConstraints` |
-| `io.github.junkfood02.youtubedl-android:library`, `:ffmpeg`, `:aria2c` | 0.18.1 | Maven Central metadata (`latest == release == 0.18.1`) and the published AARs (4 ABIs, `minSdk 24`, `res/raw/ytdlp`) | Real extraction engine in `:app`; GPL-3.0 / GPL-2.0 terms recorded in `THIRD_PARTY_LICENSE_AUDIT.md` |
+| `io.github.junkfood02.youtubedl-android:library`, `:ffmpeg` | 0.18.1 | Maven Central metadata (`latest == release == 0.18.1`) and the published AARs (4 ABIs, `minSdk 24`, `res/raw/ytdlp`) | Real extraction engine in `:app`; GPL-3.0 terms recorded in `THIRD_PARTY_LICENSE_AUDIT.md`. aria2c 0.18.1 is PoC-only since 1.5.3 |
 
 ## Deliberately not added
 

@@ -38,8 +38,9 @@ downloader.cancel("stable-process-id")
 ## Real engine
 
 `KarrarYtDlpEngine` uses `io.github.junkfood02.youtubedl-android:library` +
-`ffmpeg` + `aria2c` `0.18.1`, which packages official yt-dlp on Android CPython
-with QuickJS, FFmpeg and aria2c. The library adds no second independent queue.
+`ffmpeg` `0.18.1`, which packages official yt-dlp on Android CPython with
+QuickJS and FFmpeg. aria2c is intentionally not bundled. The library adds no
+second independent queue.
 The host app owns persistence, notifications, lifecycle, Media3 playback, and
 foreground service. The app module integrates with its existing `DownloadManager`;
 it does not create another queue.

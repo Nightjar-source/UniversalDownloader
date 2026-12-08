@@ -46,11 +46,11 @@ dependencies {
     api(libs.okhttp)
     api(libs.androidx.core.ktx)
 
-    // Bundled Android CPython + yt-dlp + QuickJS + FFmpeg + aria2c.
-    // GPL-3.0 youtubedl-android wrapper and GPL-2.0 aria2; see license docs.
+    // Bundled Android CPython + yt-dlp + QuickJS + FFmpeg.
+    // GPL-3.0 youtubedl-android wrapper; see license docs. aria2c is not
+    // bundled because the app never passes `--downloader` (PoC-only).
     api(libs.youtubedl.android.library)
     api(libs.youtubedl.android.ffmpeg)
-    api(libs.youtubedl.android.aria2c)
 
     testImplementation(libs.junit)
 }

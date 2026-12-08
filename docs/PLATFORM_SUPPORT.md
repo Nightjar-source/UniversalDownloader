@@ -16,7 +16,8 @@ Direct media from a social platform's own CDN (for example a public `i.redd.it` 
 
 ### Real engine in the shipped app
 
-`:app` links `io.github.junkfood02.youtubedl-android:library|ffmpeg|aria2c:0.18.1`.
+`:app` links `io.github.junkfood02.youtubedl-android:library|ffmpeg:0.18.1`
+(aria2c stays in the PoC module only; the app never passes `--downloader`).
 `YtDlpAdapter` guards every engine call against `Throwable` (a native
 `UnsatisfiedLinkError` must not close the app), and the "Engine & supported
 sites" dialog prints the installed version and the engine's own

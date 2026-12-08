@@ -1,6 +1,15 @@
 # Release keep rules for R8 (full mode). Verified by CI task
 # :app:minifyReleaseWithR8 — no local Gradle build in this environment.
 #
+# Names stay readable: the engine's Python unzipper surfaces class names in its
+# errors, and obfuscated names made those errors unactionable. R8 still removes
+# all unused classes/methods; only renaming is disabled.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
+-keepattributes AnnotationDefault,InnerClasses,EnclosingMethod,Signature
+-keep class kotlin.Metadata { *; }
+#
 # Kotlin serialization generated serializers are looked up reflectively.
 -keep,includedescriptorclasses class com.karrar.downloadmanager.**$$serializer { *; }
 -keepclassmembers class com.karrar.downloadmanager.** { *** Companion; }
@@ -21,7 +30,7 @@
 # The Python runtime is unpacked with Apache Commons IO/Compress. R8 used to
 # merge these into short, package-less classes and the engine then died at init
 # with an obfuscated class name as the message (NoClassDefFoundError: no0).
-# Release builds are unminified today; these rules keep the door open safely.
+# Keep the whole reflective surface, names included.
 -keep class org.apache.commons.io.** { *; }
 -keep class org.apache.commons.compress.** { *; }
 -keepnames class org.apache.commons.** { *; }

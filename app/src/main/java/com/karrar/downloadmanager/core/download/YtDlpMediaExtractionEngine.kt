@@ -14,7 +14,6 @@ import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.security.EngineErrorText
 import com.karrar.downloadmanager.core.storage.SafeFileNames
 import com.karrar.downloadmanager.platform.adapters.DirectMediaAdapter
-import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -30,9 +29,9 @@ import java.io.File
  * Real [MediaExtractionEngine] backed by `yausername/youtubedl-android`.
  *
  * The bundled runtime is official yt-dlp on Android CPython with QuickJS for
- * JavaScript challenges, FFmpeg for merging/audio extraction, and aria2c as an
- * optional transport. No second queue is created; callers can use this class
- * directly, while [DownloadManager] remains the app's persistent queue.
+ * JavaScript challenges and FFmpeg for merging/audio extraction. No second
+ * queue is created; callers can use this class directly, while [DownloadManager]
+ * remains the app's persistent queue.
  *
  * Security limits are intentional: public content only. No cookies, accounts,
  * DRM, paywall, private-account, anti-bot, geo-block, or rate-limit bypass. No
@@ -47,9 +46,8 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         if (ready) return
         synchronized(this) {
             if (ready) return
-            // Optional helpers must not disable progressive-format extraction.
+            // Optional helper must not disable progressive-format extraction.
             runCatching { FFmpeg.getInstance().init(context.applicationContext) }
-            runCatching { Aria2c.getInstance().init(context.applicationContext) }
             try {
                 YoutubeDL.getInstance().init(context.applicationContext)
                 ready = true

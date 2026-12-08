@@ -28,7 +28,7 @@ app's `MediaExtractionEngine` is implemented by `YtDlpMediaExtractionEngine`.
 - Retry/bounded error recovery in `DownloadManager`.
 - FFmpeg merge (`bestvideo+bestaudio` + `--merge-output-format mp4`) via
   `youtubedl-android:ffmpeg`.
-- aria2c optional `--downloader libaria2c.so` transport.
+- aria2c optional `--downloader libaria2c.so` transport (PoC module only; not shipped in `:app`).
 - QuickJS JavaScript challenge runtime supplied by `youtubedl-android`.
 - Official explicit stable-channel engine update `updateEngine` /
   `YtDlpAdapter.updateEngine`; never automatic.

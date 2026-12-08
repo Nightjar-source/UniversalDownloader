@@ -12,9 +12,9 @@ actually live: `:app` (shipped releases) vs `:media-extraction-poc`
 | `vargHQ/social-media-video-downloader` (`@vargai/video-downloader` 0.1.0) | **MIT** © varg (`LICENSE` read in vendored copy) | `poc-extraction/vdl-vendored/` reference + `VdlKotlin.kt` port | vendored reference; **not built, not shipped** | include MIT + copyright text | MIT does **not** extend to anything it shells out to |
 | **youtubedl-android** (`io.github.junkfood02.youtubedl-android:library|ffmpeg:0.18.1`) | **GPL-3.0** (upstream `LICENSE` + GitHub API license field, 2026-12-02) | **`:app` (since 2026-12-03) and `:media-extraction-poc`** | real `YtDlpAdapter` in `:app` for page URLs; also in the isolated PoC | GPL-3.0 obligations now apply to shipped `:app` releases: include license text, offer complete corresponding source (this repo), no additional restrictions | version `0.18.1` verified as Maven Central `latest == release`; upstream repo `yausername/youtubedl-android` |
 | yt-dlp (bundled inside the youtubedl-android AAR as `R.raw.ytdlp` + executed with bundled Python) | **Unlicense** (core) + **per-extractor licenses** (e.g. various YouTube-related clauses) | transitively inside PoC APK | bundled by upstream, not by us directly | per-component notices must accompany distribution; extractor licenses reviewed before shipping beyond PoC | the real extraction engine |
-| FFmpeg (`:ffmpeg:0.18.1` AAR, `libffmpeg.so` + `libffmpeg.zip.so`) | **LGPL-2.1+ or GPL-2+ depending on upstream build flags** (not verified for this build) | `:media-extraction-poc` only | bundled by upstream | full FFmpeg notices; LGPL relink/source obligations or GPL source obligations — **verify upstream build configuration before any distribution** | used for merging/`--merge-output-format` |
-| **aria2c** (`:aria2c:0.18.1` AAR, `libaria2c.so`, 20,262,052 bytes) | **GPL-2.0-or-later** (aria2 project; upstream of the wrapper) | **`:app` and `:media-extraction-poc`** (2026-12-03) | initialized via `Aria2c.getInstance().init(context)` and used with `--downloader libaria2c.so` in both modules | GPL-2.0 notices + source offer apply to shipped `:app` releases | artifact + 4 ABIs verified from the published AAR; Maven Central `release=0.18.1`; official upstream README documents this setup |
-| Python runtime (bundled `libpython.zip.so`, extracted at init) | **PSF Python License** (+ bundled stdlib module licenses) | `:media-extraction-poc` only | bundled by upstream | include PSF license text with distribution | no Chaquopy involved |
+| FFmpeg (`:ffmpeg:0.18.1` AAR, `libffmpeg.so` + `libffmpeg.zip.so`) | **LGPL-2.1+ or GPL-2+ depending on upstream build flags** (not verified for this build) | **`:app` and `:media-extraction-poc`** | required for video+audio merging and the MP3 path (~34 MB per ABI) | full FFmpeg notices; LGPL relink/source obligations or GPL source obligations — **verify upstream build configuration before any distribution** | used for merging/`--merge-output-format` and `--extract-audio` |
+| **aria2c** (`:aria2c:0.18.1` AAR, `libaria2c.so`, 20,262,052 bytes) | **GPL-2.0-or-later** (aria2 project; upstream of the wrapper) | **`:media-extraction-poc` only** | used with `--downloader libaria2c.so` in the PoC; removed from `:app` in 1.5.3 (never passed `--downloader`, so the ~6 MB/ABI binary was dead weight) | GPL-2.0 notices + source offer apply only to PoC artifacts | artifact + 4 ABIs verified from the published AAR; Maven Central `release=0.18.1`; official upstream README documents this setup |
+| Python runtime (bundled `libpython.zip.so`, extracted at init) | **PSF Python License** (+ bundled stdlib module licenses) | **`:app` and `:media-extraction-poc`** | bundled by upstream | include PSF license text with distribution | no Chaquopy involved |
 | Transitive deps of youtubedl-android 0.18.1 (from the published POM, read 2026-12-02): `kotlin-stdlib-jdk8:1.7.22`, `common:0.18.1`, `androidx.appcompat:appcompat:1.4.2`, `androidx.core:core-ktx:1.8.0`, `jackson-databind/annotations:2.11.1`, `commons-io:2.5` | Apache-2.0 (Kotlin/AndroidX/Jackson), **Apache-2.0** (commons-io) | PoC APK (runtime) | transitively included by Gradle | standard Apache-2.0 notices | Gradle resolves newer versions where `:app`/PoC request them (e.g. core-ktx 1.19.1) |
 | AndroidX Compose / Media3 / Room / DataStore / activity-core-ktx / lifecycle | Apache-2.0 (Kotlin JetBrains artifacts where noted) | `:app` + PoC | integrated | include AndroidX/Kotlin notices | versions pinned in `gradle/libs.versions.toml` |
 | OkHttp 5.5.1 | Apache-2.0 | `:app` + PoC | integrated | notice | |
@@ -38,12 +38,12 @@ actually live: `:app` (shipped releases) vs `:media-extraction-poc`
 ## Status
 
 **`:app` links `:karrar-downloader`, which `api`s GPL-3.0
-youtubedl-android + bundled yt-dlp + Android CPython + QuickJS + FFmpeg +
-aria2c.** `:karrar-downloader` is a mergeable Android library. `:app` also
+youtubedl-android + bundled yt-dlp + Android CPython + QuickJS + FFmpeg.**
+`:karrar-downloader` is a mergeable Android library. `:app` also
 initializes the real `YtDlpMediaExtractionEngine`. Direct-media/OkHttp and
 Media3 remain in use. No final legal/distribution claim is made; verify FFmpeg
 flags, notices, GPL source offer, ABI, and per-platform terms before shipping.
-**`:media-extraction-poc` links GPL-3.0 youtubedl-android + its bundled
+**`:media-extraction-poc` links GPL-3.0 youtubedl-android + aria2c + its bundled
 yt-dlp/FFmpeg/Python** and is built as a separate APK for verification; it is
 not part of any signed release. No final-distribution claim is made.
 

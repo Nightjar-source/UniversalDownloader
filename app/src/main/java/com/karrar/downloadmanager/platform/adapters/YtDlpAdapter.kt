@@ -9,7 +9,6 @@ import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.model.PlatformCapabilities
 import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.security.EngineErrorText
-import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -71,10 +70,9 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
         if (ready) return
         synchronized(this) {
             if (ready) return
-            // FFmpeg and aria2c are optional helpers: a failure there must not
-            // disable extraction of progressive formats.
+            // FFmpeg is an optional helper: a failure there must not disable
+            // extraction of progressive formats.
             runCatching { FFmpeg.getInstance().init(context) }
-            runCatching { Aria2c.getInstance().init(context) }
             try {
                 YoutubeDL.getInstance().init(context)
                 ready = true

@@ -1,7 +1,6 @@
 package com.karrar.downloadmanager.downloader
 
 import android.content.Context
-import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -14,7 +13,7 @@ import java.io.File
 /**
  * Mergeable Android-library engine backed by `yausername/youtubedl-android`.
  *
- * Real Android CPython + yt-dlp + QuickJS + FFmpeg + aria2c runtime. No app
+ * Real Android CPython + yt-dlp + QuickJS + FFmpeg runtime. No app
  * UI, no service, no queue, no cookies, no account, no DRM/paywall bypass. The
  * host app owns persistence, queueing, notifications, Media3 playback and
  * user-facing license display. This class does not introduce a second queue.
@@ -102,7 +101,6 @@ class KarrarYtDlpEngine(private val context: Context) {
             .addOption("--print", "after_move:filepath")
             .addOption("-f", formatId)
             .addOption("-o", outputTemplate)
-            .addOption("--downloader", "libaria2c.so")
         if (formatId.contains('+') || formatId.contains("bestvideo")) ytRequest.addOption("--merge-output-format", "mp4")
         if (request.audioOnly) {
             ytRequest.addOption("--extract-audio").addOption("--audio-format", "mp3").addOption("--audio-quality", "0")
@@ -172,7 +170,6 @@ class KarrarYtDlpEngine(private val context: Context) {
         synchronized(this) {
             if (ready) return
             runCatching { FFmpeg.getInstance().init(context.applicationContext) }
-            runCatching { Aria2c.getInstance().init(context.applicationContext) }
             YoutubeDL.getInstance().init(context.applicationContext)
             ready = true
         }
