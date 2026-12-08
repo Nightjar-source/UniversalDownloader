@@ -1,11 +1,15 @@
 package com.karrar.downloadmanager.core.download
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import com.karrar.downloadmanager.core.database.DownloadRepository
 import com.karrar.downloadmanager.core.database.LibraryRepository
 import com.karrar.downloadmanager.core.model.AppError
@@ -196,9 +200,13 @@ class DownloadManager(
         cancel(id)
         scope.launch {
             val item = repository.get(id) ?: return@launch
-            MediaDeletion.delete(context, item.filePath)
+            when (MediaDeletion.delete(context, item.filePath)) {
+                com.karrar.downloadmanager.core.storage.DeletionResult.Deleted,
+                com.karrar.downloadmanager.core.storage.DeletionResult.AlreadyGone -> repository.delete(id)
+                is com.karrar.downloadmanager.core.storage.DeletionResult.PermissionRequired,
+                is com.karrar.downloadmanager.core.storage.DeletionResult.Failed -> Unit
+            }
             tempFile(id).delete()
-            repository.delete(id)
         }
     }
 
@@ -594,7 +602,9 @@ class DownloadManager(
     fun tempFile(id: Long): File = File(destDir(), ".$id.part")
 
     private fun exportToMediaStore(source: File, displayName: String, mimeType: String): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return exportToPublicDownloadsLegacy(source, displayName, mimeType)
+        }
         return try {
             val resolver = context.contentResolver
             val values = ContentValues().apply {
@@ -613,6 +623,52 @@ class DownloadManager(
             uri.toString()
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /** API 24-28 has no scoped `MediaStore.Downloads`; copy into visible shared Downloads when allowed. */
+    private fun exportToPublicDownloadsLegacy(source: File, displayName: String, mimeType: String): String? {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return null
+
+        var target: File? = null
+        return try {
+            val directory = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "KarrarTubeDownload",
+            ).apply { mkdirs() }
+            if (!directory.isDirectory) return null
+            val output = uniquePublicFile(directory, displayName.ifBlank { "download" })
+            target = output
+            source.inputStream().use { input ->
+                output.outputStream().use { outputStream -> input.copyTo(outputStream) }
+            }
+            MediaScannerConnection.scanFile(
+                context,
+                arrayOf(output.absolutePath),
+                arrayOf(mimeType.ifBlank { "application/octet-stream" }),
+                null,
+            )
+            output.absolutePath
+        } catch (_: Exception) {
+            target?.let { runCatching { it.delete() } }
+            null
+        }
+    }
+
+    private fun uniquePublicFile(directory: File, displayName: String): File {
+        val first = File(directory, displayName)
+        if (!first.exists()) return first
+        val base = displayName.substringBeforeLast('.', displayName)
+        val extension = displayName.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.let { ".$it" }.orEmpty()
+        var counter = 1
+        while (true) {
+            val candidate = File(directory, "$base ($counter)$extension")
+            if (!candidate.exists()) return candidate
+            counter += 1
         }
     }
 

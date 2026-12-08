@@ -84,6 +84,40 @@ class HomeViewModel(
         }
     }
 
+    /** Shared-link flow: choose a safe best format and start immediately; no sheet required. */
+    fun analyzeAndDownloadPreferred() {
+        val value = _input.value.trim()
+        if (value.isEmpty()) return
+        scope.launch {
+            _loading.value = true
+            _error.value = null
+            _media.value = null
+            _sheetOpen.value = false
+            try {
+                when (val result = analyzer.analyze(value)) {
+                    is Outcome.Success -> {
+                        _media.value = result.value
+                        val format = preferredDownloadFormat(result.value)
+                        if (format == null) {
+                            _sheetOpen.value = !FormatClassifier.group(result.value.formats).isEmpty
+                        } else {
+                            download(format, confirmationMessage = R.string.share_download_started)
+                        }
+                    }
+                    is Outcome.Failure -> _error.value = result.error
+                }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                _error.value = AppError.Engine(
+                    com.karrar.downloadmanager.core.security.EngineErrorText
+                        .sanitize(t, "link analysis failed")
+                )
+            } finally {
+                _loading.value = false
+            }
+        }
+    }
+
     fun showFormats() {
         if (_media.value != null) _sheetOpen.value = true
     }
@@ -92,13 +126,13 @@ class HomeViewModel(
         _sheetOpen.value = false
     }
 
-    fun download(format: MediaFormat) {
+    fun download(format: MediaFormat, confirmationMessage: Int = R.string.download_added) {
         val info = _media.value ?: return
         scope.launch {
             try {
                 when (val result = manager.enqueue(info, format)) {
                     is Outcome.Success -> {
-                        _notice.value = R.string.download_added
+                        _notice.value = confirmationMessage
                         _sheetOpen.value = false
                         _media.value = null
                         _input.value = ""
@@ -118,4 +152,12 @@ class HomeViewModel(
     fun consumeNotice() {
         _notice.value = null
     }
+}
+
+/** Best immediate choice for shared links, including image-only and audio-only pages. */
+internal fun preferredDownloadFormat(info: MediaInfo): MediaFormat? {
+    val grouped = FormatClassifier.group(info.formats)
+    return grouped.videos.firstOrNull()
+        ?: grouped.audios.firstOrNull()
+        ?: grouped.images.firstOrNull()
 }

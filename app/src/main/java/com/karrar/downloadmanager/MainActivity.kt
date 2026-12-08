@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.karrar.downloadmanager.core.designsystem.AppTheme
 import com.karrar.downloadmanager.core.designsystem.LocaleController
@@ -21,19 +22,27 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val notificationPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { /* downloads continue regardless; UI explains why notifications matter */ }
+    private val downloadPermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { /* individual steps re-check permission; denied public-folder access uses app-private fallback */ }
 
     private fun requestNotifications() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val permissions = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) permissions += Manifest.permission.POST_NOTIFICATIONS
         }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) permissions += Manifest.permission.WRITE_EXTERNAL_STORAGE
+        }
+        if (permissions.isNotEmpty()) downloadPermissions.launch(permissions.toTypedArray())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,7 +123,7 @@ class MainActivity : ComponentActivity() {
             container.mainViewModel.navigate(Route.HOME)
             if (action == Intent.ACTION_SEND) {
                 requestNotifications()
-                container.homeViewModel.analyze()
+                container.homeViewModel.analyzeAndDownloadPreferred()
             }
         }
     }

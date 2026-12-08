@@ -1,5 +1,9 @@
 package com.karrar.downloadmanager.feature.library
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -28,9 +32,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -58,8 +66,32 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     val query by viewModel.query.collectAsState()
     val filter by viewModel.filter.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
+    val deletionPermissionRequest by viewModel.deletionPermissionRequest.collectAsState()
+    val deletionMessage by viewModel.deletionMessage.collectAsState()
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     val selectedName = stringResource(R.string.library_selected_count, selectedIds.size)
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val deletionPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) viewModel.retryAfterDeletionPermission()
+        else viewModel.cancelDeletionPermission()
+    }
+
+    LaunchedEffect(deletionPermissionRequest) {
+        val request = deletionPermissionRequest ?: return@LaunchedEffect
+        deletionPermissionLauncher.launch(
+            IntentSenderRequest.Builder(request.intentSender).build(),
+        )
+    }
+
+    LaunchedEffect(deletionMessage) {
+        val message = deletionMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(context.getString(message))
+        viewModel.clearDeletionMessage()
+    }
 
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -185,6 +217,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     FloatingTopBar(
         title = stringResource(R.string.library_title),
         modifier = Modifier.align(Alignment.TopCenter),
+    )
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(16.dp),
     )
     }
 

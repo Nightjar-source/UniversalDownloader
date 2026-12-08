@@ -1,10 +1,13 @@
 package com.karrar.downloadmanager.feature.library
 
 import android.content.Context
+import android.content.IntentSender
 import androidx.lifecycle.ViewModel
+import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.database.LibraryRepository
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
+import com.karrar.downloadmanager.core.storage.DeletionResult
 import com.karrar.downloadmanager.core.storage.MediaDeletion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +31,12 @@ class LibraryViewModel(
 
     private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
     val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
+
+    private val _deletionPermissionRequest = MutableStateFlow<DeletionPermissionRequest?>(null)
+    val deletionPermissionRequest: StateFlow<DeletionPermissionRequest?> = _deletionPermissionRequest.asStateFlow()
+
+    private val _deletionMessage = MutableStateFlow<Int?>(null)
+    val deletionMessage: StateFlow<Int?> = _deletionMessage.asStateFlow()
 
     val all: StateFlow<List<LibraryItem>> = repository.all.stateIn(
         scope, SharingStarted.WhileSubscribed(5_000), emptyList()
@@ -61,24 +70,79 @@ class LibraryViewModel(
     fun deleteSelectedFromApp() = removeSelected(deleteFile = false)
     fun deleteSelectedFromPhone() = removeSelected(deleteFile = true)
 
-    /** Backwards-compatible app-only bulk delete. UI uses explicit confirmation. */
+    /** Backwards-compatible bulk app-only delete. UI uses explicit confirmation. */
     fun deleteSelected() = deleteSelectedFromApp()
+
+    fun retryAfterDeletionPermission() {
+        val request = _deletionPermissionRequest.value ?: return
+        _deletionPermissionRequest.value = null
+        remove(request.retryItems, deleteFile = true, clearSelection = false)
+    }
+
+    fun cancelDeletionPermission() {
+        _deletionPermissionRequest.value = null
+        _deletionMessage.value = R.string.library_delete_failed
+    }
+
+    fun clearDeletionMessage() { _deletionMessage.value = null }
 
     private fun removeSelected(deleteFile: Boolean) {
         val ids = _selectedIds.value
         scope.launch {
             val toDelete = all.value.filter { it.id in ids }
-            remove(toDelete, deleteFile, clearSelection = true)
+            removeNow(toDelete, deleteFile, clearSelection = true)
         }
     }
 
     private fun remove(items: List<LibraryItem>, deleteFile: Boolean, clearSelection: Boolean = true) {
-        scope.launch {
-            items.forEach { item ->
-                if (deleteFile) MediaDeletion.delete(appContext, item.filePath)
+        scope.launch { removeNow(items, deleteFile, clearSelection) }
+    }
+
+    private suspend fun removeNow(items: List<LibraryItem>, deleteFile: Boolean, clearSelection: Boolean) {
+        val permissionItems = mutableListOf<LibraryItem>()
+        val failedItems = mutableListOf<LibraryItem>()
+        var permissionIntentSender: IntentSender? = null
+
+        items.forEach { item ->
+            if (!deleteFile) {
                 repository.delete(item.id)
+                return@forEach
             }
-            if (clearSelection) _selectedIds.value = emptySet()
+
+            when (val result = MediaDeletion.delete(appContext, item.filePath)) {
+                DeletionResult.Deleted,
+                DeletionResult.AlreadyGone -> repository.delete(item.id)
+                is DeletionResult.PermissionRequired -> {
+                    permissionIntentSender = result.intentSender
+                    permissionItems += item
+                }
+                is DeletionResult.Failed -> failedItems += item
+            }
+        }
+
+        val intentSender = permissionIntentSender
+        if (intentSender != null && permissionItems.isNotEmpty()) {
+            _deletionPermissionRequest.value = DeletionPermissionRequest(
+                intentSender = intentSender,
+                retryItems = permissionItems.toList(),
+            )
+        }
+
+        if (failedItems.isNotEmpty()) {
+            _deletionMessage.value = R.string.library_delete_failed
+        }
+
+        if (clearSelection) {
+            _selectedIds.value = if (failedItems.isEmpty() && permissionItems.isEmpty()) {
+                emptySet()
+            } else {
+                (failedItems + permissionItems).mapTo(mutableSetOf()) { it.id }
+            }
         }
     }
 }
+
+data class DeletionPermissionRequest(
+    val intentSender: IntentSender,
+    val retryItems: List<LibraryItem>,
+)
