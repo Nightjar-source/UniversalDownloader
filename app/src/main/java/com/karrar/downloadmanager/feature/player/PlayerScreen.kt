@@ -63,6 +63,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,7 +109,11 @@ import java.io.File
  */
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
-fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
+fun PlayerScreen(
+    item: LibraryItem?,
+    onBack: () -> Unit,
+    onFullscreenChange: (Boolean) -> Unit = {},
+) {
     if (item == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             FilledIconButton(onClick = onBack) {
@@ -150,7 +156,14 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
     var muted by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     var scrubValue by remember { mutableFloatStateOf(0f) }
-    var fullscreen by remember { mutableStateOf(false) }
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val currentOnFullscreenChange by rememberUpdatedState(onFullscreenChange)
+
+    LaunchedEffect(fullscreen) { currentOnFullscreenChange(fullscreen) }
+    DisposableEffect(Unit) {
+        onDispose { currentOnFullscreenChange(false) }
+    }
+
     var fillScreen by remember { mutableStateOf(false) }
     var trackMenuOpen by remember { mutableStateOf(false) }
     var currentTracks by remember(player) { mutableStateOf(player.currentTracks) }
@@ -159,7 +172,7 @@ fun PlayerScreen(item: LibraryItem?, onBack: () -> Unit) {
     var videoHeight by remember(player) { mutableStateOf(0) }
 
     val activity = remember(context) { context.findActivity() }
-    val originalOrientation = remember {
+    val originalOrientation = rememberSaveable {
         activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 

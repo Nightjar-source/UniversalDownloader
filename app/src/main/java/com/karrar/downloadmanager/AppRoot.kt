@@ -48,7 +48,10 @@ import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -97,6 +100,7 @@ fun AppRoot(
     // Reading the snapshot-backed back stack in composition keeps the chrome in
     // sync with Navigation 3 without a second source of truth.
     val currentRoute = (backStack.lastOrNull() ?: AppNavKey.Home).toRoute()
+    var playerFullscreen by rememberSaveable { mutableStateOf(false) }
 
     val network by container.networkMonitor.status.collectAsState(
         NetworkMonitor.Status(online = true, onWifi = true, onMetered = false)
@@ -146,7 +150,11 @@ fun AppRoot(
             SettingsScreen(viewModel = container.settingsViewModel)
         }
         entry<AppNavKey.Player> { key ->
-            PlayerScreen(item = key.item, onBack = onBack)
+            PlayerScreen(
+                item = key.item,
+                onBack = onBack,
+                onFullscreenChange = { playerFullscreen = it },
+            )
         }
         entry<AppNavKey.Browser> { key ->
             BrowserScreen(
@@ -159,7 +167,7 @@ fun AppRoot(
     }
 
     Row(modifier.fillMaxSize()) {
-        if (usesRail) {
+        if (usesRail && !playerFullscreen) {
             NavigationRailColumn(targets, currentRoute, container.mainViewModel)
             Spacer(Modifier.width(8.dp))
         }
