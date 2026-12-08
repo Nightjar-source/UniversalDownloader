@@ -49,7 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -72,7 +72,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     val deletionMessage by viewModel.deletionMessage.collectAsState()
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     val selectedName = stringResource(R.string.library_selected_count, selectedIds.size)
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     val deletionPermissionLauncher = rememberLauncherForActivityResult(
@@ -91,7 +91,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
 
     LaunchedEffect(deletionMessage) {
         val message = deletionMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(context.getString(message))
+        snackbarHostState.showSnackbar(resources.getString(message))
         viewModel.clearDeletionMessage()
     }
 
