@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Detects the media behind the page the user is currently reading.
@@ -63,8 +64,11 @@ class BrowserViewModel(
             try {
                 // 1) Instant pass: public HTML metadata only. No Python/engine
                 //    boot, so the download button can appear in a few hundred
-                //    milliseconds on pages that expose their media publicly.
-                val fast = analyzer.analyzeWith(FAST_ADAPTER_ID, url)
+                //    milliseconds on pages that expose their media publicly. A
+                //    slow page never delays the engine by more than 3 seconds.
+                val fast = withTimeoutOrNull(FAST_TIMEOUT_MS) {
+                    analyzer.analyzeWith(FAST_ADAPTER_ID, url)
+                }
                 if (fast is Outcome.Success &&
                     !FormatClassifier.group(fast.value.formats).isEmpty
                 ) {
@@ -163,5 +167,8 @@ class BrowserViewModel(
     private companion object {
         /** The dependency-free public-page adapter id (`HtmlMediaAdapter`). */
         const val FAST_ADAPTER_ID = "page"
+
+        /** Upper bound for the instant pass before the full chain may start. */
+        const val FAST_TIMEOUT_MS = 3_000L
     }
 }
