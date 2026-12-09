@@ -6,6 +6,10 @@
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
 -keepattributes AnnotationDefault,InnerClasses,EnclosingMethod,Signature
 -keep class kotlin.Metadata { *; }
+# The instrumented test APK runs inside the (minified) app process and resolves
+# Kotlin lambda base classes from the app APK. R8 shrank them away and the whole
+# test process crashed with NoClassDefFoundError: kotlin/jvm/internal/Lambda.
+-keep class kotlin.jvm.internal.** { *; }
 
 -keep class com.yausername.** { *; }
 -keep class com.fasterxml.jackson.** { *; }

@@ -9,6 +9,9 @@
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
 -keepattributes AnnotationDefault,InnerClasses,EnclosingMethod,Signature
 -keep class kotlin.Metadata { *; }
+# Kotlin lambdas and the androidTest process both resolve their base classes from
+# the shipped APK; never let R8 remove them.
+-keep class kotlin.jvm.internal.** { *; }
 #
 # Kotlin serialization generated serializers are looked up reflectively.
 -keep,includedescriptorclasses class com.karrar.downloadmanager.**$$serializer { *; }
