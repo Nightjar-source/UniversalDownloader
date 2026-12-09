@@ -13,11 +13,13 @@ import com.karrar.downloadmanager.core.security.EngineErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.selects.select
 
 /**
  * Detects the media behind the page the user is currently reading.
@@ -62,39 +64,37 @@ class BrowserViewModel(
             _media.value = null
             _sheetOpen.value = false
             try {
-                // 1) Instant pass: public HTML metadata only. No Python/engine
-                //    boot, so the download button can appear in a few hundred
-                //    milliseconds on pages that expose their media publicly. A
-                //    slow page never delays the engine by more than 3 seconds.
-                val fast = withTimeoutOrNull(FAST_TIMEOUT_MS) {
-                    analyzer.analyzeWith(FAST_ADAPTER_ID, url)
-                }
-                if (fast is Outcome.Success &&
-                    !FormatClassifier.group(fast.value.formats).isEmpty
-                ) {
-                    _media.value = fast.value
-                }
-
-                // 2) Full chain: the engine owns the richer format list. Its
-                //    result replaces the fast one only when it is at least as
-                //    complete, and a late failure never removes fast media.
-                when (val result = analyzer.analyze(url)) {
-                    is Outcome.Success -> {
-                        val info = result.value
-                        if (!FormatClassifier.group(info.formats).isEmpty) {
-                            val current = _media.value
-                            _media.value = if (current == null ||
-                                FormatClassifier.group(info.formats).mediaCount >=
-                                FormatClassifier.group(current.formats).mediaCount
-                            ) {
-                                info
-                            } else {
-                                current
-                            }
-                        }
+                coroutineScope {
+                    // Both passes start together and the first one to finish is
+                    // published immediately:
+                    //   1. the dependency-free public HTML reader: no Python
+                    //      boot, usually a few hundred milliseconds;
+                    //   2. the full engine chain: the richest format list.
+                    // A slow engine never delays the fast result, and a slow
+                    // page never delays the engine either.
+                    val fast = async {
+                        detect { analyzer.analyzeWith(FAST_ADAPTER_ID, url) }
                     }
-                    is Outcome.Failure -> if (_media.value == null) {
-                        _error.value = result.error
+                    val full = async {
+                        detect { analyzer.analyze(url) }
+                    }
+
+                    val first = select<Detection> {
+                        fast.onAwait { Detection(isFast = true, outcome = it) }
+                        full.onAwait { Detection(isFast = false, outcome = it) }
+                    }
+                    publish(first.outcome)
+
+                    val second = if (first.isFast) full.await() else fast.await()
+                    publish(second)
+
+                    // Only report an error when neither pass produced media. A
+                    // late failure never removes a result already on screen.
+                    if (_media.value == null) {
+                        val failure = listOfNotNull(first.outcome, second)
+                            .filterIsInstance<Outcome.Failure>()
+                            .firstOrNull()
+                        if (failure != null) _error.value = failure.error
                     }
                 }
             } catch (e: CancellationException) {
@@ -106,6 +106,37 @@ class BrowserViewModel(
             } finally {
                 _detecting.value = false
             }
+        }
+    }
+
+    /** Never lets a failure escape an async pass; cancellation still cancels. */
+    private suspend fun detect(
+        block: suspend () -> Outcome<MediaInfo>,
+    ): Outcome<MediaInfo> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Outcome.Failure(
+            AppError.Engine(EngineErrorText.sanitize(t, "browser detection failed"))
+        )
+    }
+
+    /**
+     * Publishes a detection result, keeping the richer list: the engine result
+     * replaces the fast page result only when it carries at least as many
+     * playable formats. Empty or failed results never overwrite anything.
+     */
+    private fun publish(outcome: Outcome<MediaInfo>?) {
+        if (outcome !is Outcome.Success) return
+        val grouped = FormatClassifier.group(outcome.value.formats)
+        if (grouped.isEmpty) return
+        val current = _media.value
+        val currentCount = current
+            ?.let { FormatClassifier.group(it.formats).mediaCount }
+            ?: -1
+        if (grouped.mediaCount >= currentCount) {
+            _media.value = outcome.value
         }
     }
 
@@ -167,8 +198,11 @@ class BrowserViewModel(
     private companion object {
         /** The dependency-free public-page adapter id (`HtmlMediaAdapter`). */
         const val FAST_ADAPTER_ID = "page"
-
-        /** Upper bound for the instant pass before the full chain may start. */
-        const val FAST_TIMEOUT_MS = 3_000L
     }
 }
+
+/** Which of the two detection passes reported, and what it found. */
+private data class Detection(
+    val isFast: Boolean,
+    val outcome: Outcome<MediaInfo>?,
+)
