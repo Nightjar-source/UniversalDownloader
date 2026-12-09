@@ -6,10 +6,13 @@
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
 -keepattributes AnnotationDefault,InnerClasses,EnclosingMethod,Signature
 -keep class kotlin.Metadata { *; }
-# The instrumented test APK runs inside the (minified) app process and resolves
-# Kotlin lambda base classes from the app APK. R8 shrank them away and the whole
-# test process crashed with NoClassDefFoundError: kotlin/jvm/internal/Lambda.
--keep class kotlin.jvm.internal.** { *; }
+# The instrumented test APK is minified separately from the app APK and resolves
+# stdlib members (Lambda, LazyKt, ...) at runtime. Keeping only a few of them
+# moved the crash one class further each run, so this CI-only module keeps the
+# Kotlin runtime whole. The shipped :app keeps its tight rule set.
+-keep class kotlin.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-dontwarn kotlin.**
 
 -keep class com.yausername.** { *; }
 -keep class com.fasterxml.jackson.** { *; }
