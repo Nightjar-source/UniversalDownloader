@@ -1,5 +1,7 @@
 package com.karrar.downloadmanager.core.designsystem
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,9 +61,28 @@ fun FloatingTopBar(
     subtitle: String? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    /** True once content has scrolled; the bar tightens with spring motion. */
+    scrolled: Boolean = false,
 ) {
     // The status-bar strip stays transparent: content keeps scrolling underneath
-    // it, with no opaque band, while the bar itself floats below.
+    // it, with no opaque band, while the bar itself floats below. On scroll the
+    // bar tightens + rounds itself with spring physics instead of jumping.
+    val springSpec = spring<Dp>(dampingRatio = MotionTokens.PressDampingRatio, stiffness = MotionTokens.PressStiffness)
+    val horizontalMargin by animateDpAsState(
+        targetValue = if (scrolled) 4.dp else 12.dp,
+        animationSpec = springSpec,
+        label = "top-bar-margin",
+    )
+    val verticalMargin by animateDpAsState(
+        targetValue = if (scrolled) 4.dp else 8.dp,
+        animationSpec = springSpec,
+        label = "top-bar-vertical",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (scrolled) 18.dp else 28.dp,
+        animationSpec = springSpec,
+        label = "top-bar-shape",
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -69,8 +91,8 @@ fun FloatingTopBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            shape = MaterialTheme.shapes.extraLarge,
+                .padding(horizontal = horizontalMargin, vertical = verticalMargin),
+            shape = RoundedCornerShape(cornerRadius),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 4.dp,

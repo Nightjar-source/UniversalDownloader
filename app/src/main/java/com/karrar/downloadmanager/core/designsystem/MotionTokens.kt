@@ -1,0 +1,20 @@
+package com.karrar.downloadmanager.core.designsystem
+
+/**
+ * Shared expressive motion tokens. Springs replace linear/timed animation in
+ * navigation, press, player, top-bar and scrubbing motion. Reversible springs
+ * cancel and re-target smoothly when direction or destination changes.
+ */
+object MotionTokens {
+    const val PressDampingRatio = 0.82f
+    const val PressStiffness = 420f
+    const val PageDampingRatio = 0.85f
+    const val PageStiffness = 460f
+    const val PopStiffness = 500f
+    const val TabStiffness = 900f
+    const val PlayerDampingRatio = 0.82f
+    const val PlayerStiffness = 380f
+    const val ScrubDampingRatio = 0.9f
+    const val ScrubStiffness = 600f
+    const val LiquidStiffness = 520f
+}

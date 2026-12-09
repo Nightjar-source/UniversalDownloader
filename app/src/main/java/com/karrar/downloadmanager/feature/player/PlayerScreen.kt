@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +85,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -151,6 +154,13 @@ fun PlayerScreen(
             prepare()
             playWhenReady = true
             setHandleAudioBecomingNoisy(true)
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
         }
     }
 
@@ -421,11 +431,16 @@ fun PlayerScreen(
                                 .coerceIn(0f, 1f)
                             else -> 0f
                         }
+                        val shownPositionMs = if (scrubbing && durationMs > 0L) {
+                            (scrubValue.coerceIn(0f, 1f) * durationMs).toLong()
+                        } else {
+                            positionMs
+                        }
                         Slider(
                             value = sliderValue,
                             onValueChange = {
                                 scrubbing = true
-                                scrubValue = it
+                                scrubValue = it.coerceIn(0f, 1f)
                             },
                             onValueChangeFinished = {
                                 if (durationMs > 0L) {
@@ -440,7 +455,7 @@ fun PlayerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = formatDuration(positionMs / 1000L),
+                                text = formatDuration(shownPositionMs / 1000L),
                                 style = MaterialTheme.typography.labelSmall,
                             )
                             Spacer(Modifier.weight(1f))
@@ -450,7 +465,9 @@ fun PlayerScreen(
                             )
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -469,11 +486,13 @@ fun PlayerScreen(
                                             } else {
                                                 "${value}x"
                                             },
+                                            maxLines = 1,
+                                            softWrap = false,
                                         )
                                     },
                                 )
                             }
-                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.size(4.dp))
                             IconButton(onClick = { trackMenuOpen = true }) {
                                 Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.player_tracks))
                             }

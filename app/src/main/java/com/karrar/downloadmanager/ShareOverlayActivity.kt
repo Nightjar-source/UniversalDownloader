@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
@@ -27,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,26 +37,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.karrar.downloadmanager.core.designsystem.AppTheme
-import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.model.AppError
+import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
-import com.karrar.downloadmanager.feature.home.preferredDownloadFormats
-import kotlinx.coroutines.delay
+import com.karrar.downloadmanager.feature.home.FormatPickerSheet
 import kotlinx.coroutines.launch
 
 /**
  * The share sheet target for text links.
  *
- * It is a translucent, dimless floating card over the app the user shared from:
- * no main UI, no navigation, no task in Recents. The link is analyzed and the
- * best video/audio/image choices are queued immediately; the card reports the
- * real outcome and closes itself. A share that carries no URL closes at once.
+ * It is a translucent, dimless floating surface over the app the user shared
+ * from: no main UI, no navigation, no task in Recents. After reading the public
+ * page, it shows the shared [FormatPickerSheet]. Nothing is queued until the
+ * user chooses a format or explicitly presses a download-all button. A share
+ * that carries no URL closes at once. Analysis failures are reported, not hidden.
  */
 class ShareOverlayActivity : ComponentActivity() {
+    private var sharedInfo by mutableStateOf<MediaInfo?>(null)
     private var phase by mutableStateOf(SharePhase.WORKING)
-    private var queuedTitle: String? = null
     private var failure: AppError? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,17 +72,32 @@ class ShareOverlayActivity : ComponentActivity() {
             return
         }
 
+        // Required share feedback. Actual format selection happens below; no
+        // format is silently chosen on the user's behalf.
         Toast.makeText(this, R.string.share_overlay_working, Toast.LENGTH_SHORT).show()
 
         setContent {
             AppTheme(settings = container.settingsRepository.settings) {
-                ShareOverlayCard(
-                    phase = phase,
-                    title = queuedTitle,
-                    failure = failure,
-                    icon = painterResource(R.drawable.ic_app_foreground_transparent),
-                    onClose = { finish() },
-                )
+                val info = sharedInfo
+                if (info != null) {
+                    FormatPickerSheet(
+                        info = info,
+                        onDismiss = { finish() },
+                        onDownload = { format ->
+                            enqueueSelected(container, info, listOf(format))
+                        },
+                        onDownloadAll = { formats ->
+                            enqueueSelected(container, info, formats)
+                        },
+                    )
+                } else {
+                    ShareOverlayCard(
+                        phase = phase,
+                        failure = failure,
+                        icon = painterResource(R.drawable.ic_app_foreground_transparent),
+                        onClose = { finish() },
+                    )
+                }
             }
         }
 
@@ -101,36 +114,48 @@ class ShareOverlayActivity : ComponentActivity() {
                 )
             }
             when (result) {
-                is Outcome.Success -> queue(result.value, container)
+                is Outcome.Success -> {
+                    if (result.value.formats.isEmpty()) {
+                        failure = AppError.Engine(getString(R.string.no_formats))
+                        phase = SharePhase.FAILED
+                    } else {
+                        sharedInfo = result.value
+                    }
+                }
                 is Outcome.Failure -> {
                     failure = result.error
                     phase = SharePhase.FAILED
                 }
             }
-            if (phase != SharePhase.WORKING) {
-                delay(1400)
-                finish()
-            }
         }
     }
 
-    private suspend fun queue(info: MediaInfo, container: AppContainer) {
-        val formats = preferredDownloadFormats(info)
+    private fun enqueueSelected(
+        container: AppContainer,
+        info: MediaInfo,
+        formats: List<MediaFormat>,
+    ) {
         if (formats.isEmpty()) {
-            failure = AppError.Engine(getString(R.string.no_formats))
-            phase = SharePhase.FAILED
+            Toast.makeText(this, R.string.no_formats, Toast.LENGTH_SHORT).show()
             return
         }
-        when (val outcome = container.downloadManager.enqueueAll(info, formats)) {
-            is Outcome.Success -> {
-                queuedTitle = info.title
-                phase = SharePhase.QUEUED
-                Toast.makeText(this, R.string.download_added, Toast.LENGTH_SHORT).show()
-            }
-            is Outcome.Failure -> {
-                failure = outcome.error
-                phase = SharePhase.FAILED
-                Toast.makeText(this, errorText(outcome.error), Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            when (val outcome = container.downloadManager.enqueueAll(info, formats)) {
+                is Outcome.Success -> {
+                    Toast.makeText(
+                        this@ShareOverlayActivity,
+                        R.string.share_overlay_working,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    finish()
+                }
+                is Outcome.Failure -> {
+                    Toast.makeText(
+                        this@ShareOverlayActivity,
+                        errorText(outcome.error),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
             }
         }
     }
@@ -138,7 +163,22 @@ class ShareOverlayActivity : ComponentActivity() {
     /** Plain-text resource lookup outside composition, for the Toast only. */
     private fun errorText(error: AppError): String = when (error) {
         AppError.Duplicate -> getString(R.string.error_duplicate)
-        else -> getString(R.string.error_unknown)
+        AppError.Network -> getString(R.string.error_network)
+        AppError.UnsupportedScheme -> getString(R.string.error_unsupported_scheme)
+        AppError.InvalidHost -> getString(R.string.error_invalid_host)
+        AppError.BlockedHost -> getString(R.string.error_blocked_host)
+        AppError.PlatformUnavailable -> getString(R.string.error_platform_unavailable)
+        AppError.DirectOnly -> getString(R.string.error_direct_only)
+        is AppError.Http -> getString(R.string.error_http, error.code)
+        AppError.Timeout -> getString(R.string.error_timeout)
+        AppError.FileError -> getString(R.string.error_file)
+        AppError.LowStorage -> getString(R.string.error_low_storage)
+        AppError.Oversize -> getString(R.string.error_oversize)
+        AppError.Interrupted -> getString(R.string.state_failed)
+        AppError.Unknown -> getString(R.string.error_unknown)
+        AppError.WifiRequired -> getString(R.string.error_wifi_required)
+        is AppError.Engine -> error.reason.ifBlank { getString(R.string.error_engine) }
+        is AppError.Message -> error.text
     }
 
     private fun extractSharedUrl(intent: Intent?): String? {
@@ -154,13 +194,12 @@ class ShareOverlayActivity : ComponentActivity() {
     }
 }
 
-private enum class SharePhase { WORKING, QUEUED, FAILED, NO_LINK }
+private enum class SharePhase { WORKING, FAILED, NO_LINK }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ShareOverlayCard(
     phase: SharePhase,
-    title: String?,
     failure: AppError?,
     icon: Painter,
     onClose: () -> Unit,
@@ -201,24 +240,15 @@ private fun ShareOverlayCard(
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = when (phase) {
-                                SharePhase.QUEUED -> stringResource(R.string.download_added)
                                 SharePhase.FAILED -> errorLabel(failure)
                                 SharePhase.NO_LINK -> stringResource(R.string.share_overlay_no_link)
                                 SharePhase.WORKING -> stringResource(R.string.share_overlay_working)
                             },
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (phase == SharePhase.QUEUED && !title.isNullOrBlank()) {
-                            BidiText(
-                                text = title,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
+                        // No extra hint here; title + spinner keep the card compact.
                     }
                     if (phase == SharePhase.WORKING) {
                         LoadingIndicator(
@@ -227,9 +257,7 @@ private fun ShareOverlayCard(
                         )
                     }
                 }
-                if (phase == SharePhase.FAILED ||
-                    phase == SharePhase.NO_LINK
-                ) {
+                if (phase == SharePhase.FAILED || phase == SharePhase.NO_LINK) {
                     Spacer(Modifier.height(4.dp))
                     TextButton(
                         onClick = onClose,
@@ -242,6 +270,3 @@ private fun ShareOverlayCard(
         }
     }
 }
-
-
-
