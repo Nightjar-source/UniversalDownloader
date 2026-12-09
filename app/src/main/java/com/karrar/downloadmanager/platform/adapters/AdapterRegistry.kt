@@ -44,6 +44,7 @@ class AdapterRegistry(
     directAdapter: DirectMediaAdapter = DirectMediaAdapter(),
     private val definitions: List<PlatformDefinition> = PlatformCatalog.definitions,
     private val douyinAdapter: PlatformAdapter? = null,
+    private val threadsAdapter: PlatformAdapter? = null,
     private val ytDlpAdapter: PlatformAdapter? = null,
     private val htmlAdapter: PlatformAdapter? = null,
 ) {
@@ -51,7 +52,7 @@ class AdapterRegistry(
 
     /** Real extractors, ordered by preference. */
     private val extractors: List<PlatformAdapter> =
-        listOfNotNull(douyinAdapter, ytDlpAdapter, htmlAdapter)
+        listOfNotNull(douyinAdapter, threadsAdapter, ytDlpAdapter, htmlAdapter)
 
     val adapters: List<PlatformAdapter> = buildList {
         add(directAdapter)

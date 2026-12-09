@@ -186,4 +186,6 @@
     <string name="player_no_tracks">لا توجد مسارات قابلة للاختيار</string>
     <string name="player_fill_fit">ملء / احتواء</string>
     <string name="player_fullscreen">ملء الشاشة</string>
+    <string name="share_overlay_working">جاري التحميل…</string>
+    <string name="share_overlay_no_link">لم يُعثر على رابط في المشاركة</string>
 </resources>

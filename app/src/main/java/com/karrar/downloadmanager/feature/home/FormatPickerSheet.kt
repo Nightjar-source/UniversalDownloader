@@ -1,6 +1,8 @@
 package com.karrar.downloadmanager.feature.home
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,10 +44,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -107,6 +111,12 @@ fun FormatPickerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showOther by remember { mutableStateOf(false) }
     var showImageSlideshow by remember(info) { mutableStateOf(false) }
+    // Video is open first; audio and images are collapsed so the sheet opens on
+    // the meaningful choice instead of a wall of rows. Nothing is ever queued
+    // without a tap.
+    var videoExpanded by rememberSaveable(info.sourceUrl) { mutableStateOf(true) }
+    var audioExpanded by rememberSaveable(info.sourceUrl) { mutableStateOf(false) }
+    var imagesExpanded by rememberSaveable(info.sourceUrl) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -211,6 +221,8 @@ fun FormatPickerSheet(
                 icon = Icons.Filled.VideoFile,
                 formats = grouped.videos,
                 bestId = grouped.videos.firstOrNull()?.id,
+                expanded = videoExpanded,
+                onToggle = { videoExpanded = !videoExpanded },
                 onDownload = onDownload,
             )
             section(
@@ -218,6 +230,8 @@ fun FormatPickerSheet(
                 icon = Icons.Filled.AudioFile,
                 formats = audioFormats,
                 bestId = grouped.audios.firstOrNull()?.id,
+                expanded = audioExpanded,
+                onToggle = { audioExpanded = !audioExpanded },
                 onDownload = onDownload,
             )
             section(
@@ -225,6 +239,8 @@ fun FormatPickerSheet(
                 icon = Icons.Filled.Image,
                 formats = grouped.images,
                 bestId = grouped.images.firstOrNull()?.id,
+                expanded = imagesExpanded,
+                onToggle = { imagesExpanded = !imagesExpanded },
                 onDownload = onDownload,
             )
             if (grouped.others.isNotEmpty()) {
@@ -271,12 +287,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
     icon: ImageVector,
     formats: List<MediaFormat>,
     bestId: String?,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onDownload: (MediaFormat) -> Unit,
 ) {
     if (formats.isEmpty()) return
     item(key = "header-$titleRes") {
+        val rotation by animateFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            label = "section-chevron",
+        )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -291,8 +316,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ) {
+                Text(
+                    text = formats.size.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(
+                androidx.compose.material.icons.Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.rotate(rotation),
+            )
         }
     }
+    if (!expanded) return
     items(
         formats,
         key = { format ->

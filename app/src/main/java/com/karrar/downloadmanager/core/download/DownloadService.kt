@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.core.download
+﻿package com.karrar.downloadmanager.core.download
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -70,6 +70,19 @@ class DownloadService : Service() {
         /** Extra understood by [MainActivity]: open the Downloads tab. */
         const val EXTRA_OPEN_DOWNLOADS = "com.karrar.downloadmanager.OPEN_DOWNLOADS"
 
+        /**
+         * The app mark as a real bitmap, so download notifications carry the
+         * same icon the share sheet shows. A small icon alone is a white
+         * silhouette and told the user nothing.
+         */
+        private fun appLargeIcon(context: Context): android.graphics.Bitmap? =
+            runCatching {
+                android.graphics.BitmapFactory.decodeResource(
+                    context.resources,
+                    R.drawable.ic_app_foreground_transparent,
+                )
+            }.getOrNull()
+
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
         }
@@ -135,6 +148,7 @@ class DownloadService : Service() {
 
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
+                .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(fileName?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.notification_title))
                 .setContentText(detail)
@@ -191,6 +205,7 @@ class DownloadService : Service() {
             }
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
+                .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(name)
                 .setContentText(context.getString(R.string.notification_paused))
                 .setContentIntent(openDownloadsIntent(context))
@@ -258,6 +273,7 @@ class DownloadService : Service() {
             val message = contentText ?: context.getString(R.string.notification_complete_text, name)
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
+                .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(context.getString(R.string.notification_complete_title))
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -281,6 +297,7 @@ class DownloadService : Service() {
                 ?: context.getString(R.string.notification_title)
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
+                .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(context.getString(R.string.notification_failed_title))
                 .setContentText(context.getString(R.string.notification_failed_text, name))
                 .setStyle(
@@ -319,6 +336,7 @@ class DownloadService : Service() {
             if (activeCount > 0) style.addLine(text)
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
+                .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(style)
@@ -392,3 +410,4 @@ class DownloadService : Service() {
         }
     }
 }
+

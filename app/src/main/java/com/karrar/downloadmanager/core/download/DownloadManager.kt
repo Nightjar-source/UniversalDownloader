@@ -644,6 +644,9 @@ class DownloadManager(
 
     private fun shouldUseEngine(item: DownloadItem): Boolean {
         if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
+        // Threads exposes a progressive MP4 that already resolved to a signed CDN
+        // URL; re-running yt-dlp on the post URL would fail with "Unsupported URL".
+        if (item.formatId.startsWith("threads-")) return false
         // Direct CDN media that needs its own request headers (e.g. Douyin) must
         // be fetched by OkHttp, not re-extracted from the page by yt-dlp. The
         // explicit MP3 extraction always uses yt-dlp + FFmpeg with headers.

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -150,15 +151,22 @@ fun EngineAndSitesDialog(
                 }
 
                 if (loadingSites || updating) {
-                    Row(Modifier.padding(top = 10.dp)) {
-                        LoadingIndicator(Modifier.height(18.dp))
+                    Row(
+                        modifier = Modifier.padding(top = 10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        // A square box, not just a height: a 40dp-wide indicator
+                        // used to run into the label.
+                        LoadingIndicator(Modifier.size(18.dp))
                         Text(
                             text = stringResource(
                                 if (updating) R.string.engine_update_running
                                 else R.string.engine_sites_loading
                             ),
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp),
                         )
                     }
                 }

@@ -186,4 +186,6 @@
     <string name="player_no_tracks">No selectable tracks</string>
     <string name="player_fill_fit">Fill / fit</string>
     <string name="player_fullscreen">Fullscreen</string>
+    <string name="share_overlay_working">Downloading…</string>
+    <string name="share_overlay_no_link">No link was found in the shared text</string>
 </resources>

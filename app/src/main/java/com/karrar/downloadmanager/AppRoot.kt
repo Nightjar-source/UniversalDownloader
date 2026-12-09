@@ -40,9 +40,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
@@ -58,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -277,31 +278,32 @@ private fun CompactNavigationBar(
     current: Route,
     main: MainViewModel,
 ) {
-    // Bottom navigation, detached + rounded. Classic NavigationBar guarantees
-    // every tab keeps its icon + label on narrow portrait phones.
+    // Material 3 Expressive short navigation bar: the official spec, not the
+    // taller legacy NavigationBar. Its indicator is the expressive pill that
+    // stretches and settles under the selected destination.
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         shape = MaterialTheme.shapes.extraExtraLarge,
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 4.dp,
         shadowElevation = 6.dp,
     ) {
-        NavigationBar(
+        ShortNavigationBar(
             modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             windowInsets = WindowInsets(0, 0, 0, 0),
         ) {
             targets.forEach { target ->
-                NavigationBarItem(
+                ShortNavigationBarItem(
                     selected = current == target.route,
                     onClick = { main.navigate(target.route) },
                     icon = { Icon(target.icon, contentDescription = null) },
                     label = { Text(stringResource(target.label), maxLines = 1) },
-                    alwaysShowLabel = true,
                 )
             }
         }

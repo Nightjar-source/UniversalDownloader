@@ -37,8 +37,12 @@ class AppContainer(context: Context) {
     // Cookie-free public share page; registered before yt-dlp because the
     // official Douyin extractor currently gets HTTP 403 without a browser cookie.
     val douyinAdapter = com.karrar.downloadmanager.platform.adapters.DouyinAdapter()
+    // Threads share links are not a yt-dlp extractor, so yt-dlp answered
+    // "Unsupported URL". This public-HTML adapter runs before it.
+    val threadsAdapter = com.karrar.downloadmanager.platform.adapters.ThreadsAdapter()
     val registry = AdapterRegistry(
         douyinAdapter = douyinAdapter,
+        threadsAdapter = threadsAdapter,
         ytDlpAdapter = ytDlpAdapter,
         htmlAdapter = HtmlMediaAdapter(),
     )
