@@ -48,13 +48,11 @@ class PlayerKeepAliveService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private companion object {
-        const val CHANNEL_ID = "playback"
-        const val NOTIFICATION_ID = 3001
-        const val EXTRA_TITLE = "title"
-    }
-
     companion object {
+        private const val CHANNEL_ID = "playback"
+        private const val NOTIFICATION_ID = 3001
+        private const val EXTRA_TITLE = "title"
+
         fun intent(context: android.content.Context, title: String): Intent =
             Intent(context, PlayerKeepAliveService::class.java).putExtra(EXTRA_TITLE, title)
     }
