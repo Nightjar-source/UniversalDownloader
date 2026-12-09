@@ -594,7 +594,13 @@ fun PlayerScreen(
                         },
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(R.string.retry))
+                        Icon(
+                            Icons.Filled.Replay,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.retry), maxLines = 1, softWrap = false)
                     }
                 }
             }
