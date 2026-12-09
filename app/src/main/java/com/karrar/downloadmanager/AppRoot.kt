@@ -1,8 +1,6 @@
 package com.karrar.downloadmanager
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -204,27 +202,27 @@ fun AppRoot(
                                 val toTab = targetState.metadata[TRANSITION_KIND] == TRANSITION_TAB
                                 if (fromTab && toTab) {
                                     // Switching bottom-navigation tabs is a lateral move:
-                                    // a short cross-fade, never a push animation.
-                                    fadeIn(tween(180, easing = LinearEasing)) togetherWith
-                                        fadeOut(tween(120, easing = LinearEasing))
+                                    // a short liquid cross-fade, never a push animation.
+                                    fadeIn(spring(stiffness = 900f)) togetherWith
+                                        fadeOut(spring(stiffness = 1100f))
                                 } else {
                                     // Pushing a detail screen (player / browser) uses the
-                                    // Material shared-axis X motion.
+                                    // Material shared-axis X motion with M3E springs.
                                     (slideInHorizontally(
-                                        tween(320, easing = FastOutSlowInEasing)
-                                    ) { it / 8 } + fadeIn(tween(220))) togetherWith
+                                        spring(dampingRatio = 0.82f, stiffness = 420f)
+                                    ) { it / 8 } + fadeIn(spring(stiffness = 600f))) togetherWith
                                         (slideOutHorizontally(
-                                            tween(220, easing = FastOutSlowInEasing)
-                                        ) { -it / 12 } + fadeOut(tween(180)))
+                                            spring(dampingRatio = 0.9f, stiffness = 500f)
+                                        ) { -it / 12 } + fadeOut(spring(stiffness = 700f)))
                                 }
                             },
                             popTransitionSpec = {
                                 (slideInHorizontally(
-                                    tween(280, easing = FastOutSlowInEasing)
-                                ) { -it / 8 } + fadeIn(tween(200))) togetherWith
+                                    spring(dampingRatio = 0.85f, stiffness = 460f)
+                                ) { -it / 8 } + fadeIn(spring(stiffness = 650f))) togetherWith
                                     (slideOutHorizontally(
-                                        tween(220, easing = FastOutSlowInEasing)
-                                    ) { it / 8 } + fadeOut(tween(160)))
+                                        spring(dampingRatio = 0.9f, stiffness = 500f)
+                                    ) { it / 8 } + fadeOut(spring(stiffness = 700f)))
                             },
                         )
                     }
