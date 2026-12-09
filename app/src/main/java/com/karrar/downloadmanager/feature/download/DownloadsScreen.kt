@@ -48,8 +48,7 @@ import com.karrar.downloadmanager.core.designsystem.formatEta
 import com.karrar.downloadmanager.core.designsystem.formatSpeed
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
-import com.karrar.downloadmanager.core.designsystem.resolutionText
-import com.karrar.downloadmanager.core.designsystem.resolutionTier
+import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.model.DownloadItem
 import com.karrar.downloadmanager.core.model.DownloadState
 
@@ -147,22 +146,7 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
             )
 
             // Quality tier first, numeric resolution in a smaller font beside it.
-            val tier = resolutionTier(item.height)
-            val numeric = resolutionText(item.width, item.height)
-            if (tier != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tier, style = MaterialTheme.typography.bodyMedium)
-                    if (numeric != null) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            numeric,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
+            ResolutionBadge(item.width, item.height)
 
             val progress = item.progress
             val progressModifier = Modifier.fillMaxWidth().padding(top = 8.dp)

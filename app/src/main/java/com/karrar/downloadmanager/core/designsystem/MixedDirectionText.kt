@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -27,7 +29,9 @@ fun NoBreakMixedDirectionText(
         softWrap = false,
         style = base.copy(
             textDirection = TextDirection.Content,
+            textAlign = TextAlign.Start,
             hyphens = Hyphens.None,
+            lineBreak = LineBreak.Simple,
         ),
     )
 }
@@ -52,7 +56,9 @@ fun BidiText(
         overflow = overflow,
         style = base.copy(
             textDirection = TextDirection.Content,
+            textAlign = TextAlign.Start,
             hyphens = Hyphens.None,
+            lineBreak = LineBreak.Simple,
         ),
     )
 }

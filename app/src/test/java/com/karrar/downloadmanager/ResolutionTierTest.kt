@@ -17,8 +17,13 @@ class ResolutionTierTest {
         assertEquals("HD", resolutionTier(720))
         assertEquals("SD", resolutionTier(480))
         assertEquals("SD", resolutionTier(360))
-        assertEquals("Low", resolutionTier(240))
+        assertEquals("SD", resolutionTier(240))
         assertEquals("8K", resolutionTier(4320))
+        assertEquals("Full HD", resolutionTier(1920, 1080))
+        assertEquals("Full HD", resolutionTier(1080, 1920))
+        assertEquals("4K", resolutionTier(3840, 2160))
+        assertEquals("HD", resolutionTier(null, 720))
+        assertEquals("HD", resolutionTier(1280, null))
     }
 
     @Test

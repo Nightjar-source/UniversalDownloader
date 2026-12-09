@@ -84,7 +84,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -99,10 +98,9 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
-import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.designsystem.BidiText
-import com.karrar.downloadmanager.core.designsystem.resolutionText
-import com.karrar.downloadmanager.core.designsystem.resolutionTier
+import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
+import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
 import kotlinx.coroutines.delay
@@ -681,26 +679,7 @@ private fun PlayerTrackDialog(
                                         else trackLabel(group, index)
                                     )
                                     if (group.type == C.TRACK_TYPE_VIDEO) {
-                                        val tier = resolutionTier(trackFormat.height)
-                                        if (tier != null) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                Text(
-                                                    tier,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                )
-                                                resolutionText(trackFormat.width, trackFormat.height)
-                                                    ?.let { numeric ->
-                                                        Text(
-                                                            numeric,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        )
-                                                    }
-                                            }
-                                        }
+                                        ResolutionBadge(trackFormat.width, trackFormat.height)
                                     }
                                 }
                             }

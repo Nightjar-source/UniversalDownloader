@@ -58,8 +58,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -192,6 +194,7 @@ fun AppRoot(
                             Modifier.fillMaxSize()
                         })
                     ) {
+                        val navDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
                         NavDisplay(
                             backStack = backStack,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -210,19 +213,19 @@ fun AppRoot(
                                     // Material shared-axis X motion with M3E springs.
                                     (slideInHorizontally(
                                         spring(dampingRatio = 0.82f, stiffness = 420f)
-                                    ) { it / 8 } + fadeIn(spring(stiffness = 600f))) togetherWith
+                                    ) { it * navDirection / 8 } + fadeIn(spring(stiffness = 600f))) togetherWith
                                         (slideOutHorizontally(
                                             spring(dampingRatio = 0.9f, stiffness = 500f)
-                                        ) { -it / 12 } + fadeOut(spring(stiffness = 700f)))
+                                        ) { -it * navDirection / 12 } + fadeOut(spring(stiffness = 700f)))
                                 }
                             },
                             popTransitionSpec = {
                                 (slideInHorizontally(
                                     spring(dampingRatio = 0.85f, stiffness = 460f)
-                                ) { -it / 8 } + fadeIn(spring(stiffness = 650f))) togetherWith
+                                ) { -it * navDirection / 8 } + fadeIn(spring(stiffness = 650f))) togetherWith
                                     (slideOutHorizontally(
                                         spring(dampingRatio = 0.9f, stiffness = 500f)
-                                    ) { it / 8 } + fadeOut(spring(stiffness = 700f)))
+                                    ) { it * navDirection / 8 } + fadeOut(spring(stiffness = 700f)))
                             },
                         )
                     }
