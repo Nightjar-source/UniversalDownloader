@@ -3,9 +3,9 @@ package com.karrar.downloadmanager.core.download
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -20,9 +20,12 @@ import com.karrar.downloadmanager.core.model.DownloadState
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
+import com.karrar.downloadmanager.core.model.MediaKind
 import com.karrar.downloadmanager.core.model.Outcome
+import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.network.NetworkMonitor
 import com.karrar.downloadmanager.core.security.Redactor
+import com.karrar.downloadmanager.core.storage.DeletionResult
 import com.karrar.downloadmanager.core.storage.MediaDeletion
 import com.karrar.downloadmanager.core.storage.SafeFileNames
 import com.karrar.downloadmanager.feature.settings.SettingsRepository
@@ -30,6 +33,7 @@ import com.karrar.downloadmanager.platform.adapters.DirectMediaAdapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,15 +41,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Collections
 
 /**
  * Persistent, user-initiated download engine.
- * Progress and speed are measured from bytes actually read; never estimated or fabricated.
+ *
+ * This object is the single source of truth for transfer control: the Downloads
+ * screen, the notification actions and the share overlay all call the same
+ * [pause]/[resume]/[cancel]/[delete] functions. Progress and speed are measured
+ * from bytes actually read; never estimated or fabricated.
  */
 class DownloadManager(
     private val context: Context,
@@ -61,6 +73,15 @@ class DownloadManager(
     val items = repository.all
     private val active = mutableMapOf<Long, Job>()
     private val pauseSignals = mutableMapOf<Long, CompletableDeferred<Unit>>()
+
+    /** Live HTTP calls so pause/stop interrupts the socket instead of waiting for it. */
+    private val httpCalls: MutableMap<Long, Call> =
+        Collections.synchronizedMap(mutableMapOf<Long, Call>())
+
+    /** Ids the user explicitly stopped; a failed/interrupted transfer must not retry. */
+    private val cancelRequested: MutableSet<Long> =
+        Collections.synchronizedSet(mutableSetOf<Long>())
+
     private val _activeCount = MutableStateFlow(0)
     val activeCount: StateFlow<Int> = _activeCount.asStateFlow()
 
@@ -69,13 +90,9 @@ class DownloadManager(
 
     init {
         scope.launch {
+            // Work that was running when the process died cannot be resumed
+            // silently: mark it FAILED so the user makes an explicit choice.
             repository.recoverInterrupted()
-            items.first().forEach { item ->
-                if (item.state == DownloadState.PAUSED && item.bytesDownloaded == 0L) {
-                    // Preserve explicit user pause; nothing to reconcile.
-                    return@forEach
-                }
-            }
         }
         scope.launch {
             activeCount.collect { count ->
@@ -96,26 +113,26 @@ class DownloadManager(
         format: MediaFormat,
         outputTitleSuffix: String? = null,
     ): Outcome<DownloadItem> {
-        if (info.status == com.karrar.downloadmanager.core.model.SupportStatus.UNAVAILABLE ||
-            info.status == com.karrar.downloadmanager.core.model.SupportStatus.DISABLED
-        ) return Outcome.Failure(AppError.PlatformUnavailable)
+        if (info.status == SupportStatus.UNAVAILABLE || info.status == SupportStatus.DISABLED) {
+            return Outcome.Failure(AppError.PlatformUnavailable)
+        }
 
         val mime = format.mimeType.ifEmpty { "application/octet-stream" }
         val kind = DirectMediaAdapter.mediaKind(mime)
         val title = SafeFileNames.withExtension(info.title + outputTitleSuffix.orEmpty(), mime)
-        val itemSourceUrl = if (kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE) {
-            format.directUrl
-        } else {
-            format.sourceUrl?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
-                ?: info.sourceUrl
-        }
-        val persistedFormatId = if (kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE) {
-            "direct"
-        } else {
-            format.id
-        }
 
-        val duplicate = repository.findDuplicate(itemSourceUrl, persistedFormatId)
+        // The page the media belongs to is the only valid Referer. A direct image
+        // URL used as its own referer is rejected by most CDNs with 403, which is
+        // why image downloads inside posts used to fail.
+        val pageUrl = format.sourceUrl?.takeIf { it.isHttpUrl() }
+            ?: info.sourceUrl.takeIf { it.isHttpUrl() }
+        val itemSourceUrl = pageUrl ?: format.directUrl
+
+        val persistedFormatId = if (kind == MediaKind.IMAGE) "direct" else format.id
+        // An image has no format id of its own, so its identity is its own URL.
+        val duplicateKey = if (kind == MediaKind.IMAGE) format.directUrl else itemSourceUrl
+
+        val duplicate = repository.findDuplicate(duplicateKey, persistedFormatId)
         if (duplicate != null && duplicate.state != DownloadState.FAILED &&
             duplicate.state != DownloadState.CANCELLED
         ) return Outcome.Failure(AppError.Duplicate)
@@ -141,8 +158,8 @@ class DownloadManager(
     /** Enqueue every item in a mixed/multi-media post without sacrificing alternate formats of one item. */
     suspend fun enqueueAll(info: MediaInfo, formats: List<MediaFormat>): Outcome<List<DownloadItem>> {
         val selected = formats
-            .filter { it.directUrl.isNotBlank() }
-            .distinctBy { it.directUrl.ifBlank { it.id } + "|" + it.mimeType }
+            .filter { it.directUrl.isNotBlank() || it.sourceUrl?.isHttpUrl() == true }
+            .distinctBy { (it.itemKey ?: it.directUrl.ifBlank { it.id }) + "|" + it.mimeType }
         if (selected.isEmpty()) return Outcome.Failure(AppError.Unknown)
 
         val added = mutableListOf<DownloadItem>()
@@ -166,48 +183,95 @@ class DownloadManager(
         }
     }
 
+    /**
+     * Pause: interrupt the socket / kill the yt-dlp process, keep the partial
+     * file, mark the row PAUSED. The job stays alive waiting on the signal, and
+     * [resume] either completes that signal or relaunches the job after process
+     * death. This is why pause now always does something, even when the item is
+     * not in the in-memory active map.
+     */
     fun pause(id: Long) {
-        if (!active.containsKey(id)) return
-        pauseSignals.getOrPut(id) { CompletableDeferred() }
+        if (pauseSignals.containsKey(id)) return
+        pauseSignals[id] = CompletableDeferred()
+        interrupt(id)
         scope.launch {
-            val current = repository.get(id)
+            val current = repository.get(id) ?: return@launch
+            if (current.state == DownloadState.COMPLETED ||
+                current.state == DownloadState.CANCELLED
+            ) return@launch
+            val paused = current.copy(
+                state = DownloadState.PAUSED,
+                speedBps = null,
+                etaSeconds = null,
+                updatedAt = now(),
+            )
+            repository.update(paused)
             DownloadService.notifyPaused(
                 context = context,
-                downloadId = id,
-                fileName = current?.title,
-                bytesDownloaded = current?.bytesDownloaded ?: 0L,
-                totalBytes = current?.totalBytes,
+                downloadId = paused.id,
+                fileName = paused.title,
+                bytesDownloaded = paused.bytesDownloaded,
+                totalBytes = paused.totalBytes,
             )
-        }
-        mediaExtractionEngine?.let { engine ->
-            scope.launch { runCatching { engine.cancel(id.toString()) } }
         }
     }
 
+    /** Resume from the retained partial file, or relaunch a job lost to process death. */
     fun resume(id: Long) {
         pauseSignals.remove(id)?.complete(Unit)
         scope.launch {
-            val current = repository.get(id)
-            if (current != null) {
+            val current = repository.get(id) ?: return@launch
+            if (current.state == DownloadState.COMPLETED) return@launch
+            if (!active.containsKey(id)) {
+                cancelRequested.remove(id)
+                repository.update(
+                    current.copy(
+                        state = DownloadState.QUEUED,
+                        error = null,
+                        attempts = 0,
+                        speedBps = null,
+                        etaSeconds = null,
+                        updatedAt = now(),
+                    )
+                )
+                launch(id)
+            } else {
                 DownloadService.updateProgress(
                     context = context,
                     downloadId = current.id,
                     fileName = current.title,
                     bytesDownloaded = current.bytesDownloaded,
                     totalBytes = current.totalBytes,
-                    speedBps = current.speedBps,
-                    etaSeconds = current.etaSeconds,
+                    speedBps = null,
+                    etaSeconds = null,
                 )
             }
         }
     }
 
+    /** Stop: interrupt, drop the partial file and mark the row CANCELLED. */
     fun cancel(id: Long) {
-        active[id]?.cancel(CancellationException("cancelled by user"))
+        cancelRequested += id
         pauseSignals.remove(id)?.complete(Unit)
+        interrupt(id)
         DownloadService.cancelProgress(context, id)
-        mediaExtractionEngine?.let { engine ->
-            scope.launch { runCatching { engine.cancel(id.toString()) } }
+        active[id]?.cancel(CancellationException("cancelled by user"))
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                tempFile(id).delete()
+                workDir(id).deleteRecursively()
+            }
+            val current = repository.get(id) ?: return@launch
+            if (current.state == DownloadState.COMPLETED) return@launch
+            repository.update(
+                current.copy(
+                    state = DownloadState.CANCELLED,
+                    error = AppError.Interrupted,
+                    speedBps = null,
+                    etaSeconds = null,
+                    updatedAt = now(),
+                )
+            )
         }
     }
 
@@ -220,11 +284,27 @@ class DownloadManager(
     }
 
     fun resumeAll() {
-        (active.keys + pauseSignals.keys).toList().forEach(::resume)
+        scope.launch {
+            val resumable = repository.all.first()
+                .filter { it.state == DownloadState.PAUSED || it.state == DownloadState.QUEUED }
+                .map { it.id }
+            (active.keys + pauseSignals.keys + resumable).toSet().forEach(::resume)
+        }
     }
 
     fun cancelAll() {
-        (active.keys + pauseSignals.keys).toList().forEach(::cancel)
+        scope.launch {
+            val running = repository.all.first()
+                .filter {
+                    it.state == DownloadState.QUEUED ||
+                        it.state == DownloadState.RESOLVING ||
+                        it.state == DownloadState.DOWNLOADING ||
+                        it.state == DownloadState.MERGING ||
+                        it.state == DownloadState.PAUSED
+                }
+                .map { it.id }
+            (active.keys + pauseSignals.keys + running).toSet().forEach(::cancel)
+        }
     }
 
     fun dismissAll() {
@@ -234,25 +314,58 @@ class DownloadManager(
     fun retry(id: Long) {
         scope.launch {
             val item = repository.get(id) ?: return@launch
+            cancelRequested.remove(id)
             DownloadService.resetProgress(id)
-            val updated = item.copy(state = DownloadState.QUEUED, error = null, attempts = 0)
-            repository.update(updated)
+            repository.update(
+                item.copy(
+                    state = DownloadState.QUEUED,
+                    error = null,
+                    attempts = 0,
+                    speedBps = null,
+                    etaSeconds = null,
+                    updatedAt = now(),
+                )
+            )
+            val running = active[id]
+            if (running != null) {
+                running.cancel(CancellationException("retrying"))
+                withTimeoutOrNull(RESTART_WAIT_MS) { running.join() }
+            }
             launch(id)
         }
     }
 
-    fun delete(id: Long, onPermissionRequired: (android.content.IntentSender) -> Unit = {}) {
-        cancel(id)
+    fun delete(id: Long, onPermissionRequired: (IntentSender) -> Unit = {}) {
         scope.launch {
+            // Stop and wait so no writer keeps recreating the file we are deleting.
+            cancelRequested += id
+            pauseSignals.remove(id)?.complete(Unit)
+            interrupt(id)
+            val running = active[id]
+            running?.cancel(CancellationException("deleting"))
+            if (running != null) withTimeoutOrNull(RESTART_WAIT_MS) { running.join() }
+            withContext(Dispatchers.IO) {
+                tempFile(id).delete()
+                workDir(id).deleteRecursively()
+            }
+            DownloadService.cancelProgress(context, id)
+            cancelRequested.remove(id)
+            active.remove(id)
+
             val item = repository.get(id) ?: return@launch
             when (val result = MediaDeletion.delete(context, item.filePath)) {
-                com.karrar.downloadmanager.core.storage.DeletionResult.Deleted,
-                com.karrar.downloadmanager.core.storage.DeletionResult.AlreadyGone -> repository.delete(id)
-                is com.karrar.downloadmanager.core.storage.DeletionResult.PermissionRequired ->
-                    onPermissionRequired(result.intentSender)
-                is com.karrar.downloadmanager.core.storage.DeletionResult.Failed -> Unit
+                DeletionResult.Deleted, DeletionResult.AlreadyGone -> repository.delete(id)
+                is DeletionResult.PermissionRequired -> onPermissionRequired(result.intentSender)
+                is DeletionResult.Failed -> Unit
             }
-            tempFile(id).delete()
+        }
+    }
+
+    /** Interrupt whatever is running right now without losing the partial file. */
+    private fun interrupt(id: Long) {
+        httpCalls.remove(id)?.cancel()
+        mediaExtractionEngine?.let { engine ->
+            scope.launch { runCatching { engine.cancel(id.toString()) } }
         }
     }
 
@@ -264,6 +377,8 @@ class DownloadManager(
             } finally {
                 active.remove(id)
                 pauseSignals.remove(id)
+                httpCalls.remove(id)
+                cancelRequested.remove(id)
                 _activeCount.value = active.size
             }
         }
@@ -273,22 +388,26 @@ class DownloadManager(
 
     private suspend fun runDownload(id: Long) {
         var item = repository.get(id) ?: return
+        if (item.state == DownloadState.COMPLETED || item.state == DownloadState.CANCELLED) return
+
         val net = network.status.first()
         if (!net.online) return fail(item, AppError.Network, retryable = true)
         if (settings.settings.first().wifiOnly && !net.onWifi) {
             return fail(item, AppError.WifiRequired, retryable = true)
         }
 
-        var startFrom = 0L
         var attempts = item.attempts
         while (true) {
             item = repository.get(id) ?: return
+            if (cancelRequested.remove(id)) return markCancelled(id)
+
             val signal = pauseSignals[id]
             if (signal != null) {
-                repository.update(item.copy(state = DownloadState.PAUSED, updatedAt = now()))
+                markPaused(item)
                 signal.await()
                 continue
             }
+
             repository.update(item.copy(state = DownloadState.DOWNLOADING, updatedAt = now()))
             DownloadService.updateProgress(
                 context = context,
@@ -300,34 +419,38 @@ class DownloadManager(
                 etaSeconds = null,
             )
             try {
-                transfer(item, startFrom) { bytes ->
-                    val current = repository.get(id) ?: return@transfer
-                    repository.update(current.copy(bytesDownloaded = bytes, updatedAt = now()))
+                // Blocking socket/engine work must never run on the main thread:
+                // a stalled transfer used to freeze the whole UI.
+                withContext(Dispatchers.IO) {
+                    transfer(item) { bytes ->
+                        val current = repository.get(id)
+                        if (current != null) {
+                            repository.update(current.copy(bytesDownloaded = bytes, updatedAt = now()))
+                        }
+                    }
                 }
                 return
             } catch (e: PauseSignal) {
-                startFrom = e.bytesRead
-                repository.update(
-                    repository.get(id)?.copy(
-                        state = DownloadState.PAUSED,
-                        bytesDownloaded = e.bytesRead,
-                        updatedAt = now()
-                    ) ?: return
+                val current = repository.get(id) ?: item
+                markPaused(
+                    current.copy(
+                        bytesDownloaded = maxOf(e.bytesRead, current.bytesDownloaded),
+                    )
                 )
                 pauseSignals[id]?.await()
                 continue
             } catch (e: CancellationException) {
-                tempFile(id).delete()
-                repository.update(
-                    repository.get(id)?.copy(
-                        state = DownloadState.CANCELLED,
-                        error = AppError.Interrupted,
-                        updatedAt = now()
-                    ) ?: return
-                )
-                DownloadService.cancelProgress(context, id)
-                return
+                return markCancelled(id)
             } catch (e: Exception) {
+                // A socket interrupted by pause/stop surfaces as IOException, but
+                // it is not a failure: honour the user's intent first.
+                if (pauseSignals[id] != null) {
+                    markPaused(repository.get(id) ?: item)
+                    pauseSignals[id]?.await()
+                    continue
+                }
+                if (cancelRequested.remove(id)) return markCancelled(id)
+
                 attempts += 1
                 val error = when (e) {
                     is AppErrorException -> e.error
@@ -335,12 +458,11 @@ class DownloadManager(
                     is IOException -> AppError.Network
                     else -> AppError.FileError
                 }
-                if (attempts <= 3) {
+                if (attempts <= MAX_AUTO_RETRIES) {
                     repository.update(
                         repository.get(id)?.copy(attempts = attempts, updatedAt = now()) ?: return
                     )
                     delay(1000L * (1L shl (attempts - 1)))
-                    startFrom = repository.get(id)?.bytesDownloaded ?: 0L
                     continue
                 }
                 return fail(item.copy(attempts = attempts), error, retryable = false)
@@ -350,7 +472,6 @@ class DownloadManager(
 
     private suspend fun transfer(
         item: DownloadItem,
-        startFrom: Long,
         onProgress: suspend (Long) -> Unit,
     ) {
         val engine = mediaExtractionEngine
@@ -359,6 +480,9 @@ class DownloadManager(
             return
         }
 
+        val temp = tempFile(item.id)
+        // Resume from what is actually on disk, not from a lagging DB counter.
+        val resumeFrom = withContext(Dispatchers.IO) { if (temp.isFile) temp.length() else 0L }
         val builder = Request.Builder()
             .url(item.directUrl)
             .header("Accept", "*/*")
@@ -367,128 +491,152 @@ class DownloadManager(
             // user already supplied, never a credential or a cookie.
             .header("Referer", item.sourceUrl)
         item.requestHeaders.forEach { (name, value) -> builder.header(name, value) }
-        if (startFrom > 0) builder.header("Range", "bytes=$startFrom-")
-        client.newCall(builder.build()).execute().use { response ->
-            if (!response.isSuccessful && response.code != 206) {
-                throw AppErrorException(AppError.Http(response.code))
-            }
-            val body = response.body ?: throw IOException("empty body")
-            val rangeTotal = response.header("Content-Range")
-                ?.substringAfterLast('/', "")
-                ?.toLongOrNull()
-            val declared = when {
-                response.code == 206 && rangeTotal != null -> rangeTotal
-                response.code == 206 -> startFrom + body.contentLength()
-                else -> body.contentLength().takeIf { it >= 0 }
-            }
-            val append = response.code == 206 && startFrom > 0
-            val expectedStart = if (append) startFrom else 0L
+        if (resumeFrom > 0L) builder.header("Range", "bytes=$resumeFrom-")
 
-            val free = File(destDir().path).usableSpace
-            if (declared != null && declared > free) throw AppErrorException(AppError.LowStorage)
-            if (declared != null && declared > maxBytes) throw AppErrorException(AppError.Oversize)
+        val call = client.newCall(builder.build())
+        httpCalls[item.id] = call
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful && response.code != 206) {
+                    throw AppErrorException(AppError.Http(response.code))
+                }
+                val body = response.body ?: throw IOException("empty body")
+                val responseType = response.header("Content-Type")
+                    ?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+                if (responseType.startsWith("text/") || responseType.contains("html")) {
+                    throw AppErrorException(
+                        AppError.Engine(context.getString(R.string.error_server_page))
+                    )
+                }
+                // CDNs often serve images from extension-less paths; the response
+                // type is the only real evidence of what was downloaded.
+                val finalMime = if (SafeFileNames.isAllowedMediaMime(responseType) &&
+                    !SafeFileNames.isAllowedMediaMime(item.mimeType)
+                ) responseType else item.mimeType
 
-            val temp = tempFile(item.id)
-            if (!append && temp.exists()) temp.delete()
-            val out = FileOutputStream(temp, append)
-            var bytes = expectedStart
-            var lastReport = 0L
-            var smoothedSpeed = 0L
-            var windowStart = System.currentTimeMillis()
-            var windowBytes = 0L
-            try {
-                body.byteStream().use { input ->
-                    val buf = ByteArray(bufferSize)
-                    while (true) {
-                        if (pauseSignals[item.id] != null) throw PauseSignal(bytes)
-                        val read = input.read(buf)
-                        if (read == -1) break
-                        if (bytes + read > maxBytes) throw AppErrorException(AppError.Oversize)
-                        out.write(buf, 0, read)
-                        bytes += read
-                        windowBytes += read
-                        val now = System.currentTimeMillis()
-                        val elapsed = now - windowStart
-                        if (elapsed >= 500L) {
-                            smoothedSpeed = (windowBytes * 1000L) / elapsed
-                            windowBytes = 0
-                            windowStart = now
-                        }
-                        if (now - lastReport >= 400L || bytes == declared) {
-                            lastReport = now
-                            val current = repository.get(item.id) ?: break
-                            val eta = if (smoothedSpeed > 0 && declared != null && declared > bytes) {
-                                (declared - bytes) / smoothedSpeed
-                            } else null
-                            repository.update(
-                                current.copy(
+                val rangeTotal = response.header("Content-Range")
+                    ?.substringAfterLast('/', "")
+                    ?.toLongOrNull()
+                val declared = when {
+                    response.code == 206 && rangeTotal != null -> rangeTotal
+                    response.code == 206 -> resumeFrom + body.contentLength()
+                    else -> body.contentLength().takeIf { it >= 0 }
+                }
+                val append = response.code == 206 && resumeFrom > 0L
+                val expectedStart = if (append) resumeFrom else 0L
+
+                val free = File(destDir().path).usableSpace
+                if (declared != null && declared > free) throw AppErrorException(AppError.LowStorage)
+                if (declared != null && declared > maxBytes) throw AppErrorException(AppError.Oversize)
+
+                if (!append && temp.isFile) temp.delete()
+                val out = FileOutputStream(temp, append)
+                var bytes = expectedStart
+                var lastReport = 0L
+                var smoothedSpeed = 0L
+                var windowStart = System.currentTimeMillis()
+                var windowBytes = 0L
+                try {
+                    body.byteStream().use { input ->
+                        val buf = ByteArray(bufferSize)
+                        while (true) {
+                            if (pauseSignals[item.id] != null) throw PauseSignal(bytes)
+                            val read = input.read(buf)
+                            if (read == -1) break
+                            if (bytes + read > maxBytes) throw AppErrorException(AppError.Oversize)
+                            out.write(buf, 0, read)
+                            bytes += read
+                            windowBytes += read
+                            val now = System.currentTimeMillis()
+                            val elapsed = now - windowStart
+                            if (elapsed >= 500L) {
+                                smoothedSpeed = (windowBytes * 1000L) / elapsed
+                                windowBytes = 0
+                                windowStart = now
+                            }
+                            if (now - lastReport >= 400L || bytes == declared) {
+                                lastReport = now
+                                val current = repository.get(item.id) ?: break
+                                val eta = if (smoothedSpeed > 0 && declared != null && declared > bytes) {
+                                    (declared - bytes) / smoothedSpeed
+                                } else null
+                                repository.update(
+                                    current.copy(
+                                        bytesDownloaded = bytes,
+                                        totalBytes = declared,
+                                        speedBps = smoothedSpeed.takeIf { it > 0 },
+                                        etaSeconds = eta,
+                                        updatedAt = now,
+                                    )
+                                )
+                                DownloadService.updateProgress(
+                                    context = context,
+                                    downloadId = item.id,
+                                    fileName = item.title,
                                     bytesDownloaded = bytes,
                                     totalBytes = declared,
                                     speedBps = smoothedSpeed.takeIf { it > 0 },
                                     etaSeconds = eta,
-                                    updatedAt = now,
                                 )
-                            )
-                            DownloadService.updateProgress(
-                                context = context,
-                                downloadId = item.id,
-                                fileName = item.title,
-                                bytesDownloaded = bytes,
-                                totalBytes = declared,
-                                speedBps = smoothedSpeed.takeIf { it > 0 },
-                                etaSeconds = eta,
-                            )
-                            onProgress(bytes)
+                                onProgress(bytes)
+                            }
                         }
                     }
+                } finally {
+                    out.flush()
+                    out.close()
                 }
-            } finally {
-                out.flush()
-                out.close()
-            }
 
-            if (declared != null && bytes != declared) throw IOException("incomplete transfer")
-            repository.update(
-                repository.get(item.id)?.copy(bytesDownloaded = bytes, totalBytes = declared) ?: item
-            )
-
-            val finalFile = File(destDir(), item.title)
-            atomicMove(temp, finalFile)
-            // Capture the size BEFORE exporting/deleting the app-private copy.
-            val storedSize = finalFile.length()
-            val exportedUri = exportToMediaStore(finalFile, finalFile.name, item.mimeType)
-            val storedPath = exportedUri ?: finalFile.absolutePath
-            if (exportedUri != null) runCatching { finalFile.delete() }
-            library.add(
-                LibraryItem(
-                    title = item.title.substringBeforeLast('.', item.title),
-                    filePath = storedPath,
-                    mimeType = item.mimeType,
-                    kind = item.kind,
-                    sizeBytes = storedSize,
-                    addedAt = now(),
-                    sourceUrl = item.sourceUrl,
-                    thumbnailUrl = item.thumbnailUrl,
+                if (declared != null && bytes != declared) throw IOException("incomplete transfer")
+                repository.update(
+                    repository.get(item.id)?.copy(bytesDownloaded = bytes, totalBytes = declared) ?: item
                 )
-            )
-            repository.update(
-                repository.get(item.id)?.copy(
-                    state = DownloadState.COMPLETED,
-                    filePath = storedPath,
-                    bytesDownloaded = storedSize,
-                    speedBps = null,
-                    etaSeconds = null,
-                    updatedAt = now(),
-                ) ?: item
-            )
-            DownloadService.notifyComplete(
-                context,
-                item.id,
-                item.title,
-                contentText = if (exportedUri == null) {
-                    context.getString(R.string.download_location_app_private, item.title)
-                } else null,
-            )
+
+                val finalFile = withContext(Dispatchers.IO) {
+                    uniqueFile(destDir(), item.title)
+                }
+                atomicMove(temp, finalFile)
+                // Capture the size BEFORE exporting/deleting the app-private copy.
+                val storedSize = finalFile.length()
+                val exportedUri = exportToMediaStore(finalFile, finalFile.name, finalMime)
+                val storedPath = exportedUri ?: finalFile.absolutePath
+                if (exportedUri != null) runCatching { finalFile.delete() }
+                library.add(
+                    LibraryItem(
+                        title = finalFile.name.substringBeforeLast('.', finalFile.name),
+                        filePath = storedPath,
+                        mimeType = finalMime,
+                        kind = DirectMediaAdapter.mediaKind(finalMime),
+                        sizeBytes = storedSize,
+                        addedAt = now(),
+                        sourceUrl = item.sourceUrl,
+                        thumbnailUrl = item.thumbnailUrl,
+                    )
+                )
+                repository.update(
+                    repository.get(item.id)?.copy(
+                        title = finalFile.name,
+                        state = DownloadState.COMPLETED,
+                        filePath = storedPath,
+                        mimeType = finalMime,
+                        kind = DirectMediaAdapter.mediaKind(finalMime),
+                        bytesDownloaded = storedSize,
+                        speedBps = null,
+                        etaSeconds = null,
+                        updatedAt = now(),
+                    ) ?: item
+                )
+                DownloadService.notifyComplete(
+                    context,
+                    item.id,
+                    finalFile.name,
+                    contentText = if (exportedUri == null) {
+                        context.getString(R.string.download_location_app_private, finalFile.name)
+                    } else null,
+                )
+            }
+        } finally {
+            httpCalls.remove(item.id)
         }
     }
 
@@ -499,7 +647,7 @@ class DownloadManager(
         // explicit MP3 extraction always uses yt-dlp + FFmpeg with headers.
         if (item.requestHeaders.isNotEmpty() && item.formatId != "extract_mp3") return false
         if (item.directUrl == item.sourceUrl) return false
-        return item.sourceUrl.startsWith("http://", true) || item.sourceUrl.startsWith("https://", true)
+        return item.sourceUrl.isHttpUrl()
     }
 
     private suspend fun transferWithEngine(
@@ -508,62 +656,47 @@ class DownloadManager(
         onProgress: suspend (Long) -> Unit,
     ) {
         repository.update(item.copy(state = DownloadState.DOWNLOADING, updatedAt = now()))
-        val result = engine.download(
-            DownloadRequest(
+        val work = workDir(item.id)
+        withContext(Dispatchers.IO) { work.mkdirs() }
+
+        var result = engine.download(
+            request = DownloadRequest(
                 id = item.id.toString(),
                 url = item.sourceUrl,
                 formatId = item.formatId,
-                outputDir = destDir().absolutePath,
-                audioOnly = item.kind == com.karrar.downloadmanager.core.model.MediaKind.AUDIO,
+                outputDir = work.absolutePath,
+                audioOnly = item.kind == MediaKind.AUDIO,
                 needsAudioMerge = item.needsAudioMerge,
                 requestHeaders = item.requestHeaders,
             ),
-            onProgress = { progress ->
-                scope.launch {
-                    val current = repository.get(item.id)
-                    val inactive = current != null &&
-                        (current.state == DownloadState.COMPLETED ||
-                            current.state == DownloadState.FAILED ||
-                            current.state == DownloadState.CANCELLED ||
-                            current.state == DownloadState.PAUSED)
-                    if (current != null && !inactive) {
-                        repository.update(
-                            current.copy(
-                                bytesDownloaded = progress.bytesDownloaded,
-                                totalBytes = progress.totalBytes,
-                                speedBps = progress.speedBps,
-                                etaSeconds = progress.etaSeconds,
-                                updatedAt = now(),
-                            )
-                        )
-                        DownloadService.updateProgress(
-                            context = context,
-                            downloadId = current.id,
-                            fileName = current.title,
-                            bytesDownloaded = progress.bytesDownloaded,
-                            totalBytes = progress.totalBytes,
-                            speedBps = progress.speedBps,
-                            etaSeconds = progress.etaSeconds,
-                        )
-                        onProgress(progress.bytesDownloaded)
-                    }
-                }
-            },
+            onProgress = engineProgress(item, onProgress),
         )
+        result = ensureAudioTrack(engine, item, work, result, onProgress)
 
         when (result) {
             is DownloadResult.Success -> {
-                val finalFile = File(result.path)
-                val current = repository.get(item.id) ?: item
+                val produced = File(result.path)
+                val finalFile = try {
+                    withContext(Dispatchers.IO) {
+                        val target = uniqueFile(destDir(), SafeFileNames.sanitize(produced.name))
+                        atomicMove(produced, target)
+                        work.deleteRecursively()
+                        target
+                    }
+                } catch (e: IOException) {
+                    throw AppErrorException(AppError.FileError)
+                }
                 // The engine may post-process to a different container (audio ->
                 // mp3, merge -> mp4), so the stored MIME follows the real file.
-                val mime = mimeForFile(finalFile.name) ?: current.mimeType
+                val mime = mimeForFile(finalFile.name) ?: item.mimeType
+                val current = repository.get(item.id) ?: item
                 // Capture the size BEFORE exporting/deleting the app-private copy.
                 val storedSize = finalFile.length()
                 val exportedUri = exportToMediaStore(finalFile, finalFile.name, mime)
                 val storedPath = exportedUri ?: finalFile.absolutePath
                 if (exportedUri != null) runCatching { finalFile.delete() }
                 val completed = current.copy(
+                    title = finalFile.name,
                     state = DownloadState.COMPLETED,
                     filePath = storedPath,
                     mimeType = mime,
@@ -600,6 +733,86 @@ class DownloadManager(
             DownloadResult.Cancelled -> {
                 if (pauseSignals[item.id] != null) throw PauseSignal(0L)
                 throw CancellationException("cancelled")
+            }
+        }
+    }
+
+    /**
+     * A completed video must really contain an audio track. If the first attempt
+     * produced a silent file (video-only DASH or a failed merge), retry once with
+     * a forced video+audio merge; if that is silent too, fail honestly instead of
+     * declaring a mute file complete.
+     */
+    private suspend fun ensureAudioTrack(
+        engine: MediaExtractionEngine,
+        item: DownloadItem,
+        work: File,
+        result: DownloadResult,
+        onProgress: suspend (Long) -> Unit,
+    ): DownloadResult {
+        val success = result as? DownloadResult.Success ?: return result
+        if (!expectsAudio(item)) return result
+        val hasAudio = withContext(Dispatchers.IO) { AudioTrackProbe.hasAudioTrack(success.path) }
+        if (hasAudio != false) return result
+
+        withContext(Dispatchers.IO) { runCatching { File(success.path).delete() } }
+        repository.update(item.copy(state = DownloadState.MERGING, updatedAt = now()))
+        val retried = engine.download(
+            request = DownloadRequest(
+                id = item.id.toString(),
+                url = item.sourceUrl,
+                formatId = item.formatId,
+                outputDir = work.absolutePath,
+                audioOnly = false,
+                needsAudioMerge = true,
+                forceCombinedAudio = true,
+                requestHeaders = item.requestHeaders,
+            ),
+            onProgress = engineProgress(item, onProgress),
+        )
+        val merged = retried as? DownloadResult.Success ?: return retried
+        val mergedHasAudio = withContext(Dispatchers.IO) { AudioTrackProbe.hasAudioTrack(merged.path) }
+        if (mergedHasAudio == false) {
+            withContext(Dispatchers.IO) { runCatching { File(merged.path).delete() } }
+            return DownloadResult.Failure(context.getString(R.string.audio_track_missing))
+        }
+        return merged
+    }
+
+    private fun expectsAudio(item: DownloadItem): Boolean =
+        item.kind == MediaKind.VIDEO || item.needsAudioMerge
+
+    private fun engineProgress(
+        item: DownloadItem,
+        onProgress: suspend (Long) -> Unit,
+    ): (DownloadProgress) -> Unit = { progress ->
+        scope.launch {
+            val current = repository.get(item.id)
+            val inactive = current != null &&
+                (current.state == DownloadState.COMPLETED ||
+                    current.state == DownloadState.FAILED ||
+                    current.state == DownloadState.CANCELLED ||
+                    current.state == DownloadState.PAUSED)
+            if (current != null && !inactive) {
+                repository.update(
+                    current.copy(
+                        bytesDownloaded = progress.bytesDownloaded,
+                        totalBytes = progress.totalBytes,
+                        speedBps = progress.speedBps,
+                        etaSeconds = progress.etaSeconds,
+                        updatedAt = now(),
+                    )
+                )
+                DownloadService.updateProgress(
+                    context = context,
+                    downloadId = current.id,
+                    fileName = current.title,
+                    bytesDownloaded = progress.bytesDownloaded,
+                    totalBytes = progress.totalBytes,
+                    speedBps = progress.speedBps,
+                    etaSeconds = progress.etaSeconds,
+                )
+                onProgress(progress.bytesDownloaded)
             }
         }
     }
@@ -647,11 +860,56 @@ class DownloadManager(
         else -> null
     }
 
+    private suspend fun markPaused(item: DownloadItem): DownloadItem {
+        val current = repository.get(item.id) ?: item
+        val paused = current.copy(
+            state = DownloadState.PAUSED,
+            speedBps = null,
+            etaSeconds = null,
+            updatedAt = now(),
+        )
+        repository.update(paused)
+        DownloadService.notifyPaused(
+            context = context,
+            downloadId = paused.id,
+            fileName = paused.title,
+            bytesDownloaded = paused.bytesDownloaded,
+            totalBytes = paused.totalBytes,
+        )
+        return paused
+    }
+
+    private suspend fun markCancelled(id: Long) {
+        val current = repository.get(id) ?: return
+        if (current.state == DownloadState.COMPLETED ||
+            current.state == DownloadState.CANCELLED
+        ) {
+            DownloadService.cancelProgress(context, id)
+            return
+        }
+        repository.update(
+            current.copy(
+                state = DownloadState.CANCELLED,
+                error = AppError.Interrupted,
+                speedBps = null,
+                etaSeconds = null,
+                updatedAt = now(),
+            )
+        )
+        DownloadService.cancelProgress(context, id)
+        withContext(Dispatchers.IO) {
+            tempFile(id).delete()
+            workDir(id).deleteRecursively()
+        }
+    }
+
     private suspend fun fail(item: DownloadItem, error: AppError, retryable: Boolean) {
         repository.update(
             item.copy(
                 state = DownloadState.FAILED,
                 error = error,
+                speedBps = null,
+                etaSeconds = null,
                 updatedAt = now(),
                 attempts = if (retryable) item.attempts else item.attempts,
             )
@@ -660,6 +918,9 @@ class DownloadManager(
     }
 
     fun tempFile(id: Long): File = File(destDir(), ".$id.part")
+
+    /** Isolated working directory: keeps yt-dlp partials/fragments out of the library. */
+    fun workDir(id: Long): File = File(destDir(), ".work-$id")
 
     private fun exportToMediaStore(source: File, displayName: String, mimeType: String): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -701,7 +962,7 @@ class DownloadManager(
                 "KarrarTubeDownload",
             ).apply { mkdirs() }
             if (!directory.isDirectory) return null
-            val output = uniquePublicFile(directory, displayName.ifBlank { "download" })
+            val output = uniqueFile(directory, displayName.ifBlank { "download" })
             target = output
             source.inputStream().use { input ->
                 output.outputStream().use { outputStream -> input.copyTo(outputStream) }
@@ -719,7 +980,7 @@ class DownloadManager(
         }
     }
 
-    private fun uniquePublicFile(directory: File, displayName: String): File {
+    private fun uniqueFile(directory: File, displayName: String): File {
         val first = File(directory, displayName)
         if (!first.exists()) return first
         val base = displayName.substringBeforeLast('.', displayName)
@@ -739,6 +1000,9 @@ class DownloadManager(
 
     private fun now() = System.currentTimeMillis()
 
+    private fun String?.isHttpUrl(): Boolean =
+        this != null && (startsWith("http://", true) || startsWith("https://", true))
+
     private class PauseSignal(val bytesRead: Long) : Exception()
 
     private companion object {
@@ -746,5 +1010,7 @@ class DownloadManager(
         const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+        const val MAX_AUTO_RETRIES = 3
+        const val RESTART_WAIT_MS = 4_000L
     }
 }

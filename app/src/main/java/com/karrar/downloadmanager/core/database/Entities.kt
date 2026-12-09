@@ -21,6 +21,10 @@ data class DownloadEntity(
     val updatedAt: Long,
     val attempts: Int,
     val thumbnailUrl: String? = null,
+    /** The chosen format is video-only and an audio track must be merged in. */
+    val needsAudioMerge: Boolean = false,
+    /** Public per-format request headers, JSON encoded; no cookies/credentials. */
+    val requestHeaders: String? = null,
 )
 
 @Entity(tableName = "library")

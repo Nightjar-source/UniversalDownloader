@@ -44,6 +44,12 @@ data class DownloadRequest(
     val maxHeight: Int? = null,
     /** True when the chosen format has no audio track and must be merged. */
     val needsAudioMerge: Boolean = false,
+    /**
+     * Force a `bestvideo*+bestaudio` (merged) selection instead of the requested
+     * format id. Used when the first attempt produced a file without an audio
+     * track, so the fallback cannot repeat the same silent result.
+     */
+    val forceCombinedAudio: Boolean = false,
     /** Public per-format request headers required by some CDNs; no cookies. */
     val requestHeaders: Map<String, String> = emptyMap(),
 )

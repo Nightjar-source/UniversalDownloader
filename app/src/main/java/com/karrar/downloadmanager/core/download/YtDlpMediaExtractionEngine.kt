@@ -128,6 +128,9 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             .addOption("--no-mtime")
             .addOption("--newline")
             .addOption("--progress")
+            // Resume over the retained partial file instead of restarting from
+            // zero after a pause (also the yt-dlp standard for retries).
+            .addOption("--continue")
             .addOption(
                 "--progress-template",
                 "download:$PROGRESS_TOKEN%(progress.downloaded_bytes)s|" +
@@ -155,9 +158,12 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         } else {
             // Prefer progressive or merge video+audio to avoid failures on video-only format ids.
             val f = when {
+                request.forceCombinedAudio -> "bestvideo*+bestaudio/best"
                 formatId.isBlank() || formatId == "best" -> "bestvideo*+bestaudio/best"
                 formatId.contains('+') -> formatId
                 formatId == "bestaudio" -> "bestaudio/best"
+                // A video-only id must always be paired with an audio stream;
+                // this is exactly what produced silent files before.
                 request.needsAudioMerge -> "$formatId+bestaudio/$formatId/best"
                 else -> "$formatId/best"
             }
@@ -209,7 +215,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             }
             val file = extractOutputPath(response.out, outputDir)
                 ?: outputDir.listFiles()
-                    ?.filter { it.isFile }
+                    ?.filter { it.isFile && isMediaFile(it) }
                     ?.maxByOrNull { it.lastModified() }
                 ?: return@withContext DownloadResult.Failure("download finished but no output file was found")
 
@@ -441,11 +447,22 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         lines.asReversed().forEach { line ->
             val candidate = line.removePrefix("after_move:").trim()
             val file = File(candidate)
-            if (file.isFile) return file
+            if (file.isFile && isMediaFile(file)) return file
             val relative = File(outputDir, candidate)
-            if (relative.isFile) return relative
+            if (relative.isFile && isMediaFile(relative)) return relative
         }
         return null
+    }
+
+    /** A finished media file, never a `.part`/`.ytdl`/fragment left by yt-dlp. */
+    private fun isMediaFile(file: File): Boolean {
+        val name = file.name
+        if (name.startsWith(".")) return false
+        val lowered = name.lowercase()
+        if (lowered.endsWith(".part") || lowered.endsWith(".ytdl") || lowered.endsWith(".temp")) {
+            return false
+        }
+        return mimeFor(file.extension) != "application/octet-stream"
     }
 
     private fun mimeFor(ext: String): String = when (ext.lowercase()) {

@@ -4,6 +4,7 @@ import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.DownloadItem
 import com.karrar.downloadmanager.core.model.DownloadState
 import com.karrar.downloadmanager.core.model.ErrorCodec
+import com.karrar.downloadmanager.core.model.HeaderCodec
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +59,8 @@ private fun DownloadEntity.toModel() = DownloadItem(
     updatedAt = updatedAt,
     attempts = attempts,
     thumbnailUrl = thumbnailUrl,
+    needsAudioMerge = needsAudioMerge,
+    requestHeaders = HeaderCodec.decode(requestHeaders),
 )
 
 private fun DownloadItem.toEntity() = DownloadEntity(
@@ -77,6 +80,8 @@ private fun DownloadItem.toEntity() = DownloadEntity(
     updatedAt = updatedAt,
     attempts = attempts,
     thumbnailUrl = thumbnailUrl,
+    needsAudioMerge = needsAudioMerge,
+    requestHeaders = HeaderCodec.encode(requestHeaders),
 )
 
 private fun LibraryEntity.toModel() = LibraryItem(

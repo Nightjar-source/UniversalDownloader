@@ -75,6 +75,8 @@
     <string name="library_delete_phone_warning">الحذف من التطبيق يبقي الملف. الحذف من الهاتف يحذفه نهائيًا ويحرر المساحة.</string>
     <string name="library_delete_failed">تعذّر حذف الملف. بقي عنصر المكتبة موجودًا. حاول مرة أخرى.</string>
     <string name="delete_failed">تعذّر حذف الملف. بقي سجل التنزيل موجودًا. حاول مرة أخرى.</string>
+    <string name="audio_track_missing">هذا الفيديو وصل بدون مسار صوتي. جرّب جودة أخرى أو خيار الصوت فقط.</string>
+    <string name="error_server_page">أعاد الخادم صفحة ويب بدل ملف الوسائط. منعه تسجيل الدخول أو حماية المنطقة أو البوتات.</string>
     <string name="share_download_started">بدأ التنزيل</string>
     <string name="library_selected_count">%1$d محدد</string>
     <string name="search">بحث</string>
