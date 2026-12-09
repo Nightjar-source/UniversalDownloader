@@ -17,8 +17,8 @@ android {
         applicationId = "com.karrar.downloadmanager"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 160
-        versionName = "1.6.0"
+        versionCode = 161
+        versionName = "1.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -36,11 +36,21 @@ android {
             excludes += "**/*.kotlin_metadata"
             excludes += "DebugProbesKt.bin"
             excludes += "kotlin-tooling-metadata.json"
+            // Documentation/licence text inside jars is never read at runtime.
+            excludes += "/META-INF/LICENSE*"
+            excludes += "/META-INF/NOTICE*"
+            excludes += "/META-INF/*.txt"
         }
         // youtubedl-android bundles Python/yt-dlp/FFmpeg/aria2c native runtime
         // that must be extracted to a filesystem path before execution.
         jniLibs { useLegacyPackaging = true }
         dex { useLegacyPackaging = false }
+    }
+
+    // Play/AGP dependency metadata is not needed in a sideloaded APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {

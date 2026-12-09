@@ -1,7 +1,7 @@
 package com.karrar.downloadmanager
 
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -9,24 +9,25 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
@@ -38,9 +39,11 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
@@ -59,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -66,10 +70,11 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.karrar.downloadmanager.core.designsystem.LayoutPane
+import com.karrar.downloadmanager.core.designsystem.NavigationMode
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
 import com.karrar.downloadmanager.core.designsystem.rememberLayoutPane
-import com.karrar.downloadmanager.core.designsystem.rememberNavigationRailVisible
+import com.karrar.downloadmanager.core.designsystem.rememberNavigationMode
 import com.karrar.downloadmanager.core.network.NetworkMonitor
 import com.karrar.downloadmanager.feature.browser.BrowserScreen
 import com.karrar.downloadmanager.feature.download.DownloadsScreen
@@ -120,9 +125,16 @@ fun AppRoot(
     )
 
     val pane = rememberLayoutPane()
-    val usesRail = rememberNavigationRailVisible()
+    // Official Material 3 adaptive navigation suite: bottom bar on compact
+    // windows, labelled rail from 600dp, wide rail from 840dp. A landscape phone
+    // is >=600dp wide, so it now gets the rail instead of the bottom bar.
+    val navigationMode = rememberNavigationMode()
+    val usesRail = navigationMode != NavigationMode.BOTTOM_BAR
     val isDetailRoute = currentRoute == Route.PLAYER || currentRoute == Route.BROWSER
     val imeVisible = WindowInsets.isImeVisible
+    // Full-screen player keeps the whole window; the rail comes back when the
+    // player leaves full-screen or the user returns to a tab.
+    val showNavigation = !isDetailRoute && !playerFullscreen
 
     val onBack: () -> Unit = { container.mainViewModel.popBack() }
 
@@ -172,9 +184,13 @@ fun AppRoot(
     }
 
     Row(modifier.fillMaxSize()) {
-        if (usesRail && !playerFullscreen) {
-            NavigationRailColumn(targets, currentRoute, container.mainViewModel)
-            Spacer(Modifier.width(8.dp))
+        if (usesRail && showNavigation) {
+            when (navigationMode) {
+                NavigationMode.RAIL -> CompactRailNavigator(targets, currentRoute, container.mainViewModel)
+                NavigationMode.WIDE_RAIL -> WideRailNavigator(targets, currentRoute, container.mainViewModel)
+                NavigationMode.BOTTOM_BAR -> Unit
+            }
+            Spacer(Modifier.width(4.dp))
         }
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             Scaffold(
@@ -239,14 +255,14 @@ fun AppRoot(
                         .padding(top = 76.dp, start = 24.dp, end = 24.dp)
                 )
             }
-            if (!usesRail && !isDetailRoute) {
+            if (!usesRail && showNavigation) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
                 ) {
                     AnimatedHideOnIme(visible = !imeVisible) {
-                        CompactNavigationBar(targets, currentRoute, container.mainViewModel)
+                        BottomBarNavigator(targets, currentRoute, container.mainViewModel)
                     }
                 }
             }
@@ -272,56 +288,127 @@ private fun AnimatedHideOnIme(visible: Boolean, content: @Composable () -> Unit)
     AnimatedVisibility(visible = visible) { content() }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Compact window (< 600dp): the official Material 3 navigation bar with
+ * always-visible labels. The earlier `ShortNavigationBar` only labelled the
+ * selected destination, which made the other three unreadable.
+ */
 @Composable
-private fun CompactNavigationBar(
+private fun BottomBarNavigator(
     targets: List<NavTarget>,
     current: Route,
     main: MainViewModel,
 ) {
-    // Material 3 Expressive short navigation bar: the official spec, not the
-    // taller legacy NavigationBar. Its indicator is the expressive pill that
-    // stretches and settles under the selected destination.
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         shape = MaterialTheme.shapes.extraExtraLarge,
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 4.dp,
         shadowElevation = 6.dp,
     ) {
-        ShortNavigationBar(
-            modifier = Modifier.fillMaxWidth(),
+        NavigationBar(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 0.dp,
             windowInsets = WindowInsets(0, 0, 0, 0),
         ) {
             targets.forEach { target ->
-                ShortNavigationBarItem(
+                NavigationBarItem(
                     selected = current == target.route,
                     onClick = { main.navigate(target.route) },
                     icon = { Icon(target.icon, contentDescription = null) },
-                    label = { Text(stringResource(target.label), maxLines = 1) },
+                    label = {
+                        Text(
+                            text = stringResource(target.label),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    alwaysShowLabel = true,
                 )
             }
         }
     }
 }
 
+/**
+ * Medium window (600–839dp: tablet portrait, unfolded foldable, landscape
+ * phone): the official labelled navigation rail. The destinations scroll and
+ * the rail owns the safe-drawing insets, so short landscape windows still reach
+ * Settings.
+ */
+@Composable
+private fun CompactRailNavigator(
+    targets: List<NavTarget>,
+    current: Route,
+    main: MainViewModel,
+) {
+    NavigationRail(
+        modifier = Modifier.fillMaxHeight(),
+        windowInsets = WindowInsets.safeDrawing,
+        header = {
+            Surface(
+                modifier = Modifier.padding(vertical = 10.dp).size(40.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_app_foreground_transparent),
+                    contentDescription = null,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.padding(6.dp),
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            targets.forEach { target ->
+                NavigationRailItem(
+                    selected = current == target.route,
+                    onClick = { main.navigate(target.route) },
+                    icon = { Icon(target.icon, contentDescription = null) },
+                    label = {
+                        Text(
+                            text = stringResource(target.label),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    alwaysShowLabel = true,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Expanded window (>= 840dp): Material 3 Expressive wide navigation rail. It
+ * starts expanded so every destination shows its label, and the header toggles
+ * the collapsed state when the user wants more content width.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun NavigationRailColumn(targets: List<NavTarget>, current: Route, main: MainViewModel) {
-    // Material 3 Expressive wide navigation rail: starts expanded on large windows
-    // and can be collapsed from its header.
+private fun WideRailNavigator(
+    targets: List<NavTarget>,
+    current: Route,
+    main: MainViewModel,
+) {
     val railState = rememberWideNavigationRailState(WideNavigationRailValue.Expanded)
     val railExpanded = railState.targetValue == WideNavigationRailValue.Expanded
     val scope = rememberCoroutineScope()
     WideNavigationRail(
-        // Never draw under the system bars: on short windows the last destination
-        // used to disappear below the navigation bar.
         modifier = Modifier
             .fillMaxHeight()
             .windowInsetsPadding(WindowInsets.safeDrawing),

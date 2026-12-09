@@ -3,25 +3,35 @@ package com.karrar.downloadmanager.feature.browser
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,11 +54,15 @@ import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.navigationBarsBottom
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.feature.home.FormatPickerSheet
+import kotlinx.coroutines.delay
 
 /**
  * In-app browser with live content detection. The WebView is intentionally the
- * only View: everything around it is Compose, including the floating top bar,
- * the detection progress, the download FAB and the shared format sheet.
+ * only View: everything around it is Compose.
+ *
+ * Edge-to-edge: the page paints the full window, including under the status bar
+ * and the floating title bar. The bar and the status toasts float above the
+ * page as translucent surfaces, never as opaque bands.
  */
 @Composable
 fun BrowserScreen(
@@ -68,15 +82,24 @@ fun BrowserScreen(
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    val browserTopInset: Dp = statusBarsTop() + 80.dp
-    val browserBottomInset: Dp = navigationBarsBottom() + 24.dp +
-        (if (media != null) 88.dp else 0.dp) +
-        (if (detecting) 44.dp else 0.dp)
-    val detectedMessage = if (media != null) {
-        stringResource(R.string.browser_media_found)
-    } else {
-        ""
+    // Only the bottom of the page reserves room for the download button; the top
+    // is fully edge-to-edge, the page scrolls underneath the floating title bar.
+    val browserBottomInset = navigationBarsBottom() + 24.dp +
+        (if (media != null) 88.dp else 0.dp)
+
+    // "Media found" is a real toast: it appears for two seconds and disappears.
+    // It sits under the title bar, so it can never cover the download button.
+    var foundToastVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(media?.sourceUrl) {
+        if (media == null) {
+            foundToastVisible = false
+        } else {
+            foundToastVisible = true
+            delay(2_000L)
+            foundToastVisible = false
+        }
     }
+
     val errorMessage = error?.let { errorLabel(it) } ?: ""
 
     LaunchedEffect(notice) {
@@ -94,8 +117,7 @@ fun BrowserScreen(
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding()
-                .padding(top = browserTopInset, bottom = browserBottomInset),
+                .imePadding(),
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
@@ -168,6 +190,29 @@ fun BrowserScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
+        // Floating status toast, directly under the title bar: detection progress
+        // or the two-second "media found" confirmation. Both are transient
+        // surfaces, never a coloured block over the page.
+        val toastVisible = foundToastVisible || (detecting && media == null)
+        AnimatedVisibility(
+            visible = toastVisible,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut() + slideOutVertically { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 76.dp, start = 16.dp, end = 16.dp),
+        ) {
+            FloatingNotice(
+                text = if (media != null && foundToastVisible) {
+                    stringResource(R.string.browser_media_found)
+                } else {
+                    stringResource(R.string.browser_detecting)
+                },
+                showSpinner = media == null,
+            )
+        }
+
         if (media != null) {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -188,24 +233,6 @@ fun BrowserScreen(
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     .padding(16.dp),
-            )
-        }
-
-        if (detecting) {
-            PageStatusChip(
-                text = stringResource(R.string.browser_detecting),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp),
-            )
-        } else if (media != null && detectedMessage.isNotBlank()) {
-            PageStatusChip(
-                text = detectedMessage,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp),
             )
         }
 
@@ -234,19 +261,42 @@ fun BrowserScreen(
     }
 }
 
+/** Compact translucent toast pill used for transient browser status messages. */
 @Composable
-private fun PageStatusChip(text: String, modifier: Modifier = Modifier) {
-    androidx.compose.material3.Surface(
+private fun FloatingNotice(
+    text: String,
+    showSpinner: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
-        shadowElevation = 3.dp,
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        tonalElevation = 6.dp,
+        shadowElevation = 10.dp,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (showSpinner) {
+                LoadingIndicator(modifier = Modifier.size(18.dp))
+            } else {
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

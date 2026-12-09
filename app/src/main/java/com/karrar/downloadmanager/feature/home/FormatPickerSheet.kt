@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -22,6 +23,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Image
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +66,8 @@ import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatDuration
+import com.karrar.downloadmanager.core.designsystem.resolutionText
+import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.GroupedFormats
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -124,10 +129,14 @@ fun FormatPickerSheet(
         sheetState = sheetState,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        // Edge-to-edge sheet: content can scroll under the status bar; nothing
-        // paints an opaque band at the top. Bottom inset is owned by contentPadding.
+        // Edge-to-edge sheet: the surface reaches under the status bar, the first
+        // item starts below it, and scrolling content passes underneath it. The
+        // drag handle keeps its own status-bar padding so it stays reachable.
         scrimColor = androidx.compose.ui.graphics.Color.Transparent,
         contentWindowInsets = { WindowInsets(0) },
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(modifier = Modifier.statusBarsPadding())
+        },
     ) {
         LazyColumn(
             modifier = Modifier
@@ -136,7 +145,7 @@ fun FormatPickerSheet(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 4.dp,
+                top = statusBarsTop() + 8.dp,
                 bottom = 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -357,17 +366,31 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
     }
 }
 
+/**
+ * One format row. The information shown is deliberately the same data the
+ * extractor reports (label, exact size with its KB/MB/GB unit, bitrate,
+ * container, resolution) — the layout itself is our own.
+ *
+ * The "best/recommended" marker owns a full line of its own, so it can never be
+ * squeezed between the format name and the download button.
+ */
 @Composable
 private fun FormatRow(
     format: MediaFormat,
     isBest: Boolean,
     onDownload: () -> Unit,
 ) {
-    val detail = listOfNotNull(
-        format.contentLength?.let { formatBytes(it) },
-        format.bitrateKbps?.takeIf { it > 0 }?.let { "${it}kbps" },
-        format.container?.uppercase(),
-    ).distinct().joinToString(" · ")
+    val title = format.label.ifBlank {
+        format.container?.uppercase() ?: format.mimeType
+    }
+    val sizeText = format.contentLength?.let { formatBytes(it) }
+    val numericResolution = resolutionText(format.width, format.height)
+    val bitrateText = format.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" }
+    val fpsText = format.fps?.takeIf { it > 0 }?.let { "$it fps" }
+    val containerText = format.container?.uppercase()?.takeIf { it.isNotBlank() }
+    val details = listOfNotNull(sizeText, numericResolution, bitrateText, fpsText, containerText)
+        .distinct()
+        .joinToString(" · ")
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.largeIncreased,
@@ -375,52 +398,51 @@ private fun FormatRow(
         tonalElevation = 1.dp,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    NoBreakMixedDirectionText(
-                        text = format.label,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (isBest) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                NoBreakMixedDirectionText(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                ResolutionBadge(format.width, format.height)
+                if (isBest) {
+                    Spacer(Modifier.size(4.dp))
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Filled.Star,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                                Spacer(Modifier.size(3.dp))
-                                NoBreakMixedDirectionText(
-                                    text = stringResource(R.string.formats_best),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
+                            Icon(
+                                Icons.Filled.Star,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.formats_best),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }
-                ResolutionBadge(format.width, format.height)
+                Spacer(Modifier.size(4.dp))
                 NoBreakMixedDirectionText(
-                    text = detail.ifBlank { stringResource(R.string.unknown_size) },
+                    text = details.ifBlank { stringResource(R.string.unknown_size) },
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -468,12 +490,15 @@ private fun ImageSlideshowDialog(
         },
         confirmButton = {
             Button(onClick = onDownloadAllImages, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.download_all_images))
+                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.download_all_images), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.cancel))
+                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
             }
         },
         shape = MaterialTheme.shapes.extraLarge,
@@ -526,7 +551,12 @@ private fun OtherFormatsDialog(
                             onClick = { onDownload(format) },
                             shapes = ButtonDefaults.shapes(),
                         ) {
-                            Text(stringResource(R.string.download))
+                            Icon(
+                                Icons.Filled.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(stringResource(R.string.download), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -534,7 +564,8 @@ private fun OtherFormatsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.close))
+                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
             }
         },
     )

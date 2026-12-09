@@ -18,8 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -141,14 +147,16 @@ fun HomeScreen(
                         onClick = { viewModel.onInput(clipboard.getText()?.text ?: "") },
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(R.string.home_paste))
+                        ButtonGlyph(Icons.Filled.ContentPaste)
+                        Text(stringResource(R.string.home_paste), maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = viewModel::clearInput,
                         enabled = input.isNotEmpty(),
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(R.string.home_clear))
+                        ButtonGlyph(Icons.Filled.Clear)
+                        Text(stringResource(R.string.home_clear), maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -171,7 +179,12 @@ fun HomeScreen(
                         if (loading) {
                             LoadingIndicator(modifier = Modifier.size(20.dp))
                         } else {
-                            Text(stringResource(R.string.home_inspect))
+                            ButtonGlyph(Icons.Filled.Search)
+                            Text(
+                                text = stringResource(R.string.home_inspect),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                     FilledTonalIconButton(
@@ -219,7 +232,12 @@ fun HomeScreen(
                                     )
                                 },
                             ) {
-                                Text(stringResource(R.string.error_copy))
+                                ButtonGlyph(Icons.Filled.ContentCopy)
+                                Text(
+                                    text = stringResource(R.string.error_copy),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
                             }
                         }
                     }
@@ -328,7 +346,12 @@ fun HomeScreen(
                     onClick = onShowPlatforms,
                     shapes = ButtonDefaults.shapes(),
                 ) {
-                    Text(stringResource(R.string.home_see_platforms))
+                    ButtonGlyph(Icons.Filled.Language)
+                    Text(
+                        text = stringResource(R.string.home_see_platforms),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
         }
@@ -363,4 +386,15 @@ fun HomeScreen(
             },
         )
     }
+}
+
+/** Icon that sits beside a button label, matching the button's function. */
+@Composable
+private fun ButtonGlyph(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+    )
+    Spacer(Modifier.width(8.dp))
 }

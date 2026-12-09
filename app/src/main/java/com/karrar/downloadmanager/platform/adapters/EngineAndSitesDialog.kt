@@ -11,8 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -101,7 +107,16 @@ fun EngineAndSitesDialog(
                             onClick = { clipboard.setText(AnnotatedString(initError)) },
                             shapes = ButtonDefaults.shapes(),
                         ) {
-                            Text(stringResource(R.string.error_copy))
+                            Icon(
+                                Icons.Filled.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.error_copy),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }
@@ -119,8 +134,11 @@ fun EngineAndSitesDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Stacked full-width actions: two Arabic labels side by side used
+                // to squeeze into unreadable stumps inside a dialog.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             if (engine == null) {
                                 errorText = "engine unavailable"
@@ -139,14 +157,33 @@ fun EngineAndSitesDialog(
                         enabled = !loadingSites,
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(R.string.engine_load_sites), maxLines = 1)
+                        Icon(
+                            Icons.Filled.Public,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.engine_load_sites),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                     OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = { confirmUpdate = true },
                         enabled = !updating,
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(R.string.engine_update), maxLines = 1)
+                        Icon(
+                            Icons.Filled.SystemUpdateAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.engine_update),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
 
@@ -245,7 +282,12 @@ fun EngineAndSitesDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.close))
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
             }
         },
     )
@@ -286,12 +328,22 @@ fun EngineAndSitesDialog(
                     },
                     shapes = ButtonDefaults.shapes(),
                 ) {
-                    Text(stringResource(R.string.engine_update))
+                    Icon(
+                        Icons.Filled.SystemUpdateAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(stringResource(R.string.engine_update), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmUpdate = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.cancel))
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
                 }
             },
         )

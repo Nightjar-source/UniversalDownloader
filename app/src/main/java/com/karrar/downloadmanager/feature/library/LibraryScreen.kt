@@ -7,20 +7,32 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -121,14 +134,17 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                 )
                 Row {
                     TextButton(onClick = { viewModel.clearSelection() }, shapes = ButtonDefaults.shapes()) {
+                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.cancel))
                     }
                     Button(
                         onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Icon(Icons.Filled.Delete, contentDescription = null)
-                        Text(" ${stringResource(R.string.delete)}")
+                        Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.delete))
                     }
                 }
             }
@@ -137,23 +153,28 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
             value = query,
             onValueChange = viewModel::onQuery,
             label = { Text(stringResource(R.string.search)) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = MaterialTheme.shapes.large,
         )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
                 selected = filter == null,
                 onClick = { viewModel.onFilter(null) },
                 label = { Text(stringResource(R.string.all)) },
+                leadingIcon = { Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 shapes = FilterChipDefaults.shapes(),
             )
-            kindChip(MediaKind.VIDEO, R.string.video, filter, viewModel)
-            kindChip(MediaKind.AUDIO, R.string.audio, filter, viewModel)
-            kindChip(MediaKind.IMAGE, R.string.image, filter, viewModel)
+            kindChip(MediaKind.VIDEO, R.string.video, Icons.Filled.Movie, filter, viewModel)
+            kindChip(MediaKind.AUDIO, R.string.audio, Icons.Filled.MusicNote, filter, viewModel)
+            kindChip(MediaKind.IMAGE, R.string.image, Icons.Filled.Image, filter, viewModel)
         }
 
         if (items.isEmpty()) {
@@ -163,9 +184,13 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                 modifier = Modifier.padding(top = 24.dp),
             )
         } else {
-            LazyColumn(
+            // Adaptive collection: one column on a phone, two or more on a
+            // tablet, unfolded foldable or landscape window.
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 340.dp),
                 modifier = Modifier.fillMaxSize().padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(items, key = { it.id }) { item ->
                     val isSelected = item.id in selectedIds
@@ -273,7 +298,11 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                         onClick = applyDeleteFromApp,
                         modifier = Modifier.fillMaxWidth(),
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(R.string.library_delete_from_app)) }
+                    ) {
+                        Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.library_delete_from_app))
+                    }
                     Button(
                         onClick = applyDeleteFromPhone,
                         modifier = Modifier.fillMaxWidth(),
@@ -282,12 +311,20 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError,
                         ),
-                    ) { Text(stringResource(R.string.library_delete_from_phone)) }
+                    ) {
+                        Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.library_delete_from_phone))
+                    }
                     OutlinedButton(
                         onClick = closeDialog,
                         modifier = Modifier.fillMaxWidth(),
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(R.string.cancel)) }
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             },
             confirmButton = {},
@@ -305,6 +342,7 @@ private data class PendingDelete(
 private fun kindChip(
     kind: MediaKind,
     label: Int,
+    icon: ImageVector,
     current: MediaKind?,
     viewModel: LibraryViewModel,
 ) {
@@ -312,6 +350,7 @@ private fun kindChip(
         selected = current == kind,
         onClick = { viewModel.onFilter(if (current == kind) null else kind) },
         label = { Text(stringResource(label)) },
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
         shapes = FilterChipDefaults.shapes(),
     )
 }

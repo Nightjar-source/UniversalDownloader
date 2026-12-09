@@ -57,15 +57,31 @@ fun rememberLayoutPane(): LayoutPane {
 }
 
 /**
- * A navigation rail needs vertical room as well as width. A landscape phone is
- * wide but only ~360dp tall, which clipped the last rail destination (Settings)
- * under the screen edge. Fall back to the bottom bar there and keep the rail for
- * real large windows; the rail content itself also scrolls as a safety net.
+ * The navigation surface the current window must use.
+ *
+ * Material 3 adaptive navigation suite (official July 2026 guidance):
+ * - compact width (< 600dp, phone portrait): bottom navigation bar.
+ * - medium width (600–839dp, tablet portrait, unfolded foldable, landscape
+ *   phone): navigation rail with always-visible labels.
+ * - expanded width (>= 840dp): wide navigation rail (expanded, collapsible).
+ *
+ * Height is deliberately NOT part of the decision: a landscape phone is only
+ * ~360–420dp tall, and the previous height gate forced it back to a bottom bar.
+ * The rail content scrolls and owns safe-drawing insets, so even short windows
+ * can reach every destination.
  */
+enum class NavigationMode { BOTTOM_BAR, RAIL, WIDE_RAIL }
+
 @Composable
-fun rememberNavigationRailVisible(): Boolean {
+fun rememberNavigationMode(): NavigationMode {
     val sizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
-    val wide = sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
-    val tall = sizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
-    return wide && tall
+    return when {
+        sizeClass.isWidthAtLeastBreakpoint(
+            WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
+        ) -> NavigationMode.WIDE_RAIL
+        sizeClass.isWidthAtLeastBreakpoint(
+            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+        ) -> NavigationMode.RAIL
+        else -> NavigationMode.BOTTOM_BAR
+    }
 }

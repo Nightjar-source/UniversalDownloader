@@ -1,6 +1,7 @@
 package com.karrar.downloadmanager.core.network
 
 import com.karrar.downloadmanager.core.security.SafeDns
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -24,6 +25,14 @@ object NetworkModule {
             }
             chain.proceed(request)
         }
+        // Queue several downloads from the same CDN at once instead of the
+        // default 5-per-host cap, which throttled "download all" batches.
+        .dispatcher(
+            Dispatcher().apply {
+                maxRequests = 64
+                maxRequestsPerHost = 16
+            }
+        )
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

@@ -1,14 +1,30 @@
 package com.karrar.downloadmanager.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -18,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,42 +58,73 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             bottom = listBottomInset(withNavigationBar = true),
         ),
     ) {
-        item { SectionTitle(R.string.settings_appearance) }
+        item { SectionTitle(R.string.settings_appearance, Icons.Filled.Palette) }
         item {
             Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleSmall)
-            androidx.compose.foundation.layout.Row(
+            Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                chip(R.string.theme_system, settings.theme == ThemeMode.SYSTEM) { viewModel.setTheme(ThemeMode.SYSTEM) }
-                chip(R.string.theme_light, settings.theme == ThemeMode.LIGHT) { viewModel.setTheme(ThemeMode.LIGHT) }
-                chip(R.string.theme_dark, settings.theme == ThemeMode.DARK) { viewModel.setTheme(ThemeMode.DARK) }
+                chip(
+                    R.string.theme_system,
+                    Icons.Filled.BrightnessAuto,
+                    settings.theme == ThemeMode.SYSTEM,
+                ) { viewModel.setTheme(ThemeMode.SYSTEM) }
+                chip(
+                    R.string.theme_light,
+                    Icons.Filled.LightMode,
+                    settings.theme == ThemeMode.LIGHT,
+                ) { viewModel.setTheme(ThemeMode.LIGHT) }
+                chip(
+                    R.string.theme_dark,
+                    Icons.Filled.DarkMode,
+                    settings.theme == ThemeMode.DARK,
+                ) { viewModel.setTheme(ThemeMode.DARK) }
             }
         }
         item {
             Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleSmall)
-            androidx.compose.foundation.layout.Row(
+            Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                chip(R.string.language_system, settings.language == LanguageMode.SYSTEM) {
+                chip(
+                    R.string.language_system,
+                    Icons.Filled.Translate,
+                    settings.language == LanguageMode.SYSTEM,
+                ) {
                     viewModel.setLanguage(LanguageMode.SYSTEM)
                 }
-                chip(R.string.language_english, settings.language == LanguageMode.ENGLISH) {
+                chip(
+                    R.string.language_english,
+                    Icons.Filled.Translate,
+                    settings.language == LanguageMode.ENGLISH,
+                ) {
                     viewModel.setLanguage(LanguageMode.ENGLISH)
                 }
-                chip(R.string.language_arabic, settings.language == LanguageMode.ARABIC) {
+                chip(
+                    R.string.language_arabic,
+                    Icons.Filled.Translate,
+                    settings.language == LanguageMode.ARABIC,
+                ) {
                     viewModel.setLanguage(LanguageMode.ARABIC)
                 }
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
-        item { SectionTitle(R.string.settings_behavior) }
+        item { SectionTitle(R.string.settings_behavior, Icons.Filled.Settings) }
         item {
-            androidx.compose.foundation.layout.Row(
+            Row(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(
+                    Icons.Filled.Wifi,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.settings_wifi_only))
                     Text(
@@ -88,7 +136,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
-        item { SectionTitle(R.string.settings_about) }
+        item { SectionTitle(R.string.settings_about, Icons.Filled.Info) }
         item { Text(stringResource(R.string.settings_privacy), style = MaterialTheme.typography.bodyMedium) }
         item {
             Text(
@@ -119,11 +167,22 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 }.getOrNull()
             }
             if (!crash.isNullOrBlank()) {
-                Text(
-                    stringResource(R.string.settings_last_crash),
-                    style = MaterialTheme.typography.titleSmall,
+                Row(
                     modifier = Modifier.padding(top = 12.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Filled.BugReport,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.settings_last_crash),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
                 Text(crash, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -137,15 +196,36 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun SectionTitle(label: Int) {
-    Text(
-        stringResource(label),
-        style = MaterialTheme.typography.headlineSmall,
+private fun SectionTitle(label: Int, icon: ImageVector) {
+    Row(
         modifier = Modifier.padding(bottom = 8.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+    }
 }
 
 @Composable
-private fun chip(label: Int, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(stringResource(label)) })
+private fun chip(
+    label: Int,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(stringResource(label)) },
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+    )
 }

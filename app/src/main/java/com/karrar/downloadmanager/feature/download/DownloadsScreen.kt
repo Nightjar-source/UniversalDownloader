@@ -14,12 +14,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -35,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,11 +113,17 @@ fun DownloadsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = onRequestNotifications, shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.permission_notifications))
                 }
             }
         } else {
-            LazyColumn(
+            // Adaptive card grid: one column on a phone, two or more on a
+            // tablet / unfolded foldable / landscape window (official Material 3
+            // adaptive guidance for collections).
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 360.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -113,6 +132,7 @@ fun DownloadsScreen(
                     bottom = listBottomInset(withNavigationBar = true),
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(items, key = { it.id }) { item ->
                     DownloadRow(item, viewModel)
@@ -205,34 +225,34 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
                 when (item.state) {
                     DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
                         OutlinedButton(onClick = { viewModel.pause(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(stringResource(R.string.pause))
+                            ActionLabel(Icons.Filled.Pause, stringResource(R.string.pause))
                         }
                     }
                     DownloadState.PAUSED -> {
                         Button(onClick = { viewModel.resume(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(stringResource(R.string.resume))
+                            ActionLabel(Icons.Filled.PlayArrow, stringResource(R.string.resume))
                         }
                     }
                     DownloadState.FAILED -> {
                         Button(onClick = { viewModel.retry(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(stringResource(R.string.retry))
+                            ActionLabel(Icons.Filled.Replay, stringResource(R.string.retry))
                         }
                     }
                     else -> Unit
                 }
                 if (item.state != DownloadState.COMPLETED) {
                     OutlinedButton(onClick = { viewModel.cancel(item.id) }, shapes = ButtonDefaults.shapes()) {
-                        ActionLabel(stringResource(R.string.cancel))
+                        ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel))
                     }
                     OutlinedButton(onClick = { viewModel.stop(item.id) }, shapes = ButtonDefaults.shapes()) {
-                        ActionLabel(stringResource(R.string.notification_stop))
+                        ActionLabel(Icons.Filled.Stop, stringResource(R.string.notification_stop))
                     }
                 }
                 OutlinedButton(onClick = { viewModel.dismiss(item.id) }, shapes = ButtonDefaults.shapes()) {
-                    ActionLabel(stringResource(R.string.notification_dismiss))
+                    ActionLabel(Icons.Filled.VisibilityOff, stringResource(R.string.notification_dismiss))
                 }
                 OutlinedButton(onClick = { viewModel.delete(item.id) }, shapes = ButtonDefaults.shapes()) {
-                    ActionLabel(stringResource(R.string.delete))
+                    ActionLabel(Icons.Filled.Delete, stringResource(R.string.delete))
                 }
             }
         }
@@ -240,8 +260,11 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
 }
 
 @Composable
-private fun ActionLabel(text: String) {
-    // One line, never wrapped or shrunk: the row scrolls instead.
+private fun ActionLabel(icon: ImageVector, text: String) {
+    // One line, never wrapped or shrunk: the row scrolls instead. Every action
+    // carries the Material icon that matches its function.
+    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(6.dp))
     Text(text, maxLines = 1, softWrap = false)
 }
 

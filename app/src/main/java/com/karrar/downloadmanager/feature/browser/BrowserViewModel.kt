@@ -61,12 +61,37 @@ class BrowserViewModel(
             _media.value = null
             _sheetOpen.value = false
             try {
+                // 1) Instant pass: public HTML metadata only. No Python/engine
+                //    boot, so the download button can appear in a few hundred
+                //    milliseconds on pages that expose their media publicly.
+                val fast = analyzer.analyzeWith(FAST_ADAPTER_ID, url)
+                if (fast is Outcome.Success &&
+                    !FormatClassifier.group(fast.value.formats).isEmpty
+                ) {
+                    _media.value = fast.value
+                }
+
+                // 2) Full chain: the engine owns the richer format list. Its
+                //    result replaces the fast one only when it is at least as
+                //    complete, and a late failure never removes fast media.
                 when (val result = analyzer.analyze(url)) {
                     is Outcome.Success -> {
                         val info = result.value
-                        _media.value = if (FormatClassifier.group(info.formats).isEmpty) null else info
+                        if (!FormatClassifier.group(info.formats).isEmpty) {
+                            val current = _media.value
+                            _media.value = if (current == null ||
+                                FormatClassifier.group(info.formats).mediaCount >=
+                                FormatClassifier.group(current.formats).mediaCount
+                            ) {
+                                info
+                            } else {
+                                current
+                            }
+                        }
                     }
-                    is Outcome.Failure -> _error.value = result.error
+                    is Outcome.Failure -> if (_media.value == null) {
+                        _error.value = result.error
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -133,5 +158,10 @@ class BrowserViewModel(
 
     fun consumeNotice() {
         _notice.value = null
+    }
+
+    private companion object {
+        /** The dependency-free public-page adapter id (`HtmlMediaAdapter`). */
+        const val FAST_ADAPTER_ID = "page"
     }
 }
