@@ -23,7 +23,6 @@ class ResolutionTierTest {
         assertEquals("Full HD", resolutionTier(1080, 1920))
         assertEquals("4K", resolutionTier(3840, 2160))
         assertEquals("HD", resolutionTier(null, 720))
-        assertEquals("HD", resolutionTier(1280, null))
     }
 
     @Test

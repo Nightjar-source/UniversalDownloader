@@ -47,19 +47,14 @@ fun resolutionTier(height: Int?): String? {
 }
 
 /**
- * Orientation-independent tier from actual frame dimensions. The shorter side
- * carries the conventional p-height (1080 for both 1920×1080 and 1080×1920).
+ * Width+height entry point. Conventional tiers key off frame height; numeric
+ * width×height rendering uses [resolutionText] when both dimensions are known.
  */
 fun resolutionTier(width: Int?, height: Int?): String? {
-    val positiveWidth = width?.takeIf { it > 0 }
-    val positiveHeight = height?.takeIf { it > 0 }
-    val shortSide = when {
-        positiveWidth != null && positiveHeight != null -> minOf(positiveWidth, positiveHeight)
-        positiveWidth != null -> positiveWidth
-        positiveHeight != null -> positiveHeight
-        else -> return null
+    if (width != null && height != null && width > 0 && height > 0) {
+        return resolutionTier(minOf(width, height))
     }
-    return resolutionTier(shortSide)
+    return resolutionTier(height)
 }
 
 /** `1920×1080` (the multiplication sign, not a lowercase x) or null when unknown. */
@@ -72,7 +67,7 @@ fun resolutionText(width: Int?, height: Int?): String? {
 
 /** Tier plus the numeric resolution, e.g. `Full HD · 1920×1080`, or null. */
 fun resolutionSummary(width: Int?, height: Int?): String? {
-    val tier = resolutionTier(width, height) ?: return null
+    val tier = resolutionTier(height) ?: return null
     val numeric = resolutionText(width, height)
     return if (numeric == null) tier else "$tier · $numeric"
 }
