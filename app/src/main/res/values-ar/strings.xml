@@ -190,4 +190,12 @@
     <string name="share_overlay_no_link">لم يُعثر على رابط في المشاركة</string>
     <string name="fetching_formats_title">جاري جلب الصيغ التي تريدها…</string>
     <string name="fetching_formats_subtitle">نتحقق من الجودة والحجم، لحظات</string>
+    <string name="settings_network">الشبكة والتوجيه</string>
+    <string name="settings_proxy">بروكسي مجاني مساعد</string>
+    <string name="settings_proxy_desc">يجرّب بروكسيًا عامًا مجانيًا واحدًا قبل الاتصال المباشر. HTTPS فقط، بلا حسابات، والاتصال المباشر يبقى الخيار الأخير دائمًا.</string>
+    <string name="settings_proxy_country">بلد الخروج</string>
+    <string name="proxy_any">أي دولة</string>
+    <string name="proxy_status_loading">جاري جلب قائمة البروكسيات المجانية…</string>
+    <string name="proxy_status_failed">تعذر جلب القائمة. التنزيل يبقى على الاتصال المباشر.</string>
+    <string name="proxy_status_count">%1$d بروكسي جاهز</string>
 </resources>

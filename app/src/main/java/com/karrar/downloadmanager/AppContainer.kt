@@ -29,6 +29,7 @@ class AppContainer(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val settingsRepository = SettingsRepository(app)
     val networkMonitor = NetworkMonitor(app)
+    val proxyRepository = com.karrar.downloadmanager.core.network.ProxyRepository(app, scope)
     val httpClient = NetworkModule.client()
     // Real yt-dlp engine is available for page URLs; direct file URLs still
     // go through DirectMediaAdapter first. Status remains EXPERIMENTAL.
@@ -67,7 +68,7 @@ class AppContainer(context: Context) {
     val browserViewModel = BrowserViewModel(linkAnalyzer, downloadManager, scope)
     val downloadsViewModel = DownloadsViewModel(downloadManager, scope)
     val libraryViewModel = LibraryViewModel(libraryRepository, scope, app)
-    val settingsViewModel = SettingsViewModel(settingsRepository, scope)
+    val settingsViewModel = SettingsViewModel(settingsRepository, proxyRepository, scope)
     val mainViewModel = MainViewModel()
 
     init {
@@ -75,5 +76,12 @@ class AppContainer(context: Context) {
         // which is what makes every link fail at once. Refresh it from yt-dlp's
         // official STABLE feed in the background, once per validated release.
         scope.launch { runCatching { ytDlpAdapter.refreshIfStale() } }
+        // The proxy switch is read once here and kept in sync for the life of
+        // the process; the network client itself never needs rebuilding.
+        scope.launch {
+            settingsRepository.settings.collect { settings ->
+                proxyRepository.sync(settings.proxyEnabled, settings.proxyCountry)
+            }
+        }
     }
 }

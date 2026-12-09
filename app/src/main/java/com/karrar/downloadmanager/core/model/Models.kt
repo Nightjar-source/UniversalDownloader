@@ -152,6 +152,10 @@ data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: LanguageMode = LanguageMode.SYSTEM,
     val wifiOnly: Boolean = false,
+    /** Free public proxies are tried before a direct connection. Off by default. */
+    val proxyEnabled: Boolean = false,
+    /** ISO-3166 alpha-2 exit country, or null for any country. */
+    val proxyCountry: String? = null,
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

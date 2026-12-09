@@ -17,6 +17,9 @@ object NetworkModule {
     /** Single client: all hops, including redirects, use [SafeDns]. No request logging. */
     fun client(): OkHttpClient = OkHttpClient.Builder()
         .dns(SafeDns)
+        // Off by default. When the user turns the free-proxy fallback on, the
+        // selector offers one live proxy and always ends with a direct route.
+        .proxySelector(DynamicProxySelector())
         .addInterceptor { chain ->
             val request = chain.request()
             val identity = RequestIdentities.forHost(request.url.host)

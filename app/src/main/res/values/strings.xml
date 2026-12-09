@@ -190,4 +190,12 @@
     <string name="share_overlay_no_link">No link was found in the shared text</string>
     <string name="fetching_formats_title">Fetching the formats you asked for…</string>
     <string name="fetching_formats_subtitle">Checking quality and size, one moment</string>
+    <string name="settings_network">Network and routing</string>
+    <string name="settings_proxy">Free proxy fallback</string>
+    <string name="settings_proxy_desc">Tries one public free proxy before the direct connection. HTTPS only, no accounts, and a direct connection is always the last route.</string>
+    <string name="settings_proxy_country">Exit country</string>
+    <string name="proxy_any">Any country</string>
+    <string name="proxy_status_loading">Fetching the free proxy list…</string>
+    <string name="proxy_status_failed">The list could not be fetched. Downloads keep using the direct connection.</string>
+    <string name="proxy_status_count">%1$d proxies ready</string>
 </resources>

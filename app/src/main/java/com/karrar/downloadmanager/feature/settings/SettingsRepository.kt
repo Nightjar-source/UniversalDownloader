@@ -20,6 +20,8 @@ class SettingsRepository(private val context: Context) {
     // `wifi_only=true`, so reusing that key would keep every download on mobile
     // data failing after the upgrade. The new default is off.
     private val wifiOnlyKey = booleanPreferencesKey("wifi_only_v2")
+    private val proxyEnabledKey = booleanPreferencesKey("proxy_enabled")
+    private val proxyCountryKey = stringPreferencesKey("proxy_country")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
         AppSettings(
@@ -28,10 +30,19 @@ class SettingsRepository(private val context: Context) {
             language = runCatching { LanguageMode.valueOf(prefs[languageKey] ?: "") }
                 .getOrDefault(LanguageMode.SYSTEM),
             wifiOnly = prefs[wifiOnlyKey] ?: false,
+            proxyEnabled = prefs[proxyEnabledKey] ?: false,
+            proxyCountry = prefs[proxyCountryKey]?.takeIf { it.length == 2 },
         )
     }
 
     suspend fun setTheme(mode: ThemeMode) = context.settingsDataStore.edit { it[themeKey] = mode.name }
     suspend fun setLanguage(mode: LanguageMode) = context.settingsDataStore.edit { it[languageKey] = mode.name }
     suspend fun setWifiOnly(value: Boolean) = context.settingsDataStore.edit { it[wifiOnlyKey] = value }
+
+    suspend fun setProxyEnabled(value: Boolean) =
+        context.settingsDataStore.edit { it[proxyEnabledKey] = value }
+
+    suspend fun setProxyCountry(country: String?) = context.settingsDataStore.edit { prefs ->
+        if (country == null) prefs.remove(proxyCountryKey) else prefs[proxyCountryKey] = country
+    }
 }

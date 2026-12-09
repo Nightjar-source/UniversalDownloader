@@ -1,5 +1,6 @@
 package com.karrar.downloadmanager.feature.settings
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.BugReport
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Wifi
@@ -44,6 +47,7 @@ import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
 import com.karrar.downloadmanager.core.model.LanguageMode
 import com.karrar.downloadmanager.core.model.ThemeMode
+import com.karrar.downloadmanager.core.network.ProxyCountries
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
@@ -133,6 +137,79 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                 }
                 Switch(checked = settings.wifiOnly, onCheckedChange = viewModel::setWifiOnly)
+            }
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
+        item { SectionTitle(R.string.settings_network, Icons.Filled.Public) }
+        item {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Filled.Public,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_proxy))
+                    Text(
+                        stringResource(R.string.settings_proxy_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(
+                    checked = settings.proxyEnabled,
+                    onCheckedChange = viewModel::setProxyEnabled,
+                )
+            }
+        }
+        if (settings.proxyEnabled) {
+            item {
+                Text(
+                    stringResource(R.string.settings_proxy_country),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = settings.proxyCountry == null,
+                        onClick = { viewModel.setProxyCountry(null) },
+                        label = { Text(stringResource(R.string.proxy_any)) },
+                    )
+                    ProxyCountries.codes.forEach { code ->
+                        FilterChip(
+                            selected = settings.proxyCountry == code,
+                            onClick = { viewModel.setProxyCountry(code) },
+                            label = { Text(ProxyCountries.label(code)) },
+                        )
+                    }
+                }
+            }
+            item {
+                val status by viewModel.proxyStatus.collectAsState()
+                Text(
+                    text = when {
+                        status.loading -> stringResource(R.string.proxy_status_loading)
+                        status.failed -> stringResource(R.string.proxy_status_failed)
+                        else -> stringResource(R.string.proxy_status_count, status.count)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status.failed) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }

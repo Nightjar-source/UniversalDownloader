@@ -117,6 +117,12 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             runCatching { java.net.URI(url).host }.getOrNull()
         )
         addOption("--user-agent", identity.userAgent)
+        // Same optional free proxy the HTTP path uses, so enabling it in
+        // Settings also helps a geo-refused extraction. Direct stays available
+        // because the pool is only consulted when the user turned it on.
+        com.karrar.downloadmanager.core.network.ProxyDirectory.pick(1).firstOrNull()?.let {
+            addOption("--proxy", it.key)
+        }
         identity.extraHeaders.forEach { (name, value) ->
             val safeName = name.isNotBlank() &&
                 name.none { it == '\r' || it == '\n' || it == ':' }
