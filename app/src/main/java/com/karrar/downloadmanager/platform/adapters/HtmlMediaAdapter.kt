@@ -6,6 +6,7 @@ import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.model.PlatformCapabilities
 import com.karrar.downloadmanager.core.model.SupportStatus
+import com.karrar.downloadmanager.core.network.RequestIdentities
 import com.karrar.downloadmanager.core.security.EngineErrorText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,6 +51,10 @@ object HtmlMediaParser {
     ))
     private val JSON_CONTENT_URL = Regex(
         """"contentUrl"\s*:\s*"([^"]+)"""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val CSS_IMAGE = Regex(
+        """url\(\s*['"]?(https?://[^'")\s]+)['"]?\s*\)""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -122,10 +127,28 @@ object HtmlMediaParser {
 
         MEDIA_TAG.findAll(html).forEach { tag ->
             val attrs = attributes(tag.value)
-            val isImage = tag.value.startsWith("<img", ignoreCase = true)
-            attrs["src"]?.let { raw ->
-                if (isImage) addImage(found, raw, baseUrl) else add(found, raw, baseUrl)
+            val name = tag.value.drop(1).takeWhile { it.isLetter() }.lowercase()
+            when (name) {
+                "img" -> imageCandidates(attrs).forEach { addImage(found, it, baseUrl) }
+                "video" -> {
+                    attrs["src"]?.let { add(found, it, baseUrl) }
+                    attrs["poster"]?.let { addImage(found, it, baseUrl) }
+                }
+                "source" -> {
+                    attrs["src"]?.let { add(found, it, baseUrl) }
+                    // <picture><source srcset="…avif"> is an image, not a format.
+                    attrs["srcset"]?.split(',')?.forEach { candidate ->
+                        val url = candidate.trim().substringBefore(' ').trim()
+                        if (url.isNotEmpty()) addImage(found, url, baseUrl)
+                    }
+                }
+                "audio" -> attrs["src"]?.let { add(found, it, baseUrl) }
             }
+        }
+
+        // Inline CSS backgrounds (common on blogs and galleries).
+        CSS_IMAGE.findAll(html).take(MAX_CANDIDATES).forEach { match ->
+            addImage(found, match.groupValues[1], baseUrl)
         }
 
         JSON_CONTENT_URL.findAll(html).forEach { match ->
@@ -159,6 +182,24 @@ object HtmlMediaParser {
                 label = format.uppercase().ifEmpty { "IMAGE" },
             ),
         )
+    }
+
+    /** Lazy-loading galleries keep the real file in `data-*` or `srcset`. */
+    private fun imageCandidates(attrs: Map<String, String>): List<String> {
+        val out = ArrayList<String>(4)
+        for (key in listOf(
+            "src", "data-src", "data-original", "data-lazy-src",
+            "data-lazy", "data-url", "data-image", "data-full",
+        )) {
+            attrs[key]?.takeIf { it.isNotBlank() }?.let { out += it }
+        }
+        for (key in listOf("srcset", "data-srcset")) {
+            attrs[key]?.split(',')?.forEach { candidate ->
+                val url = candidate.trim().substringBefore(' ').trim()
+                if (url.isNotEmpty()) out += url
+            }
+        }
+        return out
     }
 
     private fun add(target: MutableMap<String, PageMedia>, raw: String, baseUrl: HttpUrl) {
@@ -244,12 +285,16 @@ class HtmlMediaAdapter : PlatformAdapter {
 
     override suspend fun resolve(url: HttpUrl, client: OkHttpClient): Outcome<MediaInfo> =
         withContext(Dispatchers.IO) {
+            val identity = RequestIdentities.forHost(url.host)
             val request = try {
                 Request.Builder()
                     .url(url)
-                    .header("User-Agent", USER_AGENT)
+                    .header("User-Agent", identity.userAgent)
                     .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
-                    .header("Accept-Language", "en-US,en;q=0.9,ar;q=0.8")
+                    .header("Accept-Language", identity.acceptLanguage)
+                    .apply {
+                        identity.extraHeaders.forEach { (name, value) -> header(name, value) }
+                    }
                     .build()
             } catch (t: Throwable) {
                 return@withContext Outcome.Failure(
@@ -263,9 +308,24 @@ class HtmlMediaAdapter : PlatformAdapter {
                     }
                     val body = response.body
                         ?: return@withContext Outcome.Failure(AppError.Engine("empty page body"))
-                    val contentType = body.contentType()?.toString().orEmpty()
-                    if (contentType.isNotEmpty() && !contentType.contains("html", true) &&
-                        !contentType.contains("xml", true) && !contentType.contains("text", true)
+                    val mime = body.contentType()?.toString().orEmpty()
+                        .substringBefore(';').trim().lowercase()
+
+                    // Content first: when the link itself is the media, it is a
+                    // format whatever its host or extension looks like.
+                    if (mime.startsWith("video/") || mime.startsWith("audio/") ||
+                        mime.startsWith("image/")
+                    ) {
+                        return@withContext Outcome.Success(directMedia(url, mime))
+                    }
+                    if (mime == "application/octet-stream") {
+                        val guessed = mimeFromPath(url)
+                        if (guessed != null) {
+                            return@withContext Outcome.Success(directMedia(url, guessed))
+                        }
+                    }
+                    if (mime.isNotEmpty() && !mime.contains("html") &&
+                        !mime.contains("xml") && !mime.contains("text")
                     ) {
                         return@withContext Outcome.Failure(
                             AppError.Engine("page did not return HTML")
@@ -312,10 +372,64 @@ class HtmlMediaAdapter : PlatformAdapter {
             }
         }
 
+    /**
+     * The link itself is the file: it is returned as one format, no page parse.
+     * This is what makes an unknown host or an odd query string still work.
+     */
+    private fun directMedia(url: HttpUrl, mime: String): MediaInfo {
+        val subtype = mime.substringAfter('/').substringBefore(';').lowercase()
+        val label = subtype.uppercase().ifBlank { "MEDIA" }
+        val isVideo = mime.startsWith("video/")
+        val isAudio = mime.startsWith("audio/")
+        return MediaInfo(
+            platformId = platformId,
+            title = url.host,
+            sourceUrl = url.toString(),
+            formats = listOf(
+                MediaFormat(
+                    id = "direct-0",
+                    label = label,
+                    mimeType = mime,
+                    directUrl = url.toString(),
+                    audioOnly = isAudio,
+                    container = subtype.ifBlank { null },
+                    hasVideo = isVideo,
+                    hasAudio = isAudio,
+                    itemKey = "direct-0",
+                )
+            ),
+            status = SupportStatus.EXPERIMENTAL,
+            limitation = "Direct media link detected by content type.",
+        )
+    }
+
+    /** Fallback for servers that answer media as application/octet-stream. */
+    private fun mimeFromPath(url: HttpUrl): String? {
+        val extension = url.encodedPath.substringAfterLast('.', "").lowercase()
+        return EXTENSION_MIME[extension]
+    }
+
     private companion object {
         const val MAX_HTML_CHARS = 2 * 1024 * 1024
-        const val USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+        val EXTENSION_MIME = mapOf(
+            "mp4" to "video/mp4",
+            "m4v" to "video/mp4",
+            "webm" to "video/webm",
+            "mkv" to "video/x-matroska",
+            "mov" to "video/quicktime",
+            "m3u8" to "application/vnd.apple.mpegurl",
+            "mp3" to "audio/mpeg",
+            "m4a" to "audio/mp4",
+            "ogg" to "audio/ogg",
+            "opus" to "audio/ogg",
+            "wav" to "audio/wav",
+            "jpg" to "image/jpeg",
+            "jpeg" to "image/jpeg",
+            "png" to "image/png",
+            "webp" to "image/webp",
+            "gif" to "image/gif",
+            "avif" to "image/avif",
+        )
     }
 }

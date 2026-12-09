@@ -11,17 +11,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.karrar.downloadmanager.core.designsystem.AppTheme
+import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -74,10 +75,6 @@ class ShareOverlayActivity : ComponentActivity() {
             finish()
             return
         }
-
-        // Required share feedback. Actual format selection happens below; no
-        // format is silently chosen on the user's behalf.
-        Toast.makeText(this, R.string.share_overlay_working, Toast.LENGTH_SHORT).show()
 
         setContent {
             AppTheme(settings = container.settingsRepository.settings) {
@@ -199,7 +196,6 @@ class ShareOverlayActivity : ComponentActivity() {
 
 private enum class SharePhase { WORKING, FAILED, NO_LINK }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ShareOverlayCard(
     phase: SharePhase,
@@ -207,6 +203,23 @@ private fun ShareOverlayCard(
     icon: Painter,
     onClose: () -> Unit,
 ) {
+    if (phase == SharePhase.WORKING) {
+        // Same quarter-screen fetching sheet as Home and the browser: one look
+        // for "we are reading the link", wherever the request started.
+        Box(Modifier.fillMaxSize()) {
+            FetchingSheet(
+                title = stringResource(R.string.fetching_formats_title),
+                subtitle = stringResource(R.string.fetching_formats_subtitle),
+                icon = icon,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .fillMaxHeight(0.25f),
+            )
+        }
+        return
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -252,12 +265,6 @@ private fun ShareOverlayCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                         // No extra hint here; title + spinner keep the card compact.
-                    }
-                    if (phase == SharePhase.WORKING) {
-                        LoadingIndicator(
-                            modifier = Modifier.size(36.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
                     }
                 }
                 if (phase == SharePhase.FAILED || phase == SharePhase.NO_LINK) {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -49,10 +50,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.navigationBarsBottom
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
+import com.karrar.downloadmanager.core.network.RequestIdentities
 import com.karrar.downloadmanager.feature.home.FormatPickerSheet
 import kotlinx.coroutines.delay
 
@@ -124,6 +127,12 @@ fun BrowserScreen(
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = true
                     settings.loadsImagesAutomatically = true
+                    // The page sees the browser identity the destination expects
+                    // (Chinese locale sites get a Chinese-speaking Chrome), not
+                    // the bare WebView agent sites usually downgrade.
+                    settings.userAgentString = RequestIdentities
+                        .browserForHost(runCatching { android.net.Uri.parse(url).host }.getOrNull())
+                        .userAgent
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             pageProgress = 4
@@ -190,10 +199,10 @@ fun BrowserScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
-        // Floating status toast, directly under the title bar: detection progress
-        // or the two-second "media found" confirmation. Both are transient
-        // surfaces, never a coloured block over the page.
-        val toastVisible = foundToastVisible || (detecting && media == null)
+        // The transient "media found" toast only. Detection itself is the
+        // bottom-quarter fetching sheet, so the two never fight for the same
+        // corner and the download button is never covered.
+        val toastVisible = foundToastVisible
         AnimatedVisibility(
             visible = toastVisible,
             enter = fadeIn() + slideInVertically { -it / 2 },
@@ -204,12 +213,19 @@ fun BrowserScreen(
                 .padding(top = 76.dp, start = 16.dp, end = 16.dp),
         ) {
             FloatingNotice(
-                text = if (media != null && foundToastVisible) {
-                    stringResource(R.string.browser_media_found)
-                } else {
-                    stringResource(R.string.browser_detecting)
-                },
-                showSpinner = media == null,
+                text = stringResource(R.string.browser_media_found),
+                showSpinner = false,
+            )
+        }
+
+        if (detecting && media == null) {
+            FetchingSheet(
+                title = stringResource(R.string.fetching_formats_title),
+                subtitle = stringResource(R.string.fetching_formats_subtitle),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .fillMaxHeight(0.25f),
             )
         }
 

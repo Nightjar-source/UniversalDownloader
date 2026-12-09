@@ -11,6 +11,8 @@ import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.MediaKind
 import com.karrar.downloadmanager.core.model.MediaSubtitle
 import com.karrar.downloadmanager.core.model.SupportStatus
+import com.karrar.downloadmanager.core.network.RequestIdentities
+import com.karrar.downloadmanager.core.network.RequestIdentity
 import com.karrar.downloadmanager.core.security.EngineErrorText
 import com.karrar.downloadmanager.core.storage.SafeFileNames
 import com.karrar.downloadmanager.platform.adapters.DirectMediaAdapter
@@ -82,6 +84,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             val response = YoutubeDL.execute(
                 YoutubeDLRequest(url)
                     .addOption("--no-warnings")
+                    .applyIdentity(url)
                     .addOption("--dump-single-json"),
                 null,
                 false,
@@ -104,6 +107,25 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
 
     override suspend fun getFormats(url: String): List<MediaFormat> = getInfo(url).formats
 
+    /**
+     * Sends the identity the destination expects (YouTube/TikTok/Bilibili app
+     * agents) instead of a generic client, which is the first and cheapest way
+     * past a site that rejects unknown clients.
+     */
+    private fun YoutubeDLRequest.applyIdentity(url: String): YoutubeDLRequest {
+        val identity: RequestIdentity = RequestIdentities.forHost(
+            runCatching { java.net.URI(url).host }.getOrNull()
+        )
+        addOption("--user-agent", identity.userAgent)
+        identity.extraHeaders.forEach { (name, value) ->
+            val safeName = name.isNotBlank() &&
+                name.none { it == '\r' || it == '\n' || it == ':' }
+            val safeValue = value.none { it == '\r' || it == '\n' }
+            if (safeName && safeValue) addOption("--add-header", "$name:$value")
+        }
+        return this
+    }
+
     override suspend fun download(
         request: DownloadRequest,
         onProgress: (DownloadProgress) -> Unit,
@@ -125,6 +147,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
 
         val ytRequest = YoutubeDLRequest(source)
             .addOption("--no-playlist")
+            .applyIdentity(source)
             .addOption("--no-mtime")
             .addOption("--newline")
             .addOption("--progress")

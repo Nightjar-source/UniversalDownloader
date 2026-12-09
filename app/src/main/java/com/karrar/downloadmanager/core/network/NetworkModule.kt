@@ -18,12 +18,22 @@ object NetworkModule {
     fun client(): OkHttpClient = OkHttpClient.Builder()
         .dns(SafeDns)
         .addInterceptor { chain ->
-            val request = if (chain.request().header("User-Agent") == null) {
-                chain.request().newBuilder().header("User-Agent", USER_AGENT).build()
-            } else {
-                chain.request()
+            val request = chain.request()
+            val identity = RequestIdentities.forHost(request.url.host)
+            val builder = request.newBuilder()
+            // A caller that pinned a specific agent keeps it; a bare or generic
+            // one is replaced by the identity the destination actually expects.
+            val incoming = request.header("User-Agent")
+            if (incoming.isNullOrBlank() || incoming == USER_AGENT) {
+                builder.header("User-Agent", identity.userAgent)
             }
-            chain.proceed(request)
+            if (request.header("Accept-Language") == null) {
+                builder.header("Accept-Language", identity.acceptLanguage)
+            }
+            identity.extraHeaders.forEach { (name, value) ->
+                if (request.header(name) == null) builder.header(name, value)
+            }
+            chain.proceed(builder.build())
         }
         // Queue several downloads from the same CDN at once instead of the
         // default 5-per-host cap, which throttled "download all" batches.

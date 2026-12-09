@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">كرار تيوب داون لود</string>
     <string name="nav_home">الرئيسية</string>
@@ -188,4 +188,6 @@
     <string name="player_fullscreen">ملء الشاشة</string>
     <string name="share_overlay_working">جاري التحميل</string>
     <string name="share_overlay_no_link">لم يُعثر على رابط في المشاركة</string>
+    <string name="fetching_formats_title">جاري جلب الصيغ التي تريدها…</string>
+    <string name="fetching_formats_subtitle">نتحقق من الجودة والحجم، لحظات</string>
 </resources>
