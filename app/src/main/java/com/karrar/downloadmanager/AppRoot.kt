@@ -67,7 +67,7 @@ import com.karrar.downloadmanager.core.designsystem.LayoutPane
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
 import com.karrar.downloadmanager.core.designsystem.rememberLayoutPane
-import com.karrar.downloadmanager.core.designsystem.usesRail
+import com.karrar.downloadmanager.core.designsystem.rememberNavigationRailVisible
 import com.karrar.downloadmanager.core.network.NetworkMonitor
 import com.karrar.downloadmanager.feature.browser.BrowserScreen
 import com.karrar.downloadmanager.feature.download.DownloadsScreen
@@ -349,7 +349,7 @@ private fun NavigationRailColumn(targets: List<NavTarget>, current: Route, main:
         // split-screen window can still reach Settings.
         Column(
             modifier = Modifier
-                .weight(1f, fill = false)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
             targets.forEach { target ->
