@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -265,7 +267,7 @@ private fun ShareOverlayCard(
                         modifier = Modifier.align(Alignment.End),
                     ) {
                         Icon(
-                            androidx.compose.material.icons.Icons.Filled.Close,
+                            Icons.Filled.Close,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
