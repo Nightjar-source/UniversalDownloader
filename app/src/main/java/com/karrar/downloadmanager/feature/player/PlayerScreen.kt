@@ -53,6 +53,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -84,6 +85,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -166,6 +168,7 @@ fun PlayerScreen(
     var ended by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
+    var bufferedMs by remember { mutableLongStateOf(0L) }
     var controlsVisible by remember { mutableStateOf(true) }
     var speed by remember { mutableFloatStateOf(1f) }
     var muted by remember { mutableStateOf(false) }
@@ -201,6 +204,23 @@ fun PlayerScreen(
         } else {
             originalOrientation
         }
+    }
+
+    // Let audio/video continue when the app goes to the background. The
+    // foreground notification is shown only while playback is actually active.
+    val appContext = context.applicationContext
+    val keepAliveIntent = remember(appContext, item.title) {
+        PlayerKeepAliveService.intent(appContext, item.title)
+    }
+    LaunchedEffect(isPlaying, keepAliveIntent) {
+        if (isPlaying) {
+            ContextCompat.startForegroundService(appContext, keepAliveIntent)
+        } else {
+            appContext.stopService(keepAliveIntent)
+        }
+    }
+    DisposableEffect(appContext, keepAliveIntent) {
+        onDispose { appContext.stopService(keepAliveIntent) }
     }
 
     val prefs = remember {
@@ -249,6 +269,7 @@ fun PlayerScreen(
         while (true) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.coerceAtLeast(0L)
+            bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
             delay(300)
         }
     }
@@ -434,6 +455,17 @@ fun PlayerScreen(
                         } else {
                             positionMs
                         }
+                        val bufferedFraction = if (durationMs > 0L) {
+                            (bufferedMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                        } else 0f
+                        // Buffered range uses the official determinate M3 indicator;
+                        // the slider remains responsible for actual playback scrubbing.
+                        LinearProgressIndicator(
+                            progress = { bufferedFraction },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                        )
                         Slider(
                             value = sliderValue,
                             onValueChange = {
@@ -442,7 +474,10 @@ fun PlayerScreen(
                             },
                             onValueChangeFinished = {
                                 if (durationMs > 0L) {
-                                    player.seekTo((scrubValue * durationMs).toLong())
+                                    val target = (scrubValue * durationMs).toLong()
+                                        .coerceIn(0L, durationMs)
+                                    player.seekTo(target)
+                                    positionMs = target
                                 }
                                 scrubbing = false
                             },
