@@ -149,6 +149,8 @@ class DownloadManager(
             thumbnailUrl = info.thumbnailUrl,
             requestHeaders = format.headers,
             needsAudioMerge = format.hasVideo && !format.hasAudio,
+            width = format.width,
+            height = format.height,
         )
         val id = repository.insert(item)
         launch(id)

@@ -55,3 +55,17 @@ fun rememberLayoutPane(): LayoutPane {
         else -> LayoutPane.COMPACT
     }
 }
+
+/**
+ * A navigation rail needs vertical room as well as width. A landscape phone is
+ * wide but only ~360dp tall, which clipped the last rail destination (Settings)
+ * under the screen edge. Fall back to the bottom bar there and keep the rail for
+ * real large windows; the rail content itself also scrolls as a safety net.
+ */
+@Composable
+fun rememberNavigationRailVisible(): Boolean {
+    val sizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    val wide = sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
+    val tall = sizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+    return wide && tall
+}

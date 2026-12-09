@@ -25,6 +25,9 @@ data class DownloadEntity(
     val needsAudioMerge: Boolean = false,
     /** Public per-format request headers, JSON encoded; no cookies/credentials. */
     val requestHeaders: String? = null,
+    /** Real pixel size of the chosen format (null for audio/images). */
+    val width: Int? = null,
+    val height: Int? = null,
 )
 
 @Entity(tableName = "library")

@@ -21,9 +21,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -115,7 +119,7 @@ fun AppRoot(
     )
 
     val pane = rememberLayoutPane()
-    val usesRail = pane.usesRail
+    val usesRail = rememberNavigationRailVisible()
     val isDetailRoute = currentRoute == Route.PLAYER || currentRoute == Route.BROWSER
     val imeVisible = WindowInsets.isImeVisible
 
@@ -313,7 +317,11 @@ private fun NavigationRailColumn(targets: List<NavTarget>, current: Route, main:
     val railExpanded = railState.targetValue == WideNavigationRailValue.Expanded
     val scope = rememberCoroutineScope()
     WideNavigationRail(
-        modifier = Modifier.fillMaxHeight(),
+        // Never draw under the system bars: on short windows the last destination
+        // used to disappear below the navigation bar.
+        modifier = Modifier
+            .fillMaxHeight()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
         state = railState,
         header = {
             Row(
@@ -337,14 +345,22 @@ private fun NavigationRailColumn(targets: List<NavTarget>, current: Route, main:
             }
         },
     ) {
-        targets.forEach { target ->
-            WideNavigationRailItem(
-                selected = current == target.route,
-                onClick = { main.navigate(target.route) },
-                icon = { Icon(target.icon, contentDescription = null) },
-                label = { Text(stringResource(target.label), maxLines = 1) },
-                railExpanded = railExpanded,
-            )
+        // The destinations scroll inside the rail, so a landscape phone or a
+        // split-screen window can still reach Settings.
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            targets.forEach { target ->
+                WideNavigationRailItem(
+                    selected = current == target.route,
+                    onClick = { main.navigate(target.route) },
+                    icon = { Icon(target.icon, contentDescription = null) },
+                    label = { Text(stringResource(target.label), maxLines = 1) },
+                    railExpanded = railExpanded,
+                )
+            }
         }
     }
 }

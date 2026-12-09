@@ -61,6 +61,8 @@ private fun DownloadEntity.toModel() = DownloadItem(
     thumbnailUrl = thumbnailUrl,
     needsAudioMerge = needsAudioMerge,
     requestHeaders = HeaderCodec.decode(requestHeaders),
+    width = width,
+    height = height,
 )
 
 private fun DownloadItem.toEntity() = DownloadEntity(
@@ -82,6 +84,8 @@ private fun DownloadItem.toEntity() = DownloadEntity(
     thumbnailUrl = thumbnailUrl,
     needsAudioMerge = needsAudioMerge,
     requestHeaders = HeaderCodec.encode(requestHeaders),
+    width = width,
+    height = height,
 )
 
 private fun LibraryEntity.toModel() = LibraryItem(

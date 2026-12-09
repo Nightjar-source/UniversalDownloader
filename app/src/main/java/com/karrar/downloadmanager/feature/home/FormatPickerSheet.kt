@@ -56,6 +56,8 @@ import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatDuration
+import com.karrar.downloadmanager.core.designsystem.resolutionText
+import com.karrar.downloadmanager.core.designsystem.resolutionTier
 import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.GroupedFormats
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -316,6 +318,8 @@ private fun FormatRow(
         format.bitrateKbps?.takeIf { it > 0 }?.let { "${it}kbps" },
         format.container?.uppercase(),
     ).distinct().joinToString(" · ")
+    val tier = resolutionTier(format.height)
+    val numeric = resolutionText(format.width, format.height)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -360,6 +364,22 @@ private fun FormatRow(
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }
+                        }
+                    }
+                }
+                if (tier != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(tier, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        numeric?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }

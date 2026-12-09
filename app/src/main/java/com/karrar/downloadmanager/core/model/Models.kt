@@ -105,6 +105,9 @@ data class DownloadItem(
     val requestHeaders: Map<String, String> = emptyMap(),
     /** In-memory hint: the selected format is video-only and needs an audio merge. */
     val needsAudioMerge: Boolean = false,
+    /** Real pixel size of the chosen format, used for the quality tier label. */
+    val width: Int? = null,
+    val height: Int? = null,
 ) {
     /** Real progress only; null means indeterminate. Never fabricated. */
     val progress: Float?

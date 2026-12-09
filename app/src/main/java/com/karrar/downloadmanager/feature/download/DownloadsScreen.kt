@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -43,6 +46,8 @@ import com.karrar.downloadmanager.core.designsystem.formatEta
 import com.karrar.downloadmanager.core.designsystem.formatSpeed
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
+import com.karrar.downloadmanager.core.designsystem.resolutionText
+import com.karrar.downloadmanager.core.designsystem.resolutionTier
 import com.karrar.downloadmanager.core.model.DownloadItem
 import com.karrar.downloadmanager.core.model.DownloadState
 
@@ -134,6 +139,24 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
         Column(Modifier.padding(16.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium)
 
+            // Quality tier first, numeric resolution in a smaller font beside it.
+            val tier = resolutionTier(item.height)
+            val numeric = resolutionText(item.width, item.height)
+            if (tier != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tier, style = MaterialTheme.typography.bodyMedium)
+                    if (numeric != null) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            numeric,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
             val progress = item.progress
             val progressModifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             when (item.state) {
@@ -177,42 +200,58 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // All actions stay on one row and scroll horizontally: wrapping them
+            // onto several lines used to squash the labels into unreadable
+            // stumps on narrow phones.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 when (item.state) {
                     DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
                         OutlinedButton(onClick = { viewModel.pause(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            Text(stringResource(R.string.pause))
+                            ActionLabel(stringResource(R.string.pause))
                         }
                     }
                     DownloadState.PAUSED -> {
                         Button(onClick = { viewModel.resume(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            Text(stringResource(R.string.resume))
+                            ActionLabel(stringResource(R.string.resume))
                         }
                     }
                     DownloadState.FAILED -> {
                         Button(onClick = { viewModel.retry(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            Text(stringResource(R.string.retry))
+                            ActionLabel(stringResource(R.string.retry))
                         }
                     }
                     else -> Unit
                 }
                 if (item.state != DownloadState.COMPLETED) {
                     OutlinedButton(onClick = { viewModel.cancel(item.id) }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(R.string.cancel))
+                        ActionLabel(stringResource(R.string.cancel))
                     }
                     OutlinedButton(onClick = { viewModel.stop(item.id) }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(R.string.notification_stop))
+                        ActionLabel(stringResource(R.string.notification_stop))
                     }
                 }
                 OutlinedButton(onClick = { viewModel.dismiss(item.id) }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.notification_dismiss))
+                    ActionLabel(stringResource(R.string.notification_dismiss))
                 }
                 OutlinedButton(onClick = { viewModel.delete(item.id) }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.delete))
+                    ActionLabel(stringResource(R.string.delete))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ActionLabel(text: String) {
+    // One line, never wrapped or shrunk: the row scrolls instead.
+    Text(text, maxLines = 1, softWrap = false)
 }
 
 @Composable
