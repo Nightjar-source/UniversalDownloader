@@ -37,9 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatEta
@@ -137,7 +139,12 @@ fun DownloadsScreen(
 private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp)) {
-            Text(item.title, style = MaterialTheme.typography.titleMedium)
+            BidiText(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
 
             // Quality tier first, numeric resolution in a smaller font beside it.
             val tier = resolutionTier(item.height)

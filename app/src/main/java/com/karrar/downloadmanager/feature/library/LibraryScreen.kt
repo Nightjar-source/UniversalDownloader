@@ -51,10 +51,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
@@ -198,7 +200,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 )
                             }
                             Column(Modifier.weight(1f).padding(start = if (selectedIds.isNotEmpty() || !thumb.isNullOrBlank()) 8.dp else 0.dp)) {
-                                Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                BidiText(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 Text(
                                     "${stringResource(kindLabel(item.kind))} · ${formatBytes(item.sizeBytes)}",
                                     style = MaterialTheme.typography.bodySmall,

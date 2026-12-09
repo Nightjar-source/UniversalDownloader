@@ -32,6 +32,31 @@ fun NoBreakMixedDirectionText(
     )
 }
 
+/**
+ * Wrapping mixed Arabic/Latin/number text. Tokens stay whole (no hyphenation or
+ * mid-word split), while the paragraph may still wrap at real word boundaries.
+ */
+@Composable
+fun BidiText(
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    style: TextStyle? = null,
+) {
+    val base = style ?: MaterialTheme.typography.bodyMedium
+    Text(
+        text = bidiSafe(text),
+        modifier = modifier,
+        maxLines = maxLines,
+        overflow = overflow,
+        style = base.copy(
+            textDirection = TextDirection.Content,
+            hyphens = Hyphens.None,
+        ),
+    )
+}
+
 /** Unicode bidi isolation; keeps number+letter tokens such as `1080p`, `66kbps`, `30fps`. */
 fun bidiSafe(text: String): String {
     if (text.isBlank()) return text

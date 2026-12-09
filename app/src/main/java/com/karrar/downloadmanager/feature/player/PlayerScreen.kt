@@ -95,6 +95,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.formatDuration
+import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.resolutionText
 import com.karrar.downloadmanager.core.designsystem.resolutionTier
 import com.karrar.downloadmanager.core.model.LibraryItem
@@ -333,7 +334,7 @@ fun PlayerScreen(
                             )
                         }
                         Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                            Text(
+                            BidiText(
                                 text = item.title,
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
@@ -573,7 +574,7 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
                         contentDescription = stringResource(R.string.close),
                     )
                 }
-                Text(
+                BidiText(
                     text = item.title,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,

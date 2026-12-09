@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.karrar.downloadmanager.core.designsystem.AppTheme
+import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.MediaInfo
@@ -210,12 +211,12 @@ private fun ShareOverlayCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (phase == SharePhase.QUEUED && !title.isNullOrBlank()) {
-                            Text(
+                            BidiText(
                                 text = title,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
                             )
                         }
                     }
