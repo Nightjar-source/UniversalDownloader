@@ -10,6 +10,8 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -256,9 +258,29 @@ fun PlayerScreen(
         onDispose { view.keepScreenOn = false }
     }
 
+    // Liquid entrance: the video surface grows from the card and fades in with
+    // the M3E expressive spring, instead of popping onto the screen.
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val enterScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.94f,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "player-enter-scale",
+    )
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f),
+        label = "player-enter-alpha",
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                scaleX = enterScale
+                scaleY = enterScale
+                alpha = enterAlpha
+            }
             .background(Color.Black),
     ) {
         PinchZoomBox(
