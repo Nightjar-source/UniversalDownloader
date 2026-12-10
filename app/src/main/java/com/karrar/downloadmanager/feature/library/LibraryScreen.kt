@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -194,11 +196,15 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
             ) {
                 items(items, key = { it.id }) { item ->
                     val isSelected = item.id in selectedIds
+                    val cardShape = MaterialTheme.shapes.largeIncreased
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateItem()
                             .animateContentSize()
+                            // Clip first so the ripple, pressed and focus states
+                            // take the card's own corners instead of a rectangle.
+                            .clip(cardShape)
                             .combinedClickable(
                                 onClick = {
                                     if (selectedIds.isNotEmpty()) viewModel.toggleSelection(item.id)
@@ -206,7 +212,19 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 },
                                 onLongClick = { viewModel.toggleSelection(item.id) },
                             ),
-                        shape = MaterialTheme.shapes.largeIncreased,
+                        shape = cardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                        ),
+                        border = if (isSelected) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                        } else {
+                            null
+                        },
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
