@@ -35,17 +35,72 @@ object ProxyDirectory {
     @Volatile
     private var enabled: Boolean = false
 
+    /**
+     * Set automatically when a destination answers 403/406/429 or times out.
+     * It is deliberately separate from the user's setting: the fallback must
+     * work even when the switch is off, because the switch is an explicit
+     * preference, not a prerequisite for reaching a blocked site.
+     */
+    @Volatile
+    private var auto: Boolean = false
+
     @Volatile
     private var country: String? = null
 
     @Volatile
     private var generation: Int = 0
 
+    /** Invoked once when a block is detected, so the list can be fetched. */
+    @Volatile
+    var onAutoNeeded: (() -> Unit)? = null
+
     private val proxies = CopyOnWriteArrayList<ProxyEndpoint>()
 
-    val isEnabled: Boolean get() = enabled
+    /** True when the user asked for proxies or an automatic fallback is active. */
+    val isEnabled: Boolean get() = enabled || auto
+    val isAuto: Boolean get() = auto
     val currentCountry: String? get() = country
     val size: Int get() = proxies.size
+
+    /**
+     * Marks the current session as blocked and asks the repository for a fresh
+     * list. Returns true when a proxy is already listed and can carry the
+     * retry. Activation is idempotent, so repeated blocks never loop.
+     */
+    fun requestAuto(): Boolean {
+        if (!auto) {
+            auto = true
+            generation++
+        }
+        onAutoNeeded?.invoke()
+        return proxies.isNotEmpty()
+    }
+
+    /**
+     * Gives a just-blocked request a short chance to get a route. Waits on a
+     * background thread only, never on the main thread, and stops as soon as a
+     * list arrives; the request is retried once when it does.
+     */
+    fun awaitList(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (proxies.isEmpty() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(50L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        return proxies.isNotEmpty()
+    }
+
+    /** Drops the automatic fallback, e.g. when the user wants direct only. */
+    fun clearAuto() {
+        if (auto) {
+            auto = false
+            generation++
+        }
+    }
 
     /** True when the settings changed in a way that needs a fresh list. */
     fun configure(enabled: Boolean, country: String?): Boolean {
@@ -81,7 +136,7 @@ object ProxyDirectory {
     /** A random few endpoints for one route, never more than [max]. */
     fun pick(max: Int): List<ProxyEndpoint> {
         val snapshot = proxies
-        if (!enabled || snapshot.isEmpty() || max <= 0) return emptyList()
+        if (!isEnabled || snapshot.isEmpty() || max <= 0) return emptyList()
         if (snapshot.size <= max) return snapshot.toList()
         val start = (Math.random() * snapshot.size).toInt()
         return (0 until max).map { snapshot[(start + it) % snapshot.size] }

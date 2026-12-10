@@ -25,12 +25,14 @@ class ProxyLayerTest {
 
     @Before
     fun reset() {
+        ProxyDirectory.clearAuto()
         ProxyDirectory.configure(enabled = false, country = null)
         ProxyDirectory.clear()
     }
 
     @After
     fun tearDown() {
+        ProxyDirectory.clearAuto()
         ProxyDirectory.configure(enabled = false, country = null)
         ProxyDirectory.clear()
     }
@@ -95,6 +97,38 @@ class ProxyLayerTest {
         assertTrue(ProxyDirectory.configure(enabled = true, country = "iq"))
         assertEquals(0, ProxyDirectory.size)
         assertEquals("IQ", ProxyDirectory.currentCountry)
+    }
+
+    @Test
+    fun `auto fallback offers a proxy even while the switch is off`() {
+        ProxyDirectory.configure(enabled = false, country = null)
+        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
+        assertFalse(ProxyDirectory.isEnabled)
+
+        assertTrue("a listed proxy can carry the retry", ProxyDirectory.requestAuto())
+        assertTrue(ProxyDirectory.isEnabled)
+        val routes = DynamicProxySelector().select(uri)
+        assertEquals(2, routes.size)
+        assertEquals(Proxy.Type.HTTP, routes.first().type())
+        assertEquals(Proxy.NO_PROXY, routes.last())
+
+        // Activating twice must not loop or change the route set.
+        assertTrue(ProxyDirectory.requestAuto())
+        assertEquals(2, DynamicProxySelector().select(uri).size)
+    }
+
+    @Test
+    fun `a first block waits for the list and then retries`() {
+        ProxyDirectory.configure(enabled = false, country = null)
+        val started = System.currentTimeMillis()
+        assertFalse("nothing to retry with yet", ProxyDirectory.requestAuto())
+        assertTrue(ProxyDirectory.isAuto)
+        assertFalse("an empty list never becomes a route", ProxyDirectory.awaitList(150))
+
+        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
+        assertTrue(ProxyDirectory.awaitList(0))
+        assertEquals(2, DynamicProxySelector().select(uri).size)
+        assertTrue(System.currentTimeMillis() - started < 5_000)
     }
 
     @Test

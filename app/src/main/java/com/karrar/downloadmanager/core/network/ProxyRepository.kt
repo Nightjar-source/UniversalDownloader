@@ -64,8 +64,17 @@ class ProxyRepository(
     fun sync(enabled: Boolean, country: String?) {
         val changed = ProxyDirectory.configure(enabled, country)
         publish()
-        if (!enabled) return
+        if (!enabled && !ProxyDirectory.isAuto) return
         if (changed || ProxyDirectory.size == 0) refresh()
+    }
+
+    /**
+     * One quiet fetch at startup so the first blocked request has a list to
+     * retry through. It is a plain list download, not a background service, and
+     * the 12-hour cache keeps later starts free.
+     */
+    fun warmUp() {
+        if (ProxyDirectory.size == 0) refresh()
     }
 
     fun refresh() {
