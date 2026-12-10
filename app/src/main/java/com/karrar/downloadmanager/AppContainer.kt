@@ -66,7 +66,7 @@ class AppContainer(context: Context) {
 
     val homeViewModel = HomeViewModel(linkAnalyzer, downloadManager, scope)
     val browserViewModel = BrowserViewModel(linkAnalyzer, downloadManager, scope)
-    val downloadsViewModel = DownloadsViewModel(downloadManager, scope)
+    val downloadsViewModel = DownloadsViewModel(downloadManager, linkAnalyzer, scope)
     val libraryViewModel = LibraryViewModel(libraryRepository, scope, app)
     val settingsViewModel = SettingsViewModel(settingsRepository, proxyRepository, scope)
     val mainViewModel = MainViewModel()

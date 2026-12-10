@@ -76,6 +76,15 @@
     <string name="library_delete_failed">تعذّر حذف الملف. بقي عنصر المكتبة موجودًا. حاول مرة أخرى.</string>
     <string name="delete_failed">تعذّر حذف الملف. بقي سجل التنزيل موجودًا. حاول مرة أخرى.</string>
     <string name="removed_from_app_file_kept">أُزيل من التطبيق. الملف باقٍ على جهازك وفي المعرض.</string>
+    <string name="download_actions">إجراءات التنزيل</string>
+    <string name="open_source_link">فتح الرابط الأصلي</string>
+    <string name="change_format">تغيير الصيغة</string>
+    <string name="copy_link">نسخ الرابط</string>
+    <string name="share_link">مشاركة الرابط</string>
+    <string name="remove_from_app">إزالة من التطبيق</string>
+    <string name="link_copied">نُسخ الرابط</string>
+    <string name="no_source_link">لا يوجد رابط أصلي محفوظ لهذا التنزيل</string>
+    <string name="analysis_failed">تعذّر جلب الصيغ. تحقّق من الرابط وحاول مجددًا.</string>
     <string name="audio_track_missing">هذا الفيديو وصل بدون مسار صوتي. جرّب جودة أخرى أو خيار الصوت فقط.</string>
     <string name="error_server_page">أعاد الخادم صفحة ويب بدل ملف الوسائط. منعه تسجيل الدخول أو حماية المنطقة أو البوتات.</string>
     <string name="share_download_started">بدأ التنزيل</string>

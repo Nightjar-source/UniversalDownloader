@@ -76,6 +76,15 @@
     <string name="library_delete_failed">The file could not be deleted. Your library item was kept. Please try again.</string>
     <string name="delete_failed">The file could not be deleted. The download entry was kept. Please try again.</string>
     <string name="removed_from_app_file_kept">Removed from the app. The file stays on your device and in the gallery.</string>
+    <string name="download_actions">Download actions</string>
+    <string name="open_source_link">Open original link</string>
+    <string name="change_format">Change format</string>
+    <string name="copy_link">Copy link</string>
+    <string name="share_link">Share link</string>
+    <string name="remove_from_app">Remove from app</string>
+    <string name="link_copied">Link copied</string>
+    <string name="no_source_link">This download has no saved source link</string>
+    <string name="analysis_failed">Could not load the formats. Check the link and try again.</string>
     <string name="audio_track_missing">This video came without an audio track. Try another quality or the audio-only option.</string>
     <string name="error_server_page">The server returned a web page instead of the media file. Sign-in, region or bot protection blocked it.</string>
     <string name="share_download_started">Downloading started</string>

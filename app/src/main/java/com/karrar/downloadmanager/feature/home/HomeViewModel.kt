@@ -93,10 +93,10 @@ class HomeViewModel(
                     }
 
                     val second = if (first.isFast) full.await() else fast.await()
-                    publish(second.outcome)
+                    publish(second)
 
                     if (_media.value == null) {
-                        val failure = listOfNotNull(first.outcome, second.outcome)
+                        val failure = listOfNotNull(first.outcome, second)
                             .filterIsInstance<Outcome.Failure>()
                             .firstOrNull()
                         if (failure != null) _error.value = failure.error
