@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -232,6 +231,16 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f).padding(16.dp),
                             )
+                            if (input.trim().startsWith("http://") || input.trim().startsWith("https://")) {
+                                TextButton(onClick = { onOpenBrowser(input.trim()) }) {
+                                    ButtonGlyph(Icons.Filled.OpenInBrowser)
+                                    Text(
+                                        text = stringResource(R.string.home_open_browser),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
                             TextButton(
                                 onClick = {
                                     clipboard.setText(
@@ -394,9 +403,7 @@ fun HomeScreen(
             FetchingSheet(
                 title = stringResource(R.string.fetching_formats_title),
                 subtitle = stringResource(R.string.fetching_formats_subtitle),
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .fillMaxHeight(0.25f),
+                modifier = Modifier.fillMaxHeight(0.25f),
             )
         }
 

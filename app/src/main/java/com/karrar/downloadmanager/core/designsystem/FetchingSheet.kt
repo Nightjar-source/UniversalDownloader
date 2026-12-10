@@ -55,8 +55,12 @@ fun FetchingSheet(
     icon: Painter? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
+    // The app shell paints the bottom bar above the screens, so this sheet must
+    // clear both the system navigation inset and that floating bar. A rail
+    // window reports zero bar height and keeps only the system inset.
+    val bottomInset = maxOf(systemBottomInset(), LocalBottomChromeInset.current)
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().padding(bottom = bottomInset),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 3.dp,

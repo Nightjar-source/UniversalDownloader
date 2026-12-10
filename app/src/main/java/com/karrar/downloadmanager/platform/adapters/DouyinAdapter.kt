@@ -43,7 +43,16 @@ object DouyinUrls {
  * real `bit_rate[]` variants to downloadable MP4 URLs. No account, cookie or
  * signature is used.
  */
-class DouyinAdapter : PlatformAdapter {
+class DouyinAdapter(
+    /**
+     * Cookies the in-app browser already holds for douyin.com. Douyin's web
+     * detail API refuses unsigned requests (`Blocked by ArgusSecurityPlugin`),
+     * but a real browser session — even a logged-out one, as yt-dlp documents —
+     * is accepted. Reading the WebView jar replays that session without asking
+     * the user to log in or paste cookies.
+     */
+    private val cookieHeader: () -> String? = { DouyinCookies.fromBrowser() },
+) : PlatformAdapter {
     override val platformId = "douyin"
     override val displayName = "Douyin"
     override val canonicalDomains: Set<String> = setOf("douyin.com", "iesdouyin.com")
@@ -59,7 +68,7 @@ class DouyinAdapter : PlatformAdapter {
         supportsDirectDownload = true,
         extractionCapable = true,
         downloadCapable = true,
-        limitation = "Cookie-free public share page only.",
+        limitation = "Needs one visit to douyin.com in the in-app browser.",
         canonicalDomains = canonicalDomains,
         shortDomains = shortDomains,
     )
@@ -76,6 +85,19 @@ class DouyinAdapter : PlatformAdapter {
                     ?: return@withContext Outcome.Failure(
                         AppError.Engine("this Douyin link does not contain a video id")
                     )
+
+                // Preferred path: the same web detail endpoint yt-dlp uses,
+                // signed by the browser session the in-app browser has already
+                // established. This exposes `aweme_detail` with the real
+                // `bit_rate[]` variants for the direct MP4 links.
+                val cookies = cookieHeader()?.trim()?.takeIf { it.isNotEmpty() }
+                if (cookies != null) {
+                    detailFromApi(id, client, cookies)?.let {
+                        return@withContext Outcome.Success(it)
+                    }
+                }
+
+                // Fallback: older share pages embed the item as `_ROUTER_DATA`.
                 val share = DouyinUrls.sharePage(id)
                 val request = Request.Builder()
                     .url(share)
@@ -91,18 +113,40 @@ class DouyinAdapter : PlatformAdapter {
                     val html = response.body?.string()?.take(MAX_HTML_CHARS)
                         ?: return@withContext Outcome.Failure(AppError.Engine("empty share page"))
                     val parsed = DouyinShareParser.parse(html, id)
-                        ?: return@withContext Outcome.Failure(
-                            AppError.Engine(
-                                "the Douyin share page exposed no media (HTTP ${response.code})"
-                            )
-                        )
-                    Outcome.Success(parsed)
+                    if (parsed != null) return@withContext Outcome.Success(parsed)
                 }
+                Outcome.Failure(
+                    AppError.Engine(
+                        "Douyin needs a fresh browser session: open this link once in the in-app browser, then analyze it again"
+                    )
+                )
             } catch (t: Throwable) {
                 Outcome.Failure(
                     AppError.Engine(EngineErrorText.sanitize(t, "Douyin extraction failed"))
                 )
             }
+        }
+
+    private fun detailFromApi(id: String, client: OkHttpClient, cookies: String): MediaInfo? =
+        try {
+            val request = Request.Builder()
+                .url(
+                    "https://www.douyin.com/aweme/v1/web/aweme/detail/" +
+                        "?aweme_id=$id&aid=6383&device_platform=webapp&cookie_enabled=true"
+                )
+                .header("User-Agent", DESKTOP_UA)
+                .header("Referer", "https://www.douyin.com/")
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+                .header("Cookie", cookies)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val body = response.body?.string()?.take(MAX_JSON_CHARS) ?: return null
+                DouyinShareParser.parseDetail(JSONObject(body), id)
+            }
+        } catch (t: Throwable) {
+            null
         }
 
     private fun followRedirects(raw: String, client: OkHttpClient): String {
@@ -114,10 +158,39 @@ class DouyinAdapter : PlatformAdapter {
 
     private companion object {
         const val MAX_HTML_CHARS = 2_000_000
+        const val MAX_JSON_CHARS = 2_000_000
         const val MOBILE_UA =
             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) " +
                 "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 " +
                 "Mobile/15E148 Safari/604.1"
+        const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    }
+}
+
+/**
+ * Reads the douyin.com cookies the in-app browser already owns.
+ *
+ * `CookieManager` is backed by a process-wide cookie store and is safe to call
+ * off the main thread. Any failure (no WebView data directory yet, a stubbed
+ * JVM test) simply means "no session": the adapter then falls back to the
+ * public share page instead of crashing.
+ */
+object DouyinCookies {
+    private val HOSTS = listOf(
+        "https://www.douyin.com",
+        "https://www.iesdouyin.com",
+        "https://m.douyin.com",
+    )
+
+    fun fromBrowser(): String? = try {
+        val manager = android.webkit.CookieManager.getInstance()
+        HOSTS.mapNotNull { host ->
+            manager.getCookie(host)?.takeIf { it.isNotBlank() }
+        }.joinToString("; ").takeIf { it.isNotBlank() }
+    } catch (t: Throwable) {
+        null
     }
 }
 
@@ -135,7 +208,16 @@ object DouyinShareParser {
     fun parse(html: String, id: String): MediaInfo? {
         val root = routerData(html) ?: return null
         val item = findItem(root) ?: return null
+        return parseItem(item, id)
+    }
 
+    /** Reads the `aweme_detail` object returned by the signed web detail API. */
+    fun parseDetail(json: JSONObject, id: String): MediaInfo? {
+        val item = json.optJSONObject("aweme_detail") ?: return null
+        return parseItem(item, id)
+    }
+
+    private fun parseItem(item: JSONObject, id: String): MediaInfo? {
         val video = item.optJSONObject("video")
         val cover = video?.optJSONObject("cover")?.urlList()?.firstOrNull()
             ?: item.optJSONObject("author")?.optJSONObject("avatar_thumb")

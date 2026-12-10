@@ -319,9 +319,7 @@ fun BrowserScreen(
             FetchingSheet(
                 title = stringResource(R.string.fetching_formats_title),
                 subtitle = stringResource(R.string.fetching_formats_subtitle),
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .fillMaxHeight(0.25f),
+                modifier = Modifier.fillMaxHeight(0.25f),
             )
         }
 
