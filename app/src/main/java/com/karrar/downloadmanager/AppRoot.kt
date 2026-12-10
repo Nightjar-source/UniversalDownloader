@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -60,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -356,16 +358,19 @@ private fun CompactRailNavigator(
             .background(MaterialTheme.colorScheme.surfaceContainer),
         windowInsets = WindowInsets.safeDrawing,
         header = {
-            Surface(
+            // The mark is a plain circle with no plate behind it, so the rail
+            // reads as one surface instead of a coloured square inside a rail.
+            Box(
                 modifier = Modifier.padding(vertical = 10.dp).size(40.dp),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primaryContainer,
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_app_foreground_transparent),
                     contentDescription = null,
                     tint = Color.Unspecified,
-                    modifier = Modifier.padding(6.dp),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape),
                 )
             }
         },

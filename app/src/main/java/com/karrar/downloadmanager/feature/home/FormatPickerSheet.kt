@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -56,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -74,6 +76,7 @@ import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.GroupedFormats
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
+import kotlin.math.absoluteValue
 
 const val EXTRACT_MP3_FORMAT_ID = "extract_mp3"
 
@@ -93,6 +96,11 @@ fun FormatPickerSheet(
     onDownloadAll: (List<MediaFormat>) -> Unit,
 ) {
     val grouped = remember(info) { FormatClassifier.group(info.formats) }
+    // Distinct items of a multi-post; the picker numbers them so two videos from
+    // the same carousel are never confused. Single-post pages stay unnumbered.
+    val itemKeys = remember(info) {
+        info.formats.mapNotNull { it.itemKey?.takeIf { key -> key.isNotBlank() } }.distinct()
+    }
     val allFormats = remember(info) { preferredDownloadFormats(info) }
     val sourceHeaders = remember(info) {
         info.formats.firstOrNull { it.headers.isNotEmpty() }?.headers.orEmpty()
@@ -242,6 +250,8 @@ fun FormatPickerSheet(
                 formats = grouped.videos,
                 bestId = grouped.videos.firstOrNull()?.id,
                 expanded = videoExpanded,
+                thumbnailUrl = info.thumbnailUrl,
+                itemKeys = itemKeys,
                 onToggle = { videoExpanded = !videoExpanded },
                 onDownload = onDownload,
             )
@@ -251,6 +261,8 @@ fun FormatPickerSheet(
                 formats = audioFormats,
                 bestId = grouped.audios.firstOrNull()?.id,
                 expanded = audioExpanded,
+                thumbnailUrl = info.thumbnailUrl,
+                itemKeys = itemKeys,
                 onToggle = { audioExpanded = !audioExpanded },
                 onDownload = onDownload,
             )
@@ -260,6 +272,8 @@ fun FormatPickerSheet(
                 formats = grouped.images,
                 bestId = grouped.images.firstOrNull()?.id,
                 expanded = imagesExpanded,
+                thumbnailUrl = info.thumbnailUrl,
+                itemKeys = itemKeys,
                 onToggle = { imagesExpanded = !imagesExpanded },
                 onDownload = onDownload,
             )
@@ -315,6 +329,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
     formats: List<MediaFormat>,
     bestId: String?,
     expanded: Boolean,
+    thumbnailUrl: String?,
+    itemKeys: List<String>,
     onToggle: () -> Unit,
     onDownload: (MediaFormat) -> Unit,
 ) {
@@ -378,6 +394,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
         FormatRow(
             format = format,
             isBest = format.id == bestId,
+            thumbnailUrl = thumbnailUrl,
+            itemNumber = if (itemKeys.size > 1) {
+                itemKeys.indexOf(format.itemKey).takeIf { it >= 0 }?.plus(1)
+            } else {
+                null
+            },
             onDownload = { onDownload(format) },
             // Rows flow in and out of the list like liquid instead of popping:
             // springs on appearance, placement and disappearance, so collapsing
@@ -401,6 +423,45 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
 }
 
 /**
+ * A small SnapTube-style preview per quality row: the item thumbnail for video,
+ * the image itself for photos, and a matching glyph when the extractor gave no
+ * picture. It never invents artwork.
+ */
+@Composable
+private fun FormatThumb(format: MediaFormat, thumbnailUrl: String?) {
+    val model = when {
+        format.kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE -> format.directUrl
+        else -> thumbnailUrl
+    }
+    Box(
+        modifier = Modifier
+            .size(width = 64.dp, height = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!model.isNullOrBlank()) {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                imageVector = when (format.kind) {
+                    com.karrar.downloadmanager.core.model.MediaKind.AUDIO -> Icons.Filled.AudioFile
+                    com.karrar.downloadmanager.core.model.MediaKind.IMAGE -> Icons.Filled.Image
+                    else -> Icons.Filled.VideoFile
+                },
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
  * One format row. The information shown is deliberately the same data the
  * extractor reports (label, exact size with its KB/MB/GB unit, bitrate,
  * container, resolution) — the layout itself is our own.
@@ -412,6 +473,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
 private fun FormatRow(
     format: MediaFormat,
     isBest: Boolean,
+    thumbnailUrl: String?,
+    itemNumber: Int?,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -437,6 +500,7 @@ private fun FormatRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            FormatThumb(format = format, thumbnailUrl = thumbnailUrl)
             Column(Modifier.weight(1f)) {
                 NoBreakMixedDirectionText(
                     text = title,
@@ -444,7 +508,36 @@ private fun FormatRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (itemNumber != null) {
+                    Spacer(Modifier.size(2.dp))
+                    Text(
+                        text = stringResource(R.string.item_number, itemNumber),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
                 ResolutionBadge(format.width, format.height)
+                val kindLabel = when (format.kind) {
+                    com.karrar.downloadmanager.core.model.MediaKind.AUDIO -> R.string.formats_audio
+                    com.karrar.downloadmanager.core.model.MediaKind.IMAGE -> R.string.formats_images
+                    else -> null
+                }
+                if (kindLabel != null) {
+                    Spacer(Modifier.size(4.dp))
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Text(
+                            text = stringResource(kindLabel),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
                 if (isBest) {
                     Spacer(Modifier.size(4.dp))
                     Surface(
@@ -509,10 +602,24 @@ private fun ImageSlideshowDialog(
                     state = pagerState,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp),
                 ) { page ->
+                    // Neighbouring photos shrink and fade as they leave the
+                    // centre, so swiping pulses instead of sliding flat.
+                    val distance = (
+                        (pagerState.currentPage - page) +
+                            pagerState.currentPageOffsetFraction
+                        ).absoluteValue.coerceIn(0f, 1f)
+                    val scale = 1f - distance * 0.09f
                     AsyncImage(
                         model = images[page].directUrl,
                         contentDescription = images[page].label,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 0.55f + (1f - distance) * 0.45f
+                            }
+                            .clip(RoundedCornerShape(20.dp)),
                         contentScale = ContentScale.Fit,
                     )
                 }

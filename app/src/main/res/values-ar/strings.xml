@@ -85,6 +85,7 @@
     <string name="link_copied">نُسخ الرابط</string>
     <string name="no_source_link">لا يوجد رابط أصلي محفوظ لهذا التنزيل</string>
     <string name="analysis_failed">تعذّر جلب الصيغ. تحقّق من الرابط وحاول مجددًا.</string>
+    <string name="item_number">العنصر %1$d</string>
     <string name="audio_track_missing">هذا الفيديو وصل بدون مسار صوتي. جرّب جودة أخرى أو خيار الصوت فقط.</string>
     <string name="error_server_page">أعاد الخادم صفحة ويب بدل ملف الوسائط. منعه تسجيل الدخول أو حماية المنطقة أو البوتات.</string>
     <string name="share_download_started">بدأ التنزيل</string>

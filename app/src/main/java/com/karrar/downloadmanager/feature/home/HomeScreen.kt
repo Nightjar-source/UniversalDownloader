@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -392,7 +393,10 @@ fun HomeScreen(
                 Icon(
                     painter = painterResource(R.drawable.dwonicon_logo_img),
                     contentDescription = null,
-                    modifier = Modifier.padding(start = 8.dp).size(28.dp),
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(28.dp)
+                        .clip(CircleShape),
                     tint = androidx.compose.ui.graphics.Color.Unspecified,
                 )
             },
