@@ -182,6 +182,12 @@ fun BrowserScreen(
                             siteChrome = null
                         }
 
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                            pageProgress = 0
+                            siteChrome = null
+                            if (url != null && url.startsWith("http")) currentUrl = url
+                        }
+
                         override fun onPageCommitVisible(view: WebView?, url: String?) {
                             // First paint: ask the page for its chrome colour
                             // before the full load finishes.
