@@ -34,14 +34,19 @@ object DouyinUrls {
 }
 
 /**
- * Cookie-free Douyin extractor.
+ * Douyin extractor with a browser-session fallback.
  *
- * The yt-dlp Douyin extractor calls `www.douyin.com/aweme/v1/web/aweme/detail/`,
- * which answers `HTTP 403` without a browser cookie/signature. The public
- * share page (`www.iesdouyin.com/share/video/<id>/`) still embeds the same
- * item as `window._ROUTER_DATA`, so this adapter reads that JSON and maps the
- * real `bit_rate[]` variants to downloadable MP4 URLs. No account, cookie or
- * signature is used.
+ * Measured behaviour (Dec 2026): the detail endpoint
+ * `www.douyin.com/aweme/v1/web/aweme/detail/` answers
+ * `403 Blocked by ArgusSecurityPlugin Uifid Not Found` to plain HTTP clients,
+ * and yt-dlp reports `Fresh cookies (not necessarily logged in) are needed`.
+ * The public share page (`www.iesdouyin.com/share/video/<id>/`) still returns
+ * `_ROUTER_DATA`, but its payload no longer carries `videoInfoRes`.
+ *
+ * So the primary path replays the cookies the in-app browser already holds
+ * (any visit to douyin.com is enough — no login) against the detail endpoint,
+ * and maps `video.bit_rate[]`/`play_addr` to direct MP4 links. The share-page
+ * `_ROUTER_DATA` parser stays as a secondary fallback for older markup.
  */
 class DouyinAdapter(
     /**
