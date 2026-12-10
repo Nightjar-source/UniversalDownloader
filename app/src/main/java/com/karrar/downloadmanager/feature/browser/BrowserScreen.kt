@@ -176,14 +176,9 @@ fun BrowserScreen(
                         .userAgent
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                            pageProgress = 4
+                            pageProgress = 0
                             // A new page starts on the app's M3 Expressive bars
                             // again; only that page's own colour may tint it.
-                            siteChrome = null
-                        }
-
-                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                            pageProgress = 0
                             siteChrome = null
                             if (url != null && url.startsWith("http")) currentUrl = url
                         }
