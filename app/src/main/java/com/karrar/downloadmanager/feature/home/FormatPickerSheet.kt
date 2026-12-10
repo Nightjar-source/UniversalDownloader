@@ -69,7 +69,6 @@ import com.karrar.downloadmanager.core.designsystem.MotionTokens
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatDuration
-import com.karrar.downloadmanager.core.designsystem.resolutionText
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.GroupedFormats
@@ -491,11 +490,12 @@ private fun FormatRow(
         format.container?.uppercase() ?: format.mimeType
     }
     val sizeText = format.contentLength?.let { formatBytes(it) }
-    val numericResolution = resolutionText(format.width, format.height)
     val bitrateText = format.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" }
     val fpsText = format.fps?.takeIf { it > 0 }?.let { "$it fps" }
     val containerText = format.container?.uppercase()?.takeIf { it.isNotBlank() }
-    val details = listOfNotNull(sizeText, numericResolution, bitrateText, fpsText, containerText)
+    // The resolution badge above already prints tier and numbers, so the detail
+    // line keeps only the facts it does not show: size once, bitrate, fps, type.
+    val details = listOfNotNull(sizeText, bitrateText, fpsText, containerText)
         .distinct()
         .joinToString(" · ")
     Surface(
