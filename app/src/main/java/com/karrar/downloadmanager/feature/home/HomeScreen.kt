@@ -66,6 +66,7 @@ import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
+import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatDuration
@@ -282,12 +283,24 @@ fun HomeScreen(
                                 )
                                 Spacer(Modifier.height(10.dp))
                             }
-                            Text(
-                                text = shownMedia.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = shownMedia.title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                SourceActionsMenu(
+                                    sourceUrl = shownMedia.sourceUrl,
+                                    title = shownMedia.title,
+                                    onChangeFormat = {
+                                        onRequestNotifications()
+                                        viewModel.showFormats()
+                                    },
+                                    onRemoveFromApp = viewModel::clearResult,
+                                )
+                            }
                             val meta = listOfNotNull(
                                 shownMedia.uploader,
                                 shownMedia.durationMs?.takeIf { it > 0 }

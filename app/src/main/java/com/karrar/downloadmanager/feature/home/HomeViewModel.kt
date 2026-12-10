@@ -61,6 +61,12 @@ class HomeViewModel(
         _sheetOpen.value = false
     }
 
+    fun clearResult() {
+        _error.value = null
+        _media.value = null
+        _sheetOpen.value = false
+    }
+
     fun analyze() {
         val value = _input.value.trim()
         if (value.isEmpty()) {

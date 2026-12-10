@@ -70,9 +70,9 @@ import kotlinx.coroutines.delay
  * In-app browser with live content detection. The WebView is intentionally the
  * only View: everything around it is Compose.
  *
- * Edge-to-edge: the page paints the full window, including under the status bar
- * and the floating title bar. The bar and the status toasts float above the
- * page as translucent surfaces, never as opaque bands.
+ * Edge-to-edge surfaces and safe-drawing insets: page content starts below
+ * the status bar and floating title bar, while app/browser chrome owns its
+ * contrast. The bar itself floats above other content, never an opaque band.
  */
 @Composable
 fun BrowserScreen(
@@ -92,10 +92,10 @@ fun BrowserScreen(
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    // Only the bottom of the page reserves room for the download button; the top
-    // is fully edge-to-edge, the page scrolls underneath the floating title bar.
-    val browserBottomInset = navigationBarsBottom() + 24.dp +
-        (if (media != null) 88.dp else 0.dp)
+    // The floating title bar is 56dp tall with 8dp above and below it. Reserve
+    // that plus the device's real status-bar inset, so the first page pixels
+    // are visible instead of hidden underneath system or app chrome.
+    val browserTopInset = statusBarsTop() + 72.dp
 
     // "Media found" is a real toast: it appears for two seconds and disappears.
     // It sits under the title bar, so it can never cover the download button.
@@ -156,7 +156,8 @@ fun BrowserScreen(
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding(),
+                .imePadding()
+                .padding(top = browserTopInset),
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
@@ -194,6 +195,7 @@ fun BrowserScreen(
                             val target = finishedUrl ?: currentUrl
                             currentUrl = target
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
+                            CookieManager.getInstance().flush()
                             viewModel.onPageFinished(target)
                         }
 

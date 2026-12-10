@@ -72,6 +72,7 @@ import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
+import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
@@ -255,13 +256,16 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 )
                             }
                             if (selectedIds.isEmpty()) {
-                                IconButton(
-                                    onClick = { pendingDelete = PendingDelete(item = item, name = item.title) },
-                                    modifier = Modifier.size(44.dp),
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
-                                }
+                                SourceActionsMenu(
+                                    sourceUrl = item.sourceUrl,
+                                    title = item.title,
+                                    onRemoveFromApp = {
+                                        pendingDelete = PendingDelete(item = item, name = item.title)
+                                    },
+                                    onRemoveFromPhone = {
+                                        pendingDelete = PendingDelete(item = item, name = item.title)
+                                    },
+                                )
                             }
                         }
                     }

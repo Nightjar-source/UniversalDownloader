@@ -103,6 +103,7 @@ import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
+import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
@@ -402,6 +403,10 @@ fun PlayerScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        SourceActionsMenu(
+                            sourceUrl = item.sourceUrl,
+                            title = item.title,
+                        )
                     }
                 }
 
@@ -661,6 +666,10 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                )
+                SourceActionsMenu(
+                    sourceUrl = item.sourceUrl,
+                    title = item.title,
                 )
             }
         }

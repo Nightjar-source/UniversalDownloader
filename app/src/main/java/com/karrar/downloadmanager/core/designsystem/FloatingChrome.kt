@@ -128,7 +128,8 @@ fun FloatingTopBar(
                         Text(
                             text = it,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = (onContainerColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                                .copy(alpha = 0.78f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

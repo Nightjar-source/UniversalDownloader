@@ -7,19 +7,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+""import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -198,7 +199,9 @@ fun AppRoot(
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                // Full-screen screens own top/bottom insets, but every route
+                // still reserves system cutout space on both horizontal sides.
+                contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
             ) { padding ->
                 Box(
                     modifier = Modifier
@@ -352,10 +355,13 @@ private fun CompactRailNavigator(
     current: Route,
     main: MainViewModel,
 ) {
+    // M3 Expressive rails paint their own container. Safe-drawing insets
+    // are applied inside the rail, leaving its colour attached to the very
+    // top edge instead of shifting a transparent strip above it.
     NavigationRail(
-        modifier = Modifier
-            .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxHeight(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         windowInsets = WindowInsets.safeDrawing,
         header = {
             // The mark is a plain circle with no plate behind it, so the rail
@@ -416,12 +422,23 @@ private fun WideRailNavigator(
     val railState = rememberWideNavigationRailState(WideNavigationRailValue.Expanded)
     val railExpanded = railState.targetValue == WideNavigationRailValue.Expanded
     val scope = rememberCoroutineScope()
+    // Cap the expanded rail instead of letting long labels or inner
+    // `fillMaxWidth` children claim half the window. Paint the M3 surface
+    // colour inside the component and let its `windowInsets` pad content while
+    // the colour reaches the top edge.
+    val railMaxWidth = 300.dp
     WideNavigationRail(
         modifier = Modifier
             .fillMaxHeight()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .widthIn(max = railMaxWidth),
         state = railState,
+        colors = androidx.compose.material3.WideNavigationRailDefaults.colors().copy(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modalContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            modalContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        windowInsets = WindowInsets.safeDrawing,
         header = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -448,7 +465,6 @@ private fun WideRailNavigator(
         // split-screen window can still reach Settings.
         Column(
             modifier = Modifier
-                .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
             targets.forEach { target ->
