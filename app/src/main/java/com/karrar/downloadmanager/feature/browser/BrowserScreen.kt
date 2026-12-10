@@ -3,13 +3,18 @@ package com.karrar.downloadmanager.feature.browser
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,6 +36,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,11 +46,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
@@ -102,6 +111,33 @@ fun BrowserScreen(
 
     val errorMessage = error?.let { errorLabel(it) } ?: ""
 
+    // The page reports its own chrome colour (theme-color, or the solid colour
+    // painted under the status bar). The app never invents one: a photo header
+    // leaves the strip transparent instead of drawing a mismatched band.
+    var siteChrome by remember { mutableStateOf<SiteChrome?>(null) }
+    LaunchedEffect(url) { siteChrome = null }
+
+    val activity = LocalActivity.current
+    // Icon contrast defaults to the app surface, then follows the site.
+    val appLightIcons = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val insetsController = remember(activity) {
+        activity?.let { WindowCompat.getInsetsController(it.window, it.window.decorView) }
+    }
+    LaunchedEffect(insetsController, siteChrome?.lightStatusIcons, appLightIcons) {
+        insetsController?.isAppearanceLightStatusBars =
+            siteChrome?.lightStatusIcons ?: appLightIcons
+    }
+    DisposableEffect(insetsController, appLightIcons) {
+        // Leaving the browser returns the bars to the app theme, so a dark site
+        // never leaves white icons on a light screen.
+        onDispose { insetsController?.isAppearanceLightStatusBars = appLightIcons }
+    }
+    val statusTint by animateColorAsState(
+        targetValue = siteChrome?.barColor?.let { Color(it) } ?: Color.Transparent,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+        label = "site-status-tint",
+    )
+
     LaunchedEffect(notice) {
         val message = notice ?: return@LaunchedEffect
         snackbar.showSnackbar(resources.getString(message))
@@ -135,10 +171,17 @@ fun BrowserScreen(
                             pageProgress = 4
                         }
 
+                        override fun onPageCommitVisible(view: WebView?, url: String?) {
+                            // First paint: ask the page for its chrome colour
+                            // before the full load finishes.
+                            view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
+                        }
+
                         override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                             pageProgress = 100
                             val target = finishedUrl ?: currentUrl
                             currentUrl = target
+                            view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
                             viewModel.onPageFinished(target)
                         }
                     }
@@ -147,6 +190,12 @@ fun BrowserScreen(
                             pageProgress = newProgress
                         }
                     }
+                    // The bridge only receives three short strings (theme/top/scheme),
+                    // so a hostile page has no path to app data through it.
+                    addJavascriptInterface(
+                        SiteThemeBridge(this) { chrome -> siteChrome = chrome },
+                        "KarrarTheme",
+                    )
                     loadUrl(url)
                     webViewHolder[0] = this
                 }
@@ -161,6 +210,20 @@ fun BrowserScreen(
                 webViewHolder[0] = null
             },
         )
+
+        // Site-tinted status-bar strip. It sits above the page and below the
+        // floating title bar, so the system icons always sit on the page's own
+        // colour (white site -> dark icons, black site -> light icons) instead
+        // of an app-coloured band.
+        if (statusTint.alpha > 0.01f) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(statusBarsTop())
+                    .background(statusTint),
+            )
+        }
 
         if (pageProgress in 1..99) {
             LinearWavyProgressIndicator(
