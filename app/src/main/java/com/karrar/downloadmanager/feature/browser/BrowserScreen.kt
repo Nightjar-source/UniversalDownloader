@@ -4,10 +4,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -52,6 +48,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.navigationBarsBottom
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
@@ -205,8 +202,8 @@ fun BrowserScreen(
         val toastVisible = foundToastVisible
         AnimatedVisibility(
             visible = toastVisible,
-            enter = fadeIn() + slideInVertically { -it / 2 },
-            exit = fadeOut() + slideOutVertically { -it / 2 },
+            enter = LiquidMotion.noticeEnter(),
+            exit = LiquidMotion.noticeExit(),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
@@ -218,18 +215,30 @@ fun BrowserScreen(
             )
         }
 
-        if (detecting && media == null) {
+        AnimatedVisibility(
+            visible = detecting && media == null,
+            enter = LiquidMotion.sheetEnter(),
+            exit = LiquidMotion.sheetExit(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
             FetchingSheet(
                 title = stringResource(R.string.fetching_formats_title),
                 subtitle = stringResource(R.string.fetching_formats_subtitle),
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .fillMaxHeight(0.25f),
             )
         }
 
-        if (media != null) {
+        AnimatedVisibility(
+            visible = media != null,
+            enter = LiquidMotion.popEnter(),
+            exit = LiquidMotion.popExit(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(16.dp),
+        ) {
             ExtendedFloatingActionButton(
                 onClick = {
                     onRequestNotifications()
@@ -245,10 +254,6 @@ fun BrowserScreen(
                 },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(16.dp),
             )
         }
 

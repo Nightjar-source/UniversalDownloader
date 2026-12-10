@@ -1,6 +1,7 @@
 package com.karrar.downloadmanager.feature.home
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
+import com.karrar.downloadmanager.core.designsystem.MotionTokens
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatDuration
@@ -309,8 +311,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
 ) {
     if (formats.isEmpty()) return
     item(key = "header-$titleRes") {
+        // A soft spring, not a timed rotation: the chevron settles with a tiny
+        // overshoot the way M3E toggles do, and reverses mid-flight if tapped.
         val rotation by animateFloatAsState(
             targetValue = if (expanded) 180f else 0f,
+            animationSpec = spring(
+                dampingRatio = MotionTokens.PressDampingRatio,
+                stiffness = MotionTokens.PopStiffness,
+            ),
             label = "section-chevron",
         )
         Row(
@@ -362,6 +370,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             format = format,
             isBest = format.id == bestId,
             onDownload = { onDownload(format) },
+            // Rows flow in and out of the list like liquid instead of popping:
+            // springs on appearance, placement and disappearance, so collapsing
+            // a section re-flows the neighbouring rows rather than snapping.
+            modifier = Modifier.animateItem(
+                fadeInSpec = spring(
+                    dampingRatio = MotionTokens.FadeInDampingRatio,
+                    stiffness = MotionTokens.FadeInStiffness,
+                ),
+                placementSpec = spring(
+                    dampingRatio = MotionTokens.PageDampingRatio,
+                    stiffness = MotionTokens.LiquidStiffness,
+                ),
+                fadeOutSpec = spring(
+                    dampingRatio = MotionTokens.ExitDampingRatio,
+                    stiffness = MotionTokens.PopStiffness,
+                ),
+            ),
         )
     }
 }
@@ -379,6 +404,7 @@ private fun FormatRow(
     format: MediaFormat,
     isBest: Boolean,
     onDownload: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val title = format.label.ifBlank {
         format.container?.uppercase() ?: format.mimeType
@@ -392,7 +418,7 @@ private fun FormatRow(
         .distinct()
         .joinToString(" · ")
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.largeIncreased,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 1.dp,

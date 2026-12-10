@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.karrar.downloadmanager.core.designsystem.AppTheme
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -203,82 +205,97 @@ private fun ShareOverlayCard(
     icon: Painter,
     onClose: () -> Unit,
 ) {
-    if (phase == SharePhase.WORKING) {
+    Box(Modifier.fillMaxSize()) {
         // Same quarter-screen fetching sheet as Home and the browser: one look
-        // for "we are reading the link", wherever the request started.
-        Box(Modifier.fillMaxSize()) {
-            FetchingSheet(
-                title = stringResource(R.string.fetching_formats_title),
-                subtitle = stringResource(R.string.fetching_formats_subtitle),
-                icon = icon,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .fillMaxHeight(0.25f),
-            )
-        }
-        return
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier = Modifier.widthIn(max = 360.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            shadowElevation = 12.dp,
+        // for "we are reading the link", wherever the request started. It rises
+        // and settles with the shared liquid springs, and cross-fades into the
+        // result card instead of being swapped in one frame.
+        AnimatedVisibility(
+            visible = phase == SharePhase.WORKING,
+            enter = LiquidMotion.sheetEnter(),
+            exit = LiquidMotion.sheetExit(),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Column(Modifier.padding(20.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
+            Box(Modifier.fillMaxSize()) {
+                FetchingSheet(
+                    title = stringResource(R.string.fetching_formats_title),
+                    subtitle = stringResource(R.string.fetching_formats_subtitle),
+                    icon = icon,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .fillMaxHeight(0.25f),
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = phase != SharePhase.WORKING,
+            enter = LiquidMotion.popEnter(),
+            exit = LiquidMotion.popExit(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier.widthIn(max = 360.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 12.dp,
                 ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(52.dp),
-                    ) {
-                        androidx.compose.foundation.Image(
-                            painter = icon,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(MaterialTheme.shapes.large)
-                                .padding(10.dp),
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = when (phase) {
-                                SharePhase.FAILED -> errorLabel(failure)
-                                SharePhase.NO_LINK -> stringResource(R.string.share_overlay_no_link)
-                                SharePhase.WORKING -> stringResource(R.string.share_overlay_working)
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        // No extra hint here; title + spinner keep the card compact.
-                    }
-                }
-                if (phase == SharePhase.FAILED || phase == SharePhase.NO_LINK) {
-                    Spacer(Modifier.height(4.dp))
-                    TextButton(
-                        onClick = onClose,
-                        modifier = Modifier.align(Alignment.End),
-                    ) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
+                    Column(Modifier.padding(20.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    painter = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(MaterialTheme.shapes.large)
+                                        .padding(10.dp),
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = when (phase) {
+                                        SharePhase.FAILED -> errorLabel(failure)
+                                        SharePhase.NO_LINK -> stringResource(R.string.share_overlay_no_link)
+                                        SharePhase.WORKING -> stringResource(R.string.share_overlay_working)
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                // No extra hint here; title + spinner keep the card compact.
+                            }
+                        }
+                        if (phase == SharePhase.FAILED || phase == SharePhase.NO_LINK) {
+                            Spacer(Modifier.height(4.dp))
+                            TextButton(
+                                onClick = onClose,
+                                modifier = Modifier.align(Alignment.End),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
+                            }
+                        }
                     }
                 }
             }

@@ -25,7 +25,16 @@
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Karrar.ShareOverlay</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Window-level fade only: the Compose content owns the liquid motion. -->
+    <style name="Animation.Karrar.ShareOverlay" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/share_overlay_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/share_overlay_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/share_overlay_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/share_overlay_out</item>
     </style>
 </resources>

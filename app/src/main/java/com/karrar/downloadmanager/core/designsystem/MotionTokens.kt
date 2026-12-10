@@ -17,4 +17,9 @@ object MotionTokens {
     const val ScrubDampingRatio = 0.9f
     const val ScrubStiffness = 600f
     const val LiquidStiffness = 520f
+    // Liquid appearance/disappearance: a gentle overshoot on entry, a clean
+    // damped exit so lists and sheets leave without bouncing.
+    const val FadeInDampingRatio = 0.8f
+    const val FadeInStiffness = 420f
+    const val ExitDampingRatio = 0.92f
 }

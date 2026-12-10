@@ -1,5 +1,6 @@
 package com.karrar.downloadmanager.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +63,7 @@ import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
@@ -247,8 +249,14 @@ fun HomeScreen(
                 }
             }
 
-            if (media != null && grouped != null) {
-                item {
+            item(key = "media-result") {
+                // Result card rises like a sheet instead of appearing in one
+                // frame: same liquid spring family as the fetching sheet.
+                AnimatedVisibility(
+                    visible = media != null && grouped != null,
+                    enter = LiquidMotion.popEnter(),
+                    exit = LiquidMotion.popExit(),
+                ) {
                     Card(
                         modifier = Modifier.fillMaxWidth().animateContentSize(),
                         shape = MaterialTheme.shapes.extraExtraLarge,
@@ -359,12 +367,16 @@ fun HomeScreen(
             }
         }
 
-        if (loading) {
+        AnimatedVisibility(
+            visible = loading,
+            enter = LiquidMotion.sheetEnter(),
+            exit = LiquidMotion.sheetExit(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
             FetchingSheet(
                 title = stringResource(R.string.fetching_formats_title),
                 subtitle = stringResource(R.string.fetching_formats_subtitle),
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .fillMaxHeight(0.25f),
             )
