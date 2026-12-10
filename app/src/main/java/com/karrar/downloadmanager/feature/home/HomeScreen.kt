@@ -257,6 +257,10 @@ fun HomeScreen(
                     enter = LiquidMotion.popEnter(),
                     exit = LiquidMotion.popExit(),
                 ) {
+                    // Captured values, so the smart cast survives the lambda
+                    // (nullable media/grouped would otherwise fail to compile).
+                    val shownMedia = media ?: return@AnimatedVisibility
+                    val shownGrouped = grouped ?: return@AnimatedVisibility
                     Card(
                         modifier = Modifier.fillMaxWidth().animateContentSize(),
                         shape = MaterialTheme.shapes.extraExtraLarge,
@@ -265,9 +269,9 @@ fun HomeScreen(
                         ),
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            if (!media!!.thumbnailUrl.isNullOrBlank()) {
+                            if (!shownMedia.thumbnailUrl.isNullOrBlank()) {
                                 AsyncImage(
-                                    model = media!!.thumbnailUrl,
+                                    model = shownMedia.thumbnailUrl,
                                     contentDescription = null,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -278,16 +282,16 @@ fun HomeScreen(
                                 Spacer(Modifier.height(10.dp))
                             }
                             Text(
-                                text = media!!.title,
+                                text = shownMedia.title,
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             val meta = listOfNotNull(
-                                media!!.uploader,
-                                media!!.durationMs?.takeIf { it > 0 }
+                                shownMedia.uploader,
+                                shownMedia.durationMs?.takeIf { it > 0 }
                                     ?.let { formatDuration(it / 1000L) },
-                                stringResource(R.string.formats_count, grouped.mediaCount),
+                                stringResource(R.string.formats_count, shownGrouped.mediaCount),
                             ).joinToString(" · ")
                             Text(
                                 text = meta,
@@ -295,9 +299,9 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(12.dp))
-                            val best = grouped.videos.firstOrNull()
-                                ?: grouped.audios.firstOrNull()
-                                ?: grouped.images.firstOrNull()
+                            val best = shownGrouped.videos.firstOrNull()
+                                ?: shownGrouped.audios.firstOrNull()
+                                ?: shownGrouped.images.firstOrNull()
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = {
