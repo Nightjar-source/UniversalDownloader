@@ -87,10 +87,13 @@ fun DownloadsScreen(
     val redownloadLoading by viewModel.redownloadLoading.collectAsState()
     val redownloadMedia by viewModel.redownloadMedia.collectAsState()
     val context = LocalContext.current
+    // Resolve the string during composition so lint (and the running activity)
+    // get a configuration-aware value instead of a stale context lookup.
+    val messageText = message?.let { stringResource(it) }
 
-    LaunchedEffect(message) {
-        val id = message ?: return@LaunchedEffect
-        Toast.makeText(context, context.getString(id), Toast.LENGTH_SHORT).show()
+    LaunchedEffect(messageText) {
+        val text = messageText ?: return@LaunchedEffect
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
         viewModel.clearMessage()
     }
 
@@ -334,7 +337,7 @@ private fun openSource(context: Context, url: String) {
 private fun copySource(context: Context, url: String) {
     if (!hasSource(context, url)) return
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    clipboard?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.copy_link), url))
+    clipboard?.setPrimaryClip(ClipData.newPlainText("link", url))
     Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
 }
 
@@ -346,7 +349,7 @@ private fun shareSource(context: Context, url: String, title: String) {
         putExtra(Intent.EXTRA_SUBJECT, title)
     }
     runCatching {
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_link)))
+        context.startActivity(Intent.createChooser(send, null))
     }
 }
 
