@@ -1,5 +1,6 @@
 package com.karrar.downloadmanager.feature.browser
 
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -137,6 +138,8 @@ fun BrowserScreen(
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
         label = "site-status-tint",
     )
+    val siteBar = siteChrome?.barColor?.let { Color(it) }
+    val siteOnBar = if (siteChrome?.lightStatusIcons == true) Color(0xFF1B1B1B) else Color.White
 
     LaunchedEffect(notice) {
         val message = notice ?: return@LaunchedEffect
@@ -160,6 +163,11 @@ fun BrowserScreen(
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = true
                     settings.loadsImagesAutomatically = true
+                    settings.databaseEnabled = true
+                    // Keep the site signed in: cookies and localStorage persist
+                    // across browser sessions instead of asking for login again.
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     // The page sees the browser identity the destination expects
                     // (Chinese locale sites get a Chinese-speaking Chrome), not
                     // the bare WebView agent sites usually downgrade.
@@ -187,6 +195,21 @@ fun BrowserScreen(
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
                             viewModel.onPageFinished(target)
                         }
+
+                        override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                            val target = url ?: return
+                            if (!target.startsWith("http")) return
+                            // Only SPA history updates happen after the page has
+                            // finished; a normal navigation is handled by
+                            // onPageFinished. This keeps YouTube/Instagram
+                            // detection in sync without double work.
+                            if (pageProgress < 100) return
+                            if (target == currentUrl) return
+                            currentUrl = target
+                            siteChrome = null
+                            view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
+                            viewModel.onSpaUrlChanged(target)
+                        }
                     }
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -205,6 +228,7 @@ fun BrowserScreen(
             },
             update = { /* navigation is driven by the WebView itself */ },
             onRelease = { view ->
+                CookieManager.getInstance().flush()
                 view.stopLoading()
                 view.loadUrl("about:blank")
                 view.clearHistory()
@@ -214,16 +238,16 @@ fun BrowserScreen(
             },
         )
 
-        // Site-tinted status-bar strip. It sits above the page and below the
-        // floating title bar, so the system icons always sit on the page's own
-        // colour (white site -> dark icons, black site -> light icons) instead
-        // of an app-coloured band.
+        // Site-tinted band from the very top through the title bar, exactly the
+        // height the device gives the status bar plus the floating bar. The app
+        // never invents a colour: a page without a solid colour leaves the app
+        // theme in charge.
         if (statusTint.alpha > 0.01f) {
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(statusBarsTop())
+                    .height(statusBarsTop() + 72.dp)
                     .background(statusTint),
             )
         }
@@ -260,6 +284,8 @@ fun BrowserScreen(
                 }
             },
             modifier = Modifier.align(Alignment.TopCenter),
+            containerColor = siteBar,
+            onContainerColor = if (siteBar != null) siteOnBar else null,
         )
 
         // The transient "media found" toast only. Detection itself is the
@@ -297,7 +323,9 @@ fun BrowserScreen(
         }
 
         AnimatedVisibility(
-            visible = media != null,
+            // Keep a download button on screen even before media is detected:
+            // one tap runs a fresh detection of the video currently showing.
+            visible = media != null || !detecting,
             enter = LiquidMotion.popEnter(),
             exit = LiquidMotion.popExit(),
             modifier = Modifier
@@ -308,7 +336,7 @@ fun BrowserScreen(
             ExtendedFloatingActionButton(
                 onClick = {
                     onRequestNotifications()
-                    viewModel.openSheet()
+                    if (media != null) viewModel.openSheet() else viewModel.detectNow(currentUrl)
                 },
                 icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                 text = {

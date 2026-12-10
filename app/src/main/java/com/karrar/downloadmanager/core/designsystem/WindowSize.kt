@@ -75,8 +75,15 @@ enum class NavigationMode { BOTTOM_BAR, RAIL, WIDE_RAIL }
 @Composable
 fun rememberNavigationMode(): NavigationMode {
     val sizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    // A phone in landscape is wide (>= 600dp) but very short. Material's wide
+    // rail (>= 840dp) assumes a tall window: on a 360dp-tall landscape phone it
+    // steals half the width and clips its own header/items. Short windows keep
+    // the compact rail, which fits four labelled destinations without cutting.
+    val shortWindow = !sizeClass.isHeightAtLeastBreakpoint(
+        WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
+    )
     return when {
-        sizeClass.isWidthAtLeastBreakpoint(
+        !shortWindow && sizeClass.isWidthAtLeastBreakpoint(
             WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
         ) -> NavigationMode.WIDE_RAIL
         sizeClass.isWidthAtLeastBreakpoint(

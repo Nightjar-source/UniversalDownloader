@@ -1,9 +1,6 @@
 package com.karrar.downloadmanager.feature.download
 
-import android.app.Activity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,18 +34,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,28 +65,12 @@ fun DownloadsScreen(
     onRequestNotifications: () -> Unit,
 ) {
     val items by viewModel.items.collectAsState()
-    val deletionPermissionRequest by viewModel.deletionPermissionRequest.collectAsState()
     val deletionMessage by viewModel.deletionMessage.collectAsState()
-    val resources = LocalResources.current
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    val deletionPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult(),
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) viewModel.retryAfterDeletionPermission()
-        else viewModel.cancelDeletionPermission()
-    }
-
-    LaunchedEffect(deletionPermissionRequest) {
-        val request = deletionPermissionRequest ?: return@LaunchedEffect
-        deletionPermissionLauncher.launch(
-            IntentSenderRequest.Builder(request.intentSender).build(),
-        )
-    }
+    val context = LocalContext.current
 
     LaunchedEffect(deletionMessage) {
         val message = deletionMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(resources.getString(message))
+        Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
         viewModel.clearDeletionMessage()
     }
 
@@ -143,13 +121,6 @@ fun DownloadsScreen(
         FloatingTopBar(
             title = stringResource(R.string.downloads_title),
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = listBottomInset(withNavigationBar = true)),
         )
     }
 }

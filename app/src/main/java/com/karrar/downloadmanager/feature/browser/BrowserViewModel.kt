@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +53,10 @@ class BrowserViewModel(
 
     private var lastUrl: String? = null
     private var job: Job? = null
+    private var spaJob: Job? = null
+
+    /** Set when the user taps download: open the picker as soon as media lands. */
+    private var openWhenReady = false
 
     fun onPageFinished(url: String) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
@@ -84,9 +89,17 @@ class BrowserViewModel(
                         full.onAwait { Detection(isFast = false, outcome = it) }
                     }
                     publish(first.outcome)
+                    if (openWhenReady && _media.value != null) {
+                        _sheetOpen.value = true
+                        openWhenReady = false
+                    }
 
                     val second = if (first.isFast) full.await() else fast.await()
                     publish(second)
+                    if (openWhenReady && _media.value != null) {
+                        _sheetOpen.value = true
+                        openWhenReady = false
+                    }
 
                     // Only report an error when neither pass produced media. A
                     // late failure never removes a result already on screen.
@@ -105,8 +118,35 @@ class BrowserViewModel(
                 )
             } finally {
                 _detecting.value = false
+                // A failed forced detection must not leave the button armed.
+                if (openWhenReady && _media.value == null) openWhenReady = false
             }
         }
+    }
+
+    /**
+     * SPA sites (YouTube, Instagram, X, …) change the visible video through
+     * `history.pushState` without a page load. The WebView reports the new URL
+     * and detection re-runs after a short debounce, so the picker always
+     * reflects the video currently on screen.
+     */
+    fun onSpaUrlChanged(url: String) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        spaJob?.cancel()
+        spaJob = scope.launch {
+            delay(SPA_DEBOUNCE_MS)
+            if (url == lastUrl) return@launch
+            lastUrl = null
+            onPageFinished(url)
+        }
+    }
+
+    /** Download button with no detected media yet: detect this exact page now. */
+    fun detectNow(url: String) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        openWhenReady = true
+        lastUrl = null
+        onPageFinished(url)
     }
 
     /** Never lets a failure escape an async pass; cancellation still cancels. */
@@ -198,6 +238,7 @@ class BrowserViewModel(
     private companion object {
         /** The dependency-free public-page adapter id (`HtmlMediaAdapter`). */
         const val FAST_ADAPTER_ID = "page"
+        const val SPA_DEBOUNCE_MS = 450L
     }
 }
 

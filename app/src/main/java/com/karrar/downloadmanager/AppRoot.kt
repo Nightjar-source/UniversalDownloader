@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -350,7 +351,9 @@ private fun CompactRailNavigator(
     main: MainViewModel,
 ) {
     NavigationRail(
-        modifier = Modifier.fillMaxHeight(),
+        modifier = Modifier
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surfaceContainer),
         windowInsets = WindowInsets.safeDrawing,
         header = {
             Surface(
@@ -411,7 +414,8 @@ private fun WideRailNavigator(
     WideNavigationRail(
         modifier = Modifier
             .fillMaxHeight()
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(MaterialTheme.colorScheme.surfaceContainer),
         state = railState,
         header = {
             Row(

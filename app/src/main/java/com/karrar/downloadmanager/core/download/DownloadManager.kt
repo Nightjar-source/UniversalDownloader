@@ -3,7 +3,6 @@ package com.karrar.downloadmanager.core.download
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
-import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.os.Build
@@ -25,8 +24,6 @@ import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.network.NetworkMonitor
 import com.karrar.downloadmanager.core.security.Redactor
-import com.karrar.downloadmanager.core.storage.DeletionResult
-import com.karrar.downloadmanager.core.storage.MediaDeletion
 import com.karrar.downloadmanager.core.storage.SafeFileNames
 import com.karrar.downloadmanager.feature.settings.SettingsRepository
 import com.karrar.downloadmanager.platform.adapters.DirectMediaAdapter
@@ -277,8 +274,37 @@ class DownloadManager(
         }
     }
 
-    fun dismiss(id: Long) {
-        DownloadService.cancelProgress(context, id)
+    /**
+     * "Hide" and "delete" in this app mean: forget the entry here, never touch
+     * the device. A file already exported to `Downloads/KarrarTubeDownload`
+     * stays in the gallery, the studio and the file manager. Only app-private
+     * partial data (`.part`/work dir) is dropped, and any in-flight work is
+     * stopped first so nothing recreates it.
+     */
+    fun dismiss(id: Long) = removeFromApp(id)
+
+    fun delete(id: Long) = removeFromApp(id)
+
+    private fun removeFromApp(id: Long) {
+        scope.launch {
+            cancelRequested += id
+            pauseSignals.remove(id)?.complete(Unit)
+            interrupt(id)
+            DownloadService.cancelProgress(context, id)
+
+            val running = active[id]
+            running?.cancel(CancellationException("removed from app"))
+            if (running != null) withTimeoutOrNull(RESTART_WAIT_MS) { running.join() }
+            cancelRequested.remove(id)
+            active.remove(id)
+
+            withContext(Dispatchers.IO) {
+                // App-private temp data only; the exported media file is kept.
+                tempFile(id).delete()
+                workDir(id).deleteRecursively()
+            }
+            repository.delete(id)
+        }
     }
 
     fun pauseAll() {
@@ -334,32 +360,6 @@ class DownloadManager(
                 withTimeoutOrNull(RESTART_WAIT_MS) { running.join() }
             }
             launch(id)
-        }
-    }
-
-    fun delete(id: Long, onPermissionRequired: (IntentSender) -> Unit = {}) {
-        scope.launch {
-            // Stop and wait so no writer keeps recreating the file we are deleting.
-            cancelRequested += id
-            pauseSignals.remove(id)?.complete(Unit)
-            interrupt(id)
-            val running = active[id]
-            running?.cancel(CancellationException("deleting"))
-            if (running != null) withTimeoutOrNull(RESTART_WAIT_MS) { running.join() }
-            withContext(Dispatchers.IO) {
-                tempFile(id).delete()
-                workDir(id).deleteRecursively()
-            }
-            DownloadService.cancelProgress(context, id)
-            cancelRequested.remove(id)
-            active.remove(id)
-
-            val item = repository.get(id) ?: return@launch
-            when (val result = MediaDeletion.delete(context, item.filePath)) {
-                DeletionResult.Deleted, DeletionResult.AlreadyGone -> repository.delete(id)
-                is DeletionResult.PermissionRequired -> onPermissionRequired(result.intentSender)
-                is DeletionResult.Failed -> Unit
-            }
         }
     }
 

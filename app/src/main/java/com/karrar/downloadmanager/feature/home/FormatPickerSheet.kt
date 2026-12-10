@@ -136,22 +136,24 @@ fun FormatPickerSheet(
         // drag handle keeps its own status-bar padding so it stays reachable.
         scrimColor = androidx.compose.ui.graphics.Color.Transparent,
         contentWindowInsets = { WindowInsets(0) },
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(modifier = Modifier.statusBarsPadding())
-        },
+        // The handle is an overlay, not a row above the list: the list itself
+        // reaches the top of the sheet, so scrolling formats pass *under* the
+        // status bar instead of disappearing beneath an opaque handle block.
+        dragHandle = null,
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = statusBarsTop() + 8.dp,
-                bottom = 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Box(Modifier.fillMaxWidth()) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = statusBarsTop() + 56.dp,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             item {
                 Text(
                     text = stringResource(R.string.choose_quality),
@@ -277,6 +279,13 @@ fun FormatPickerSheet(
                     }
                 }
             }
+        }
+            BottomSheetDefaults.DragHandle(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp),
+            )
         }
     }
 

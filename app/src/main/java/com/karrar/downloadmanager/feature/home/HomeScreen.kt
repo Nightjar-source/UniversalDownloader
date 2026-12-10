@@ -22,12 +22,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -184,7 +184,7 @@ fun HomeScreen(
                         if (loading) {
                             LoadingIndicator(modifier = Modifier.size(20.dp))
                         } else {
-                            ButtonGlyph(Icons.Filled.Search)
+                            ButtonGlyph(Icons.Filled.CloudDownload)
                             Text(
                                 text = stringResource(R.string.home_inspect),
                                 maxLines = 1,

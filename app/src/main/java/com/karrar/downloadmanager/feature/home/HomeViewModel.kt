@@ -9,11 +9,17 @@ import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
+import com.karrar.downloadmanager.core.security.EngineErrorText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 
 class HomeViewModel(
     private val analyzer: LinkAnalyzer,
@@ -39,6 +45,8 @@ class HomeViewModel(
     private val _sheetOpen = MutableStateFlow(false)
     val sheetOpen: StateFlow<Boolean> = _sheetOpen.asStateFlow()
 
+    private var job: Job? = null
+
     fun onInput(value: String) {
         _input.value = value
         _error.value = null
@@ -59,29 +67,76 @@ class HomeViewModel(
             _error.value = AppError.InvalidHost
             return
         }
-        scope.launch {
+        job?.cancel()
+        job = scope.launch {
             _loading.value = true
             _error.value = null
             _media.value = null
             _sheetOpen.value = false
             try {
-                when (val result = analyzer.analyze(value)) {
-                    is Outcome.Success -> {
-                        _media.value = result.value
-                        _sheetOpen.value = !FormatClassifier.group(result.value.formats).isEmpty
+                coroutineScope {
+                    // Two passes start together, exactly like the in-app browser:
+                    // the dependency-free HTML reader answers in a few hundred
+                    // milliseconds, the full engine chain enriches it later.
+                    // The picker opens on the fast result instead of making the
+                    // user stare at a spinner while Python boots.
+                    val fast = async { detect { analyzer.analyzeWith(FAST_ADAPTER_ID, value) } }
+                    val full = async { detect { analyzer.analyze(value) } }
+
+                    val first = select<Detection> {
+                        fast.onAwait { Detection(isFast = true, outcome = it) }
+                        full.onAwait { Detection(isFast = false, outcome = it) }
                     }
-                    is Outcome.Failure -> _error.value = result.error
+                    if (publish(first.outcome)) {
+                        _sheetOpen.value = true
+                        _loading.value = false
+                    }
+
+                    val second = if (first.isFast) full.await() else fast.await()
+                    publish(second.outcome)
+
+                    if (_media.value == null) {
+                        val failure = listOfNotNull(first.outcome, second.outcome)
+                            .filterIsInstance<Outcome.Failure>()
+                            .firstOrNull()
+                        if (failure != null) _error.value = failure.error
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
-                if (t is kotlinx.coroutines.CancellationException) throw t
                 _error.value = AppError.Engine(
-                    com.karrar.downloadmanager.core.security.EngineErrorText
-                        .sanitize(t, "link analysis failed")
+                    EngineErrorText.sanitize(t, "link analysis failed")
                 )
             } finally {
                 _loading.value = false
             }
         }
+    }
+
+    /** Never lets a failure escape a pass; cancellation still cancels. */
+    private suspend fun detect(
+        block: suspend () -> Outcome<MediaInfo>,
+    ): Outcome<MediaInfo> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Outcome.Failure(AppError.Engine(EngineErrorText.sanitize(t, "link analysis failed")))
+    }
+
+    /** Publishes the richer result; returns true when media is now available. */
+    private fun publish(outcome: Outcome<MediaInfo>?): Boolean {
+        if (outcome !is Outcome.Success) return _media.value != null
+        val grouped = FormatClassifier.group(outcome.value.formats)
+        if (grouped.isEmpty) return _media.value != null
+        val currentCount = _media.value
+            ?.let { FormatClassifier.group(it.formats).mediaCount }
+            ?: -1
+        if (grouped.mediaCount >= currentCount) {
+            _media.value = outcome.value
+        }
+        return _media.value != null
     }
 
     /** Shared-link flow: choose a safe best format and start immediately; no sheet required. */
@@ -176,7 +231,18 @@ class HomeViewModel(
     fun consumeNotice() {
         _notice.value = null
     }
+
+    private companion object {
+        /** The dependency-free public-page adapter id (`HtmlMediaAdapter`). */
+        const val FAST_ADAPTER_ID = "page"
+    }
 }
+
+/** Which of the two passes reported, and what it found. */
+private data class Detection(
+    val isFast: Boolean,
+    val outcome: Outcome<MediaInfo>,
+)
 
 /** Best immediate choices for shared links, including mixed, image-only, and audio-only pages. */
 internal fun preferredDownloadFormats(info: MediaInfo): List<MediaFormat> {

@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,6 +65,10 @@ fun FloatingTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     /** True once content has scrolled; the bar tightens with spring motion. */
     scrolled: Boolean = false,
+    /** Site colour for the browser; null keeps the M3 Expressive app surface. */
+    containerColor: Color? = null,
+    /** Contrasting text/icons on the site colour. */
+    onContainerColor: Color? = null,
 ) {
     // The status-bar strip stays transparent: content keeps scrolling underneath
     // it, with no opaque band, while the bar itself floats below. On scroll the
@@ -94,8 +99,8 @@ fun FloatingTopBar(
                 .fillMaxWidth()
                 .padding(horizontal = horizontalMargin, vertical = verticalMargin),
             shape = RoundedCornerShape(cornerRadius),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            color = containerColor ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            contentColor = onContainerColor ?: MaterialTheme.colorScheme.onSurface,
             tonalElevation = 4.dp,
             shadowElevation = 4.dp,
         ) {
