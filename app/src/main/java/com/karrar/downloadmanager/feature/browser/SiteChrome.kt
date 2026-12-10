@@ -51,6 +51,13 @@ fun relativeLuminance(argb: Int): Double {
 }
 
 /**
+ * Icon colour flips where black icons start to win the contrast race:
+ * (L + 0.05)² > 0.0525, i.e. L > ~0.179. A fixed 0.5 would put white icons on
+ * mid-tone pinks and blues at ~3:1 contrast; the crossover keeps them readable.
+ */
+private const val ICON_CONTRAST_THRESHOLD = 0.179
+
+/**
  * Resolves the three values the page reports. `theme` is `<meta name="theme-color">`,
  * `top` is the solid colour actually painted under the status bar, `scheme` is the
  * page's `color-scheme` (or the OS preference). Returns null when nothing usable
@@ -63,7 +70,7 @@ fun resolveSiteChrome(theme: String?, top: String?, scheme: String?): SiteChrome
     if (bar != null) {
         return SiteChrome(
             barColor = bar,
-            lightStatusIcons = relativeLuminance(bar) > 0.5,
+            lightStatusIcons = relativeLuminance(bar) > ICON_CONTRAST_THRESHOLD,
         )
     }
     return when (scheme?.trim()?.lowercase()) {
@@ -146,6 +153,10 @@ const val SITE_CHROME_SCRIPT: String = """
   }
 
   function topColor() {
+    // Never trust an empty loading document: about:blank is white and would
+    // flash a white bar before the real page paints.
+    if (document.readyState === 'loading') return '';
+    if (!document.body || document.body.childElementCount === 0) return '';
     try {
       var el = document.elementFromPoint(8, 8);
       if (!el) return '';
@@ -176,9 +187,15 @@ const val SITE_CHROME_SCRIPT: String = """
 
   var last = '';
   window.__karrarChromeReport = function () {
+    var href = String(location.href || '');
+    if (href.indexOf('http') !== 0) return;
+    var ready = document.readyState !== 'loading';
     var theme = metaTheme() || '';
-    var top = topColor() || '';
-    var mode = scheme() || '';
+    // During the first moments of a load only the declared theme-color is
+    // trusted; the painted colour and the colour scheme are read after the
+    // document is ready, so the app theme stays in charge until then.
+    var top = ready ? (topColor() || '') : '';
+    var mode = ready ? (scheme() || '') : '';
     var payload = theme + '|' + top + '|' + mode;
     if (payload === last) return;
     last = payload;

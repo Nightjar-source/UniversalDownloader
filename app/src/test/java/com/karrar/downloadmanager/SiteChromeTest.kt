@@ -45,8 +45,10 @@ class SiteChromeTest {
     fun `luminance separates light and dark surfaces`() {
         assertTrue(relativeLuminance(0xFFFFFFFF.toInt()) > 0.5)
         assertFalse(relativeLuminance(0xFF000000.toInt()) > 0.5)
-        // Pink is a light surface and must get dark icons.
-        assertTrue(relativeLuminance(0xFFFF69B4.toInt()) > 0.5)
+        // Hot pink is mid-tone (~0.35), not "light": the crossover still puts
+        // dark icons there because black wins on contrast.
+        val pink = relativeLuminance(0xFFFF69B4.toInt())
+        assertTrue(pink in 0.2..0.5)
     }
 
     @Test
