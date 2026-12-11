@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -88,7 +87,10 @@ fun BrowserScreen(
     val notice by viewModel.notice.collectAsState()
 
     var currentUrl by remember(url) { mutableStateOf(url) }
-    var pageTitle by remember(url) { mutableStateOf<String?>(null) }
+    // Sniffing runs on a WebView worker thread: only plain volatile strings are
+    // read there, never WebView methods (which are main-thread only) and never
+    // Compose snapshot state.
+    val sniff = remember(url) { BrowserSniffState(url) }
     var pageProgress by remember { mutableIntStateOf(0) }
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val snackbar = remember { SnackbarHostState() }
@@ -172,10 +174,14 @@ fun BrowserScreen(
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     // The page sees the browser identity the destination expects
                     // (Chinese locale sites get a Chinese-speaking Chrome), not
-                    // the bare WebView agent sites usually downgrade.
-                    settings.userAgentString = RequestIdentities
+                    // the bare WebView agent sites usually downgrade. The same
+                    // string is kept outside the WebView so the interception
+                    // thread never calls a WebView method.
+                    val browserUserAgent = RequestIdentities
                         .browserForHost(runCatching { android.net.Uri.parse(url).host }.getOrNull())
                         .userAgent
+                    settings.userAgentString = browserUserAgent
+                    sniff.userAgent = browserUserAgent
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             pageProgress = 0
@@ -184,6 +190,8 @@ fun BrowserScreen(
                             siteChrome = null
                             if (url != null && url.startsWith("http")) {
                                 currentUrl = url
+                                sniff.pageUrl = url
+                                sniff.pageTitle = null
                                 viewModel.onPageStarted(url)
                             }
                         }
@@ -193,6 +201,9 @@ fun BrowserScreen(
                          * that request is the most reliable direct link — no
                          * signature or extractor needed. Returning null keeps the
                          * load untouched; the URL is only observed and offered.
+                         *
+                         * Runs on a WebView worker thread: only the volatile
+                         * snapshot is read here, never `view.settings`.
                          */
                         override fun shouldInterceptRequest(
                             view: WebView?,
@@ -203,9 +214,9 @@ fun BrowserScreen(
                                 viewModel.onMediaRequest(
                                     rawUrl = req.url.toString(),
                                     mimeType = null,
-                                    pageUrl = currentUrl,
-                                    pageTitle = pageTitle,
-                                    userAgent = view?.settings?.userAgentString.orEmpty(),
+                                    pageUrl = sniff.pageUrl,
+                                    pageTitle = sniff.pageTitle,
+                                    userAgent = sniff.userAgent,
                                 )
                             }
                             return null
@@ -221,6 +232,7 @@ fun BrowserScreen(
                             pageProgress = 100
                             val target = finishedUrl ?: currentUrl
                             currentUrl = target
+                            sniff.pageUrl = target
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
                             CookieManager.getInstance().flush()
                             viewModel.onPageFinished(target)
@@ -236,6 +248,8 @@ fun BrowserScreen(
                             if (pageProgress < 100) return
                             if (target == currentUrl) return
                             currentUrl = target
+                            sniff.pageUrl = target
+                            sniff.pageTitle = null
                             siteChrome = null
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
                             viewModel.onSpaUrlChanged(target)
@@ -247,7 +261,7 @@ fun BrowserScreen(
                         }
 
                         override fun onReceivedTitle(view: WebView?, title: String?) {
-                            pageTitle = title?.takeIf { it.isNotBlank() }
+                            sniff.pageTitle = title?.takeIf { it.isNotBlank() }
                         }
                     }
                     // The bridge only receives three short strings (theme/top/scheme),
@@ -343,14 +357,13 @@ fun BrowserScreen(
 
         AnimatedVisibility(
             visible = detecting && media == null,
-            enter = LiquidMotion.sheetEnter(),
-            exit = LiquidMotion.sheetExit(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = LiquidMotion.popEnter(),
+            exit = LiquidMotion.popExit(),
+            modifier = Modifier.align(Alignment.Center),
         ) {
             FetchingSheet(
                 title = stringResource(R.string.fetching_formats_title),
                 subtitle = stringResource(R.string.fetching_formats_subtitle),
-                modifier = Modifier.fillMaxHeight(0.25f),
             )
         }
 
@@ -446,4 +459,14 @@ private fun FloatingNotice(
             )
         }
     }
+}
+
+/**
+ * Main-thread writes, worker-thread reads: the WebView interception thread gets
+ * plain volatile strings instead of WebView objects or Compose snapshot state.
+ */
+private class BrowserSniffState(initialUrl: String) {
+    @Volatile var pageUrl: String = initialUrl
+    @Volatile var pageTitle: String? = null
+    @Volatile var userAgent: String = ""
 }

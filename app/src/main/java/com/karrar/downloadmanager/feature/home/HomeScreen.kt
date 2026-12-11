@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -396,14 +395,13 @@ fun HomeScreen(
 
         AnimatedVisibility(
             visible = loading,
-            enter = LiquidMotion.sheetEnter(),
-            exit = LiquidMotion.sheetExit(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = LiquidMotion.popEnter(),
+            exit = LiquidMotion.popExit(),
+            modifier = Modifier.align(Alignment.Center),
         ) {
             FetchingSheet(
                 title = stringResource(R.string.fetching_formats_title),
                 subtitle = stringResource(R.string.fetching_formats_subtitle),
-                modifier = Modifier.fillMaxHeight(0.25f),
             )
         }
 

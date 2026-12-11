@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -42,10 +43,11 @@ import com.karrar.downloadmanager.R
  * The one "we are fetching the formats" surface, shared by the Home screen, the
  * in-app browser and the share overlay.
  *
- * It is a bottom sheet by design: the caller pins it to the bottom and gives it
- * a quarter of the screen. Inside, the app mark orbits inside a luminous
- * gradient ring and fills its circle completely, so no transparent corner is
- * ever visible.
+ * It is a centred floating card, never a bottom sheet: the app shell paints the
+ * bottom navigation bar above the screens, so a bottom-pinned surface would sit
+ * underneath it. Centring keeps the card clear of both navigation bars on every
+ * window size. Inside, the app mark orbits inside a luminous gradient ring and
+ * fills its circle completely, so no transparent corner is ever visible.
  */
 @Composable
 fun FetchingSheet(
@@ -55,13 +57,12 @@ fun FetchingSheet(
     icon: Painter? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    // The app shell paints the bottom bar above the screens, so this sheet must
-    // clear both the system navigation inset and that floating bar. A rail
-    // window reports zero bar height and keeps only the system inset.
-    val bottomInset = maxOf(systemBottomInset(), LocalBottomChromeInset.current)
     Surface(
-        modifier = modifier.fillMaxWidth().padding(bottom = bottomInset),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        modifier = modifier
+            .padding(horizontal = 24.dp)
+            .widthIn(max = 420.dp)
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 3.dp,
         shadowElevation = 12.dp,

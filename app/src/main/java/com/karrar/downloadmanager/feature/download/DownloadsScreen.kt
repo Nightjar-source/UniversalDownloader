@@ -133,14 +133,13 @@ fun DownloadsScreen(
 
         AnimatedVisibility(
             visible = redownloadLoading,
-            enter = LiquidMotion.sheetEnter(),
-            exit = LiquidMotion.sheetExit(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = LiquidMotion.popEnter(),
+            exit = LiquidMotion.popExit(),
+            modifier = Modifier.align(Alignment.Center),
         ) {
             FetchingSheet(
                 title = stringResource(R.string.fetching_formats_title),
                 subtitle = stringResource(R.string.fetching_formats_subtitle),
-                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

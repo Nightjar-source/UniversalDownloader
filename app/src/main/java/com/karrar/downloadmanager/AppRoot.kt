@@ -54,11 +54,9 @@ import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,8 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -78,7 +74,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.karrar.downloadmanager.core.designsystem.LayoutPane
-import com.karrar.downloadmanager.core.designsystem.LocalBottomChromeInset
 import com.karrar.downloadmanager.core.designsystem.NavigationMode
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
@@ -145,13 +140,6 @@ fun AppRoot(
     // player leaves full-screen or the user returns to a tab.
     val showNavigation = !isDetailRoute && !playerFullscreen
 
-    // Height of the floating bottom bar, measured once per configuration. It is
-    // published to every screen so bottom sheets stop sliding under the bar;
-    // rail layouts report zero and leave only the system inset.
-    var bottomBarHeight by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
-    val bottomChromeInset = if (!usesRail && showNavigation) bottomBarHeight else 0.dp
-
     val onBack: () -> Unit = { container.mainViewModel.popBack() }
 
     // Navigation 3: one typed entry per destination. Back handling, per-entry
@@ -199,7 +187,6 @@ fun AppRoot(
         }
     }
 
-    CompositionLocalProvider(LocalBottomChromeInset provides bottomChromeInset) {
     Row(modifier.fillMaxSize()) {
         if (usesRail && showNavigation) {
             when (navigationMode) {
@@ -278,10 +265,7 @@ fun AppRoot(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .onSizeChanged { size ->
-                            bottomBarHeight = with(density) { size.height.toDp() }
-                        },
+                        .fillMaxWidth(),
                 ) {
                     AnimatedHideOnIme(visible = !imeVisible) {
                         BottomBarNavigator(targets, currentRoute, container.mainViewModel)
@@ -289,7 +273,6 @@ fun AppRoot(
                 }
             }
         }
-    }
     }
 
     if (showPlatforms) {

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -205,14 +204,14 @@ private fun ShareOverlayCard(
     onClose: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
-        // Same quarter-screen fetching sheet as Home and the browser: one look
-        // for "we are reading the link", wherever the request started. It rises
-        // and settles with the shared liquid springs, and cross-fades into the
-        // result card instead of being swapped in one frame.
+        // The same centred fetching card as Home and the browser: one look for
+        // "we are reading the link", wherever the request started. It grows out
+        // of its own centre with the shared liquid springs, and cross-fades into
+        // the result card instead of being swapped in one frame.
         AnimatedVisibility(
             visible = phase == SharePhase.WORKING,
-            enter = LiquidMotion.sheetEnter(),
-            exit = LiquidMotion.sheetExit(),
+            enter = LiquidMotion.popEnter(),
+            exit = LiquidMotion.popExit(),
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -220,9 +219,7 @@ private fun ShareOverlayCard(
                     title = stringResource(R.string.fetching_formats_title),
                     subtitle = stringResource(R.string.fetching_formats_subtitle),
                     icon = icon,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxHeight(0.25f),
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
         }

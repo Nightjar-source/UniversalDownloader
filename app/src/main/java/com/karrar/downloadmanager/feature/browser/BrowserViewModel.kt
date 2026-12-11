@@ -76,7 +76,10 @@ class BrowserViewModel(
             _error.value = null
             // Keep an already-sniffed direct link visible while the extractor
             // runs; a failed extraction must not remove a real media URL.
-            _media.value = sniffed?.takeIf { it.sourceUrl == url }
+            val sniffedHere = synchronized(this@BrowserViewModel) {
+                sniffed?.takeIf { it.sourceUrl == url }
+            }
+            _media.value = sniffedHere
             _sheetOpen.value = false
             try {
                 coroutineScope {
@@ -138,6 +141,7 @@ class BrowserViewModel(
      * The WebView started loading a different page: sniffed media from the old
      * page is irrelevant and must not leak into the new one.
      */
+    @Synchronized
     fun onPageStarted(url: String) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
         if (sniffed?.sourceUrl != null && sniffed?.sourceUrl != url) {
@@ -151,6 +155,7 @@ class BrowserViewModel(
      * Only whole media files pass the sniffer; fragments and images return
      * null and are always left to the WebView.
      */
+    @Synchronized
     fun onMediaRequest(
         rawUrl: String,
         mimeType: String?,
