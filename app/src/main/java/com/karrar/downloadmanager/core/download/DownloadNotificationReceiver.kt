@@ -20,7 +20,7 @@ class DownloadNotificationReceiver : BroadcastReceiver() {
                 DownloadService.ACTION_PAUSE -> if (id >= 0L) manager.pause(id)
                 DownloadService.ACTION_RESUME -> if (id >= 0L) manager.resume(id)
                 DownloadService.ACTION_CANCEL,
-                DownloadService.ACTION_STOP -> if (id >= 0L) manager.stop(id)
+                DownloadService.ACTION_STOP -> if (id >= 0L) manager.cancel(id)
                 DownloadService.ACTION_RETRY -> if (id >= 0L) manager.retry(id)
                 DownloadService.ACTION_DISMISS -> if (id >= 0L) manager.dismiss(id)
                 DownloadService.ACTION_PAUSE_ALL -> manager.pauseAll()

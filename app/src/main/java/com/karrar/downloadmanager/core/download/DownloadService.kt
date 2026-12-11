@@ -170,11 +170,9 @@ class DownloadService : Service() {
                     context.getString(R.string.notification_cancel),
                     actionPendingIntent(context, ACTION_CANCEL, downloadId, 2),
                 )
-                .addAction(
-                    R.drawable.ic_stat_notify,
-                    context.getString(R.string.notification_stop),
-                    actionPendingIntent(context, ACTION_STOP, downloadId, 3),
-                )
+                // "Cancel" and "Stop" were the same call. One cancel action is
+                // enough; the receiver still understands the old STOP intent so
+                // notifications posted by an older build keep working.
                 .addAction(
                     R.drawable.ic_stat_notify,
                     context.getString(R.string.notification_dismiss),
@@ -361,11 +359,6 @@ class DownloadService : Service() {
                     R.drawable.ic_stat_notify,
                     context.getString(R.string.notification_cancel_all),
                     actionPendingIntent(context, ACTION_CANCEL_ALL, null, 13),
-                )
-                .addAction(
-                    R.drawable.ic_stat_notify,
-                    context.getString(R.string.notification_stop_all),
-                    actionPendingIntent(context, ACTION_STOP_ALL, null, 14),
                 )
                 .addAction(
                     R.drawable.ic_stat_notify,
