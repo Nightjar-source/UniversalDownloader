@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,7 +85,7 @@ fun DownloadsScreen(
     val message by viewModel.message.collectAsState()
     val redownloadLoading by viewModel.redownloadLoading.collectAsState()
     val redownloadMedia by viewModel.redownloadMedia.collectAsState()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     // Resolve the string during composition so lint (and the running activity)
     // get a configuration-aware value instead of a stale context lookup.
     val messageText = message?.let { stringResource(it) }
@@ -106,7 +107,7 @@ fun DownloadsScreen(
     // already-cancelled row and leave the file untouched. One dialog owns both
     // actions, above every row.
     var pendingAction by remember { mutableStateOf<DownloadAction?>(null) }
-    val noticeFromResource: (Int) -> Unit = { res -> localNotice = context.getString(res) }
+    val noticeFromResource: (Int) -> Unit = { res -> localNotice = resources.getString(res) }
 
     Box(Modifier.fillMaxSize()) {
         if (items.isEmpty()) {

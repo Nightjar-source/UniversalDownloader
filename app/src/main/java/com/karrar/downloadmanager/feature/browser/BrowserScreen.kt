@@ -9,9 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,16 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -150,10 +145,17 @@ fun BrowserScreen(
     LaunchedEffect(errorMessage) {
         if (errorMessage.isNotBlank() && media == null) errorNotice = errorMessage
     }
+    val foundText = stringResource(R.string.browser_media_found)
     AppNoticeBar(
-        message = noticeText ?: errorNotice,
+        message = noticeText
+            ?: errorNotice
+            ?: foundText.takeIf { foundToastVisible },
         onDismiss = {
-            if (noticeText != null) viewModel.consumeNotice() else errorNotice = null
+            when {
+                noticeText != null -> viewModel.consumeNotice()
+                errorNotice != null -> errorNotice = null
+                else -> foundToastVisible = false
+            }
         },
     )
 
@@ -338,24 +340,8 @@ fun BrowserScreen(
             onContainerColor = if (siteBar != null) siteOnBar else null,
         )
 
-        // The transient "media found" toast only. Detection itself is the
-        // bottom-quarter fetching sheet, so the two never fight for the same
-        // corner and the download button is never covered.
-        val toastVisible = foundToastVisible
-        AnimatedVisibility(
-            visible = toastVisible,
-            enter = LiquidMotion.noticeEnter(),
-            exit = LiquidMotion.noticeExit(),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 76.dp, start = 16.dp, end = 16.dp),
-        ) {
-            FloatingNotice(
-                text = stringResource(R.string.browser_media_found),
-                showSpinner = false,
-            )
-        }
+        // "Media found" is shown in the shared top bar (AppNoticeBar) so it sits
+        // above the format sheet instead of behind it.
 
         AnimatedVisibility(
             visible = detecting && media == null,
@@ -412,46 +398,6 @@ fun BrowserScreen(
                 viewModel.downloadAll(formats)
             },
         )
-    }
-}
-
-/** Compact translucent toast pill used for transient browser status messages. */
-@Composable
-private fun FloatingNotice(
-    text: String,
-    showSpinner: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        tonalElevation = 6.dp,
-        shadowElevation = 10.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (showSpinner) {
-                LoadingIndicator(modifier = Modifier.size(18.dp))
-            } else {
-                Icon(
-                    Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 
