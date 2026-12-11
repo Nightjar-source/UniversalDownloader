@@ -35,7 +35,7 @@ See `docs/BUILD_AND_RELEASE.md` for the required secrets. The release job fails 
 
 ## Status
 
-All builds run on **GitHub Actions** (never locally). `Android CI` runs unit tests, lint, debug assembly, R8 minify and a **signed per-ABI release build**. CI is green; the latest published release is **`v1.7.4`** (signed `app-arm64-v8a-release.apk` + `app-armeabi-v7a-release.apk`) with the CI run id and artifact checks recorded in the release notes. See `docs/BUILD_AND_RELEASE.md`.
+All builds run on **GitHub Actions** (never locally). `Android CI` runs unit tests, lint, debug assembly, R8 minify and a **signed per-ABI release build**. CI is green; the latest published release is **`v1.7.5`** (signed `app-arm64-v8a-release.apk` + `app-armeabi-v7a-release.apk`) with the CI run id and artifact checks recorded in the release notes. See `docs/BUILD_AND_RELEASE.md`.
 
 No platform is `VERIFIED`: no physical-device, per-platform permitted test is recorded. The bundled yt-dlp engine is `EXPERIMENTAL`, and its runtime was verified once on an x86_64 emulator in CI (run `46827080804`).
 
