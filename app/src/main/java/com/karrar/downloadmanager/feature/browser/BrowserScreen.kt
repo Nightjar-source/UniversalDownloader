@@ -88,6 +88,7 @@ fun BrowserScreen(
     val notice by viewModel.notice.collectAsState()
 
     var currentUrl by remember(url) { mutableStateOf(url) }
+    var pageTitle by remember(url) { mutableStateOf<String?>(null) }
     var pageProgress by remember { mutableIntStateOf(0) }
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val snackbar = remember { SnackbarHostState() }
@@ -181,7 +182,33 @@ fun BrowserScreen(
                             // A new page starts on the app's M3 Expressive bars
                             // again; only that page's own colour may tint it.
                             siteChrome = null
-                            if (url != null && url.startsWith("http")) currentUrl = url
+                            if (url != null && url.startsWith("http")) {
+                                currentUrl = url
+                                viewModel.onPageStarted(url)
+                            }
+                        }
+
+                        /**
+                         * The page's own player requests the real media file, so
+                         * that request is the most reliable direct link — no
+                         * signature or extractor needed. Returning null keeps the
+                         * load untouched; the URL is only observed and offered.
+                         */
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                        ): android.webkit.WebResourceResponse? {
+                            val req = request ?: return null
+                            if (!req.isForMainFrame && req.method == "GET") {
+                                viewModel.onMediaRequest(
+                                    rawUrl = req.url.toString(),
+                                    mimeType = null,
+                                    pageUrl = currentUrl,
+                                    pageTitle = pageTitle,
+                                    userAgent = view?.settings?.userAgentString.orEmpty(),
+                                )
+                            }
+                            return null
                         }
 
                         override fun onPageCommitVisible(view: WebView?, url: String?) {
@@ -217,6 +244,10 @@ fun BrowserScreen(
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
                             pageProgress = newProgress
+                        }
+
+                        override fun onReceivedTitle(view: WebView?, title: String?) {
+                            pageTitle = title?.takeIf { it.isNotBlank() }
                         }
                     }
                     // The bridge only receives three short strings (theme/top/scheme),

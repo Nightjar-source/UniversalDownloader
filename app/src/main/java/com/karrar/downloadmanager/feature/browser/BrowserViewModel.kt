@@ -55,6 +55,14 @@ class BrowserViewModel(
     private var job: Job? = null
     private var spaJob: Job? = null
 
+    /**
+     * Media the WebView itself requested for the current page. The page's own
+     * player already carries the signed direct URL, which is the only way to
+     * reach sites whose public API refuses unsigned clients (Douyin).
+     */
+    private var sniffed: MediaInfo? = null
+    private val sniffedUrls = LinkedHashSet<String>()
+
     /** Set when the user taps download: open the picker as soon as media lands. */
     private var openWhenReady = false
 
@@ -66,7 +74,9 @@ class BrowserViewModel(
         job = scope.launch {
             _detecting.value = true
             _error.value = null
-            _media.value = null
+            // Keep an already-sniffed direct link visible while the extractor
+            // runs; a failed extraction must not remove a real media URL.
+            _media.value = sniffed?.takeIf { it.sourceUrl == url }
             _sheetOpen.value = false
             try {
                 coroutineScope {
@@ -122,6 +132,50 @@ class BrowserViewModel(
                 if (openWhenReady && _media.value == null) openWhenReady = false
             }
         }
+    }
+
+    /**
+     * The WebView started loading a different page: sniffed media from the old
+     * page is irrelevant and must not leak into the new one.
+     */
+    fun onPageStarted(url: String) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        if (sniffed?.sourceUrl != null && sniffed?.sourceUrl != url) {
+            sniffed = null
+            sniffedUrls.clear()
+        }
+    }
+
+    /**
+     * Called from `shouldInterceptRequest` for every resource the page loads.
+     * Only whole media files pass the sniffer; fragments and images return
+     * null and are always left to the WebView.
+     */
+    fun onMediaRequest(
+        rawUrl: String,
+        mimeType: String?,
+        pageUrl: String,
+        pageTitle: String?,
+        userAgent: String,
+    ) {
+        val info = BrowserMediaSniffer.sniff(
+            rawUrl = rawUrl,
+            mimeType = mimeType,
+            pageUrl = pageUrl,
+            pageTitle = pageTitle,
+            userAgent = userAgent,
+        ) ?: return
+        val format = info.formats.firstOrNull() ?: return
+        if (!sniffedUrls.add(format.directUrl)) return
+
+        val base = sniffed?.takeIf { it.sourceUrl == info.sourceUrl }
+        val merged = info.copy(
+            formats = (base?.formats.orEmpty() + format).distinctBy { it.directUrl },
+        )
+        sniffed = merged
+        // Instant result: the browser shows the direct download as soon as the
+        // page requests it, without waiting for a slow (or blocked) extractor.
+        if (_media.value == null) _media.value = merged
     }
 
     /**
