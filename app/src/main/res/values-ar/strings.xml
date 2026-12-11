@@ -216,4 +216,18 @@
     <string name="proxy_status_loading">جاري جلب قائمة البروكسيات المجانية…</string>
     <string name="proxy_status_failed">تعذر جلب القائمة. التنزيل يبقى على الاتصال المباشر.</string>
     <string name="proxy_status_count">%1$d بروكسي جاهز</string>
+
+    <!-- Browser history + privacy -->
+    <string name="browser_history">سجل الروابط</string>
+    <string name="browser_history_empty">لا توجد روابط محفوظة بعد. الصفحات التي تزورها تُسجَّل؛ ولا يُحذف شيء تلقائيًا.</string>
+    <string name="history_show_all">عرض الكل</string>
+    <string name="history_clear_one">إزالة من السجل</string>
+    <string name="home_recent_links">آخر الروابط</string>
+    <string name="settings_browser_privacy">المتصفح والخصوصية</string>
+    <string name="clear_browser_data">حذف سجل المتصفح وكل تسجيلات الدخول</string>
+    <string name="clear_browser_data_desc">يحذف نهائيًا الروابط المحفوظة والكوكيز وتسجيلات الدخول وتخزين المواقع وبيانات النماذج والكاش. الملفات المنزّلة لا تتأثر.</string>
+    <string name="clear_browser_data_confirm_title">حذف السجل وتسجيلات الدخول؟</string>
+    <string name="clear_browser_data_confirm_text">سيُحذف نهائيًا كل الروابط المحفوظة والكوكيز وتسجيلات الدخول وتخزين المواقع وبيانات النماذج والكاش. ستطلب منك المواقع تسجيل الدخول مجددًا. الملفات المنزّلة في Downloads/KarrarTubeDownload تبقى على الهاتف.</string>
+    <string name="clear_browser_data_confirm">حذف الكل</string>
+    <string name="clear_browser_data_done">تم حذف سجل المتصفح وكل تسجيلات الدخول.</string>
 </resources>

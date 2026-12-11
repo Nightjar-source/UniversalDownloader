@@ -2,7 +2,6 @@
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -38,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.AppTheme
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 class ShareOverlayActivity : ComponentActivity() {
     private var sharedInfo by mutableStateOf<MediaInfo?>(null)
     private var phase by mutableStateOf(SharePhase.WORKING)
+    private var notice by mutableStateOf<String?>(null)
     private var failure: AppError? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,8 +72,14 @@ class ShareOverlayActivity : ComponentActivity() {
 
         if (url == null) {
             phase = SharePhase.NO_LINK
-            Toast.makeText(this, R.string.share_overlay_no_link, Toast.LENGTH_SHORT).show()
-            finish()
+            setContent {
+                AppTheme(settings = container.settingsRepository.settings) {
+                    AppNoticeBar(
+                        message = getString(R.string.share_overlay_no_link),
+                        onDismiss = { finish() },
+                    )
+                }
+            }
             return
         }
 
@@ -98,6 +105,7 @@ class ShareOverlayActivity : ComponentActivity() {
                         onClose = { finish() },
                     )
                 }
+                AppNoticeBar(message = notice, onDismiss = { notice = null })
             }
         }
 
@@ -136,25 +144,17 @@ class ShareOverlayActivity : ComponentActivity() {
         formats: List<MediaFormat>,
     ) {
         if (formats.isEmpty()) {
-            Toast.makeText(this, R.string.no_formats, Toast.LENGTH_SHORT).show()
+            notice = getString(R.string.no_formats)
             return
         }
         lifecycleScope.launch {
             when (val outcome = container.downloadManager.enqueueAll(info, formats)) {
                 is Outcome.Success -> {
-                    Toast.makeText(
-                        this@ShareOverlayActivity,
-                        R.string.share_overlay_working,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    finish()
+                    // Show our in-app notice; the user dismisses to close.
+                    notice = getString(R.string.share_overlay_working)
                 }
                 is Outcome.Failure -> {
-                    Toast.makeText(
-                        this@ShareOverlayActivity,
-                        errorText(outcome.error),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    notice = errorText(outcome.error)
                 }
             }
         }

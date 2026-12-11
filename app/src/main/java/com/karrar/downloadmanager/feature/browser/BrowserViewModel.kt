@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.download.DownloadManager
 import com.karrar.downloadmanager.core.download.LinkAnalyzer
+import com.karrar.downloadmanager.core.history.BrowserHistoryRepository
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -33,6 +34,7 @@ class BrowserViewModel(
     private val analyzer: LinkAnalyzer,
     private val manager: DownloadManager,
     private val scope: CoroutineScope,
+    private val historyRepository: BrowserHistoryRepository,
 ) : ViewModel() {
 
     private val _media = MutableStateFlow<MediaInfo?>(null)
@@ -66,8 +68,20 @@ class BrowserViewModel(
     /** Set when the user taps download: open the picker as soon as media lands. */
     private var openWhenReady = false
 
-    fun onPageFinished(url: String) {
+    /** Browser user-agent for CDN parity. */
+    @Volatile
+    var browserUserAgent: String? = null
+
+    /** Permanent link history; only the user deletes entries. */
+    val historyEntries = historyRepository.history
+
+    fun removeHistoryEntry(url: String) = scope.launch { historyRepository.remove(url) }
+
+    fun onPageFinished(url: String, title: String? = null) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        // Record every finished page once. Repeat calls for the same URL only
+        // refresh ordering; nothing is ever expired or removed automatically.
+        scope.launch { historyRepository.record(url, title.orEmpty()) }
         if (url == lastUrl) return
         lastUrl = url
         job?.cancel()
@@ -272,7 +286,11 @@ class BrowserViewModel(
         val info = _media.value ?: return
         scope.launch {
             try {
-                when (val result = manager.enqueue(info, format)) {
+                val agent = browserUserAgent?.takeIf { it.isNotBlank() }
+                val enriched = if (agent != null &&
+                    format.headers.keys.none { it.equals("User-Agent", ignoreCase = true) }
+                ) format.copy(headers = format.headers + ("User-Agent" to agent)) else format
+                when (val result = manager.enqueue(info, enriched)) {
                     is Outcome.Success -> {
                         _notice.value = R.string.download_added
                         _sheetOpen.value = false
@@ -292,9 +310,14 @@ class BrowserViewModel(
     fun downloadAll(formats: List<MediaFormat>, confirmationMessage: Int = R.string.download_added) {
         val info = _media.value ?: return
         if (formats.isEmpty()) return
+        val agent = browserUserAgent?.takeIf { it.isNotBlank() }
+        val enriched = if (agent == null) formats else formats.map { format ->
+            if (format.headers.keys.any { it.equals("User-Agent", ignoreCase = true) }) format
+            else format.copy(headers = format.headers + ("User-Agent" to agent))
+        }
         scope.launch {
             try {
-                when (val result = manager.enqueueAll(info, formats)) {
+                when (val result = manager.enqueueAll(info, enriched)) {
                     is Outcome.Success -> {
                         _notice.value = confirmationMessage
                         _sheetOpen.value = false

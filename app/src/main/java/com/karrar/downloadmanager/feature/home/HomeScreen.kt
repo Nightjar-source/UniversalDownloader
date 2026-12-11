@@ -2,6 +2,7 @@ package com.karrar.downloadmanager.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +87,8 @@ fun HomeScreen(
     val error by viewModel.error.collectAsState()
     val notice by viewModel.notice.collectAsState()
     val sheetOpen by viewModel.sheetOpen.collectAsState()
+    val history by viewModel.historyEntries.collectAsState(initial = emptyList())
+    var historyOpen by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val grouped = remember(media) { media?.let { FormatClassifier.group(it.formats) } }
 
@@ -258,6 +263,63 @@ fun HomeScreen(
                 }
             }
 
+            item(key = "recent-history") {
+                val recent = history.take(5)
+                if (recent.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                    ) {
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(R.string.home_recent_links),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { historyOpen = true }) {
+                                    Text(stringResource(R.string.history_show_all))
+                                }
+                            }
+                            recent.forEach { entry ->
+                                val domain = runCatching { android.net.Uri.parse(entry.url).host }.getOrNull().orEmpty()
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenBrowser(entry.url) }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            entry.title.ifBlank { domain.ifBlank { entry.url } },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (domain.isNotBlank()) {
+                                            Text(
+                                                domain,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "media-result") {
                 // Result card rises like a sheet instead of appearing in one
                 // frame: same liquid spring family as the fetching sheet.
@@ -421,6 +483,17 @@ fun HomeScreen(
             scrolled = topBarScrolled,
         )
 
+        if (historyOpen) {
+            com.karrar.downloadmanager.feature.browser.BrowserHistorySheet(
+                entries = history,
+                onOpen = { target ->
+                    historyOpen = false
+                    onOpenBrowser(target)
+                },
+                onRemove = viewModel::removeHistoryEntry,
+                onDismiss = { historyOpen = false },
+            )
+        }
     }
 
     if (sheetOpen && media != null) {

@@ -3,7 +3,7 @@
 agp = "9.1.0"
 kotlin = "2.4.20"
 compose-multiplatform = "1.13.0-rc01"
-compose-bom = "2026.11.01"
+compose-bom = "2026.12.00"
 material3 = "1.5.0"
 compileSdk = "37"
 minSdk = "24"

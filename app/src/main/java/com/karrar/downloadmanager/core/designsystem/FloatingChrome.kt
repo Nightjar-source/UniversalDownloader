@@ -72,22 +72,19 @@ fun FloatingTopBar(
 ) {
     // The status-bar strip stays transparent: content keeps scrolling underneath
     // it, with no opaque band, while the bar itself floats below. On scroll the
-    // bar tightens + rounds itself with spring physics instead of jumping.
+    // bar tightens + rounds itself with spring physics. **No layout values are
+    // animated** (margins/size would remeasure every frame); only the drawn
+    // corner radius + shadow change, which cannot relayout children.
     val springSpec = spring<Dp>(dampingRatio = MotionTokens.PressDampingRatio, stiffness = MotionTokens.PressStiffness)
-    val horizontalMargin by animateDpAsState(
-        targetValue = if (scrolled) 4.dp else 12.dp,
-        animationSpec = springSpec,
-        label = "top-bar-margin",
-    )
-    val verticalMargin by animateDpAsState(
-        targetValue = if (scrolled) 4.dp else 8.dp,
-        animationSpec = springSpec,
-        label = "top-bar-vertical",
-    )
     val cornerRadius by animateDpAsState(
         targetValue = if (scrolled) 18.dp else 28.dp,
         animationSpec = springSpec,
         label = "top-bar-shape",
+    )
+    val shadowElevation by animateDpAsState(
+        targetValue = if (scrolled) 6.dp else 4.dp,
+        animationSpec = springSpec,
+        label = "top-bar-shadow",
     )
     Column(
         modifier = modifier
@@ -97,12 +94,12 @@ fun FloatingTopBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalMargin, vertical = verticalMargin),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             shape = RoundedCornerShape(cornerRadius),
             color = containerColor ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             contentColor = onContainerColor ?: MaterialTheme.colorScheme.onSurface,
             tonalElevation = 4.dp,
-            shadowElevation = 4.dp,
+            shadowElevation = shadowElevation,
         ) {
             Row(
                 modifier = Modifier

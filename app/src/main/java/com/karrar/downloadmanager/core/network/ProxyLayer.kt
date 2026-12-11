@@ -27,22 +27,17 @@ data class ProxyEndpoint(
  *
  * It is deliberately a singleton read by [DynamicProxySelector]: the OkHttp
  * client is built once, but the list can be replaced at any moment without
- * rebuilding it. Direct is always the last route, so a dead free proxy can slow
- * a request down but can never make it impossible.
+ * rebuilding it. Direct is always the last route, so a dead free proxy can
+ * slow a request down but can never make it impossible.
+ *
+ * **Proxies are used only while the user's switch is on.** There is no
+ * automatic mode: nothing in this app may flip a request onto a proxy, and
+ * nothing may fetch, load or inject a proxy list while [enabled] is false.
  */
 object ProxyDirectory {
 
     @Volatile
     private var enabled: Boolean = false
-
-    /**
-     * Set automatically when a destination answers 403/406/429 or times out.
-     * It is deliberately separate from the user's setting: the fallback must
-     * work even when the switch is off, because the switch is an explicit
-     * preference, not a prerequisite for reaching a blocked site.
-     */
-    @Volatile
-    private var auto: Boolean = false
 
     @Volatile
     private var country: String? = null
@@ -50,57 +45,12 @@ object ProxyDirectory {
     @Volatile
     private var generation: Int = 0
 
-    /** Invoked once when a block is detected, so the list can be fetched. */
-    @Volatile
-    var onAutoNeeded: (() -> Unit)? = null
-
     private val proxies = CopyOnWriteArrayList<ProxyEndpoint>()
 
-    /** True when the user asked for proxies or an automatic fallback is active. */
-    val isEnabled: Boolean get() = enabled || auto
-    val isAuto: Boolean get() = auto
+    /** True only when the user asked for proxies in Settings. */
+    val isEnabled: Boolean get() = enabled
     val currentCountry: String? get() = country
     val size: Int get() = proxies.size
-
-    /**
-     * Marks the current session as blocked and asks the repository for a fresh
-     * list. Returns true when a proxy is already listed and can carry the
-     * retry. Activation is idempotent, so repeated blocks never loop.
-     */
-    fun requestAuto(): Boolean {
-        if (!auto) {
-            auto = true
-            generation++
-        }
-        onAutoNeeded?.invoke()
-        return proxies.isNotEmpty()
-    }
-
-    /**
-     * Gives a just-blocked request a short chance to get a route. Waits on a
-     * background thread only, never on the main thread, and stops as soon as a
-     * list arrives; the request is retried once when it does.
-     */
-    fun awaitList(timeoutMs: Long): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (proxies.isEmpty() && System.currentTimeMillis() < deadline) {
-            try {
-                Thread.sleep(50L)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                break
-            }
-        }
-        return proxies.isNotEmpty()
-    }
-
-    /** Drops the automatic fallback, e.g. when the user wants direct only. */
-    fun clearAuto() {
-        if (auto) {
-            auto = false
-            generation++
-        }
-    }
 
     /** True when the settings changed in a way that needs a fresh list. */
     fun configure(enabled: Boolean, country: String?): Boolean {

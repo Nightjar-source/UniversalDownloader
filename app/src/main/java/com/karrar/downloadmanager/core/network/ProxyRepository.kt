@@ -56,25 +56,28 @@ class ProxyRepository(
         .build()
 
     init {
-        loadCache()
         _status.value = ProxyStatus(count = ProxyDirectory.size)
+        // Nothing is loaded, fetched or injected while the user switch is
+        // off. `sync()` does that work only when `proxyEnabled` is true.
     }
 
     /** Called whenever the stored setting changes. */
     fun sync(enabled: Boolean, country: String?) {
         val changed = ProxyDirectory.configure(enabled, country)
-        publish()
-        if (!enabled && !ProxyDirectory.isAuto) return
+        if (!enabled) {
+            // Switch off: stop any fetch, forget every route, drop the cache.
+            // The app returns to plain direct connections with nothing left.
+            job?.cancel()
+            job = null
+            ProxyDirectory.clear()
+            runCatching { if (cacheFile.isFile) cacheFile.delete() }
+            publish()
+            return
+        }
+        // Reuse a still-valid on-disk list before paying for a refresh.
+        if (!changed && ProxyDirectory.size == 0) loadCache()
         if (changed || ProxyDirectory.size == 0) refresh()
-    }
-
-    /**
-     * One quiet fetch at startup so the first blocked request has a list to
-     * retry through. It is a plain list download, not a background service, and
-     * the 12-hour cache keeps later starts free.
-     */
-    fun warmUp() {
-        if (ProxyDirectory.size == 0) refresh()
+        publish()
     }
 
     fun refresh() {

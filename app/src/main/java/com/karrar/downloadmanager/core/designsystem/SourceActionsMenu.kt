@@ -5,7 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
@@ -13,12 +13,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,11 +26,14 @@ import androidx.compose.ui.res.stringResource
 import com.karrar.downloadmanager.R
 
 /**
- * Per-card overflow menu shared by Library, Player, Home and Downloads.
+ * Per-card overflow menu shared by Library, Player, Home, Downloads, Browser
+ * and History. Built on [ExpressiveMenu]; every feedback message uses the
+ * shared [AppNoticeBar], never a system Toast or a Snackbar.
  *
  * Source actions are shown only when a real saved `sourceUrl` exists. Optional
  * callbacks add in-place format re-selection or app-only removal without
- * inventing actions for surfaces that cannot perform them.
+ * inventing actions for surfaces that cannot perform them. Destructive
+ * actions render last, in `error` color.
  */
 @Composable
 fun SourceActionsMenu(
@@ -45,9 +45,12 @@ fun SourceActionsMenu(
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
     val hasSource = !sourceUrl.isNullOrBlank()
+    val linkCopiedText = stringResource(R.string.link_copied)
+    val noSourceText = stringResource(R.string.no_source_link)
 
-    androidx.compose.foundation.layout.Box {
+    Box {
         IconButton(
             onClick = { expanded = true },
             shapes = IconButtonDefaults.shapes(),
@@ -57,47 +60,48 @@ fun SourceActionsMenu(
                 contentDescription = stringResource(R.string.download_actions),
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (hasSource) {
                 val url = sourceUrl.orEmpty()
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.open_source_link)) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.open_source_link),
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
                     onClick = {
                         expanded = false
-                        openSource(context, url)
+                        openSource(context, url) { notice = noSourceText }
                     },
                 )
                 if (onChangeFormat != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.change_format)) },
-                        leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                    ExpressiveMenuItem(
+                        text = stringResource(R.string.change_format),
+                        icon = Icons.Filled.Tune,
                         onClick = {
                             expanded = false
                             onChangeFormat()
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.copy_link)) },
-                    leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.copy_link),
+                    icon = Icons.Filled.ContentCopy,
                     onClick = {
                         expanded = false
                         copySource(context, url)
+                        notice = linkCopiedText
                     },
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.share_link)) },
-                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.share_link),
+                    icon = Icons.Filled.Share,
                     onClick = {
                         expanded = false
                         shareSource(context, url, title)
                     },
                 )
             } else if (onChangeFormat != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.change_format)) },
-                    leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.change_format),
+                    icon = Icons.Filled.Tune,
                     onClick = {
                         expanded = false
                         onChangeFormat()
@@ -105,41 +109,43 @@ fun SourceActionsMenu(
                 )
             }
             if (onRemoveFromApp != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.remove_from_app)) },
-                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.remove_from_app),
+                    icon = Icons.Filled.Delete,
                     onClick = {
                         expanded = false
                         onRemoveFromApp()
                     },
+                    destructive = true,
                 )
             }
             if (onRemoveFromPhone != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_delete_from_phone)) },
-                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.library_delete_from_phone),
+                    icon = Icons.Filled.Delete,
                     onClick = {
                         expanded = false
                         onRemoveFromPhone()
                     },
+                    destructive = true,
                 )
             }
         }
     }
+
+    AppNoticeBar(message = notice, onDismiss = { notice = null })
 }
 
-private fun openSource(context: Context, url: String) {
+private fun openSource(context: Context, url: String, onFailure: () -> Unit) {
     if (url.isBlank()) return
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-    runCatching { context.startActivity(intent) }
-        .onFailure { Toast.makeText(context, R.string.no_source_link, Toast.LENGTH_SHORT).show() }
+    runCatching { context.startActivity(intent) }.onFailure { onFailure() }
 }
 
 private fun copySource(context: Context, url: String) {
     if (url.isBlank()) return
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText("link", url))
-    Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
 }
 
 private fun shareSource(context: Context, url: String, title: String) {
@@ -151,4 +157,3 @@ private fun shareSource(context: Context, url: String, title: String) {
     }
     runCatching { context.startActivity(Intent.createChooser(send, null)) }
 }
-

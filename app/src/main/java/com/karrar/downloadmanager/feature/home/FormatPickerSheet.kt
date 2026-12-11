@@ -404,19 +404,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
     // inserting rows one frame at a time. This is the "liquid" part of the
     // picker: no snap, no height jump.
     item(key = "body-$titleRes") {
-        Box(
-            modifier = Modifier.animateItem(
-                placementSpec = spring(
-                    dampingRatio = MotionTokens.PageDampingRatio,
-                    stiffness = MotionTokens.LiquidStiffness,
-                ),
-            ),
+        // Body size animation lives ONLY in AnimatedVisibility; adding
+        // `animateItem` here would run a second spring on the same height and
+        // produce a jump. The header above keeps `animateItem` for placement.
+        AnimatedVisibility(
+            visible = expanded,
+            enter = LiquidMotion.accordionEnter(),
+            exit = LiquidMotion.accordionExit(),
         ) {
-            AnimatedVisibility(
-                visible = expanded,
-                enter = LiquidMotion.accordionEnter(),
-                exit = LiquidMotion.accordionExit(),
-            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     formats.forEach { format ->
                         FormatRow(
@@ -435,7 +430,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             }
         }
     }
-}
 
 /**
  * A small SnapTube-style preview per quality row: the item thumbnail for video,

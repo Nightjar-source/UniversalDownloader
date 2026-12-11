@@ -25,14 +25,12 @@ class ProxyLayerTest {
 
     @Before
     fun reset() {
-        ProxyDirectory.clearAuto()
         ProxyDirectory.configure(enabled = false, country = null)
         ProxyDirectory.clear()
     }
 
     @After
     fun tearDown() {
-        ProxyDirectory.clearAuto()
         ProxyDirectory.configure(enabled = false, country = null)
         ProxyDirectory.clear()
     }
@@ -100,35 +98,29 @@ class ProxyLayerTest {
     }
 
     @Test
-    fun `auto fallback offers a proxy even while the switch is off`() {
+    fun `a listed proxy is ignored while the switch is off`() {
         ProxyDirectory.configure(enabled = false, country = null)
         ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
         assertFalse(ProxyDirectory.isEnabled)
 
-        assertTrue("a listed proxy can carry the retry", ProxyDirectory.requestAuto())
-        assertTrue(ProxyDirectory.isEnabled)
         val routes = DynamicProxySelector().select(uri)
-        assertEquals(2, routes.size)
-        assertEquals(Proxy.Type.HTTP, routes.first().type())
-        assertEquals(Proxy.NO_PROXY, routes.last())
 
-        // Activating twice must not loop or change the route set.
-        assertTrue(ProxyDirectory.requestAuto())
-        assertEquals(2, DynamicProxySelector().select(uri).size)
+        assertEquals(listOf(Proxy.NO_PROXY), routes)
+        assertTrue(ProxyDirectory.pick(1).isEmpty())
     }
 
     @Test
-    fun `a first block waits for the list and then retries`() {
+    fun `nothing can activate proxies without the user switch`() {
         ProxyDirectory.configure(enabled = false, country = null)
-        val started = System.currentTimeMillis()
-        assertFalse("nothing to retry with yet", ProxyDirectory.requestAuto())
-        assertTrue(ProxyDirectory.isAuto)
-        assertFalse("an empty list never becomes a route", ProxyDirectory.awaitList(150))
+        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
+
+        // Blocks, timeouts and empty lists cannot flip a request onto a proxy;
+        // only configure(enabled = true, ...) can, which only Settings calls.
+        ProxyDirectory.configure(enabled = false, country = null)
+        assertEquals(listOf(Proxy.NO_PROXY), DynamicProxySelector().select(uri))
 
         ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
-        assertTrue(ProxyDirectory.awaitList(0))
-        assertEquals(2, DynamicProxySelector().select(uri).size)
-        assertTrue(System.currentTimeMillis() - started < 5_000)
+        assertEquals(listOf(Proxy.NO_PROXY), DynamicProxySelector().select(uri))
     }
 
     @Test

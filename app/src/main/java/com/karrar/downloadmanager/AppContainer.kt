@@ -62,23 +62,19 @@ class AppContainer(context: Context) {
         settings = settingsRepository,
         scope = scope,
         mediaExtractionEngine = mediaExtractionEngine,
+        analyzer = linkAnalyzer,
     )
 
-    val homeViewModel = HomeViewModel(linkAnalyzer, downloadManager, scope)
-    val browserViewModel = BrowserViewModel(linkAnalyzer, downloadManager, scope)
+    val historyRepository = com.karrar.downloadmanager.core.history.BrowserHistoryRepository(app)
+
+    val homeViewModel = HomeViewModel(linkAnalyzer, downloadManager, scope, historyRepository)
+    val browserViewModel = BrowserViewModel(linkAnalyzer, downloadManager, scope, historyRepository)
     val downloadsViewModel = DownloadsViewModel(downloadManager, linkAnalyzer, scope)
     val libraryViewModel = LibraryViewModel(libraryRepository, scope, app)
-    val settingsViewModel = SettingsViewModel(settingsRepository, proxyRepository, scope)
+    val settingsViewModel = SettingsViewModel(settingsRepository, proxyRepository, historyRepository, app, scope)
     val mainViewModel = MainViewModel()
 
     init {
-        // A block on the direct route asks for the free-proxy list and retries;
-        // the callback is installed once, so the OkHttp interceptor never needs
-        // to know about the repository.
-        com.karrar.downloadmanager.core.network.ProxyDirectory.onAutoNeeded = {
-            proxyRepository.refresh()
-        }
-        proxyRepository.warmUp()
         // The bundled extractor set goes stale within weeks (YouTube above all),
         // which is what makes every link fail at once. Refresh it from yt-dlp's
         // official STABLE feed in the background, once per validated release.

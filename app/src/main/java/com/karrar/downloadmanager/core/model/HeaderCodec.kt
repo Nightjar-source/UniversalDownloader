@@ -17,11 +17,23 @@ object HeaderCodec {
     private const val MAX_VALUE = 2048
     private const val MAX_PAYLOAD = 16 * 1024
 
+    /**
+     * Names that can never be persisted or replayed: session credentials and
+     * cookies are attached at request time, never written to disk.
+     */
+    private val BLOCKED_HEADERS = setOf(
+        "cookie",
+        "set-cookie",
+        "authorization",
+        "proxy-authorization",
+    )
+
     fun encode(headers: Map<String, String>): String? {
         if (headers.isEmpty()) return null
         val payload = JSONObject()
         headers.entries.take(MAX_HEADERS).forEach { (name, value) ->
             if (name.isBlank() || name.length > MAX_NAME || value.length > MAX_VALUE) return@forEach
+            if (name.lowercase(java.util.Locale.US) in BLOCKED_HEADERS) return@forEach
             payload.put(name, value)
         }
         return payload.toString().takeIf { it.length <= MAX_PAYLOAD && it != "{}" }
@@ -34,7 +46,9 @@ object HeaderCodec {
             buildMap {
                 json.keys().forEach { name ->
                     val value = json.optString(name, "")
-                    if (name.isNotBlank() && value.isNotBlank()) put(name, value)
+                    if (name.isNotBlank() && value.isNotBlank() &&
+                        name.lowercase(java.util.Locale.US) !in BLOCKED_HEADERS
+                    ) put(name, value)
                 }
             }
         } catch (_: Exception) {

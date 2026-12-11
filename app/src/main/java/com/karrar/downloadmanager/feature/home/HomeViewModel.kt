@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.download.DownloadManager
 import com.karrar.downloadmanager.core.download.LinkAnalyzer
+import com.karrar.downloadmanager.core.history.BrowserHistoryEntry
+import com.karrar.downloadmanager.core.history.BrowserHistoryRepository
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -25,7 +27,13 @@ class HomeViewModel(
     private val analyzer: LinkAnalyzer,
     private val manager: DownloadManager,
     private val scope: CoroutineScope,
+    private val historyRepository: BrowserHistoryRepository,
 ) : ViewModel() {
+    /** Permanent user link history; only the user deletes entries. */
+    val historyEntries = historyRepository.history
+
+    /** User-requested only. */
+    fun removeHistoryEntry(url: String) = scope.launch { historyRepository.remove(url) }
     private val _input = MutableStateFlow("")
     val input: StateFlow<String> = _input.asStateFlow()
 
@@ -131,6 +139,12 @@ class HomeViewModel(
                 )
             } finally {
                 _loading.value = false
+            }
+            val recorded = _media.value
+            if (recorded != null) {
+                val source = value.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    ?: recorded.sourceUrl
+                historyRepository.record(source, recorded.title)
             }
         }
     }

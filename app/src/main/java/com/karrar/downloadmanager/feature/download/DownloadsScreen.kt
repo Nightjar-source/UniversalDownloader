@@ -37,10 +37,9 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
+import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
+import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
@@ -380,47 +381,48 @@ private fun DownloadActionsMenu(
                 contentDescription = stringResource(R.string.download_actions),
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.open_source_link)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+        ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ExpressiveMenuItem(
+                text = stringResource(R.string.open_source_link),
+                icon = Icons.AutoMirrored.Filled.OpenInNew,
                 onClick = {
                     expanded = false
                     openSource(context, item.sourceUrl, onNotice)
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.change_format)) },
-                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+            ExpressiveMenuItem(
+                text = stringResource(R.string.change_format),
+                icon = Icons.Filled.Tune,
                 onClick = {
                     expanded = false
                     viewModel.changeFormat(item)
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.copy_link)) },
-                leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+            ExpressiveMenuItem(
+                text = stringResource(R.string.copy_link),
+                icon = Icons.Filled.ContentCopy,
                 onClick = {
                     expanded = false
                     copySource(context, item.sourceUrl, onNotice)
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.share_link)) },
-                leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+            ExpressiveMenuItem(
+                text = stringResource(R.string.share_link),
+                icon = Icons.Filled.Share,
                 onClick = {
                     expanded = false
                     shareSource(context, item.sourceUrl, item.title, onNotice)
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.remove_from_app)) },
-                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            ExpressiveMenuItem(
+                text = stringResource(R.string.remove_from_app),
+                icon = Icons.Filled.Delete,
                 onClick = {
                     expanded = false
                     // Confirmed by the screen-level dialog, not removed here.
                     onRemove()
                 },
+                destructive = true,
             )
         }
     }

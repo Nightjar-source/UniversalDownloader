@@ -3,6 +3,10 @@ package com.karrar.downloadmanager.core.network
 import com.karrar.downloadmanager.core.security.SafeDns
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.net.Proxy
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
@@ -15,18 +19,44 @@ object NetworkModule {
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 
-    /** Responses that mean "this route is blocked", not "this file is missing". */
-    private val BLOCKED_CODES = setOf(403, 406, 429)
+    /**
+     * Responses retried once over the direct route **only while the user
+     * enabled proxies**. With proxies off, nothing in this app retries, and
+     * no request can ever be routed through one. The retry is a single hop:
+     * it can never loop.
+     */
+    private val BLOCKED_CODES = setOf(403, 406, 429, 502, 503)
 
-    /** How long one request waits for the first free-proxy list to arrive. */
-    private const val AUTO_WAIT_MS = 2_500L
+    /**
+     * One bounded direct fallback per request for when the user's proxy
+     * refused, timed out or answered a block page. Shares [SafeDns], never
+     * adds headers of its own, and can never pick a proxy.
+     */
+    private val directRetryClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(SafeDns)
+            .proxy(Proxy.NO_PROXY)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    /** A single direct hop for [request]; null when it could not complete. */
+    private fun retryDirect(request: Request): Response? = try {
+        directRetryClient.newCall(request).execute()
+    } catch (_: IOException) {
+        null
+    }
 
     /** Single client: all hops, including redirects, use [SafeDns]. No request logging. */
     fun client(): OkHttpClient = OkHttpClient.Builder()
         .dns(SafeDns)
         // The selector offers one live proxy and always ends with a direct
-        // route. Direct is enabled by the user setting or automatically after a
-        // block, so the fallback exists without the user having to find it.
+        // route — but only ever returns a proxy when the user switched it on.
+        // With the switch off, every request is direct and nothing is fetched.
         .proxySelector(DynamicProxySelector())
         .addInterceptor { chain ->
             val request = chain.request()
@@ -45,27 +75,25 @@ object NetworkModule {
                 if (request.header(name) == null) builder.header(name, value)
             }
             val built = builder.build()
-            var response = try {
+            val received = try {
                 chain.proceed(built)
             } catch (e: SocketTimeoutException) {
-                // A timeout while the direct route is in use is the second
-                // blocking signal. Switch to the free-proxy route and retry,
-                // waiting briefly for the list when the first fetch is still
-                // running so the very first block already recovers.
-                if (!ProxyDirectory.requestAuto() && !ProxyDirectory.awaitList(AUTO_WAIT_MS)) throw e
-                chain.proceed(built)
+                // A user-enabled proxy that timed out gets one direct retry;
+                // with proxies off the original error stands.
+                if (!ProxyDirectory.isEnabled) throw e
+                retryDirect(built) ?: throw e
             }
-            if (response.code in BLOCKED_CODES && !ProxyDirectory.isAuto) {
-                // 403/406/429 means the route is refused. The retry is a single
-                // hop: after that the selector itself offers a proxy, so later
-                // requests neither repeat this block nor loop.
-                val retry = ProxyDirectory.requestAuto() || ProxyDirectory.awaitList(AUTO_WAIT_MS)
-                if (retry) {
-                    response.close()
-                    response = chain.proceed(built)
+            if (ProxyDirectory.isEnabled && received.code in BLOCKED_CODES) {
+                val direct = retryDirect(built)
+                if (direct != null) {
+                    received.close()
+                    direct
+                } else {
+                    received
                 }
+            } else {
+                received
             }
-            response
         }
         // Queue several downloads from the same CDN at once instead of the
         // default 5-per-host cap, which throttled "download all" batches.

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
@@ -34,7 +35,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -42,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
@@ -52,6 +56,9 @@ import com.karrar.downloadmanager.core.network.ProxyCountries
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val settings by viewModel.settings.collectAsState()
+    var showClearBrowserConfirm by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val clearDoneText = stringResource(R.string.clear_browser_data_done)
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -213,6 +220,29 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
+        item { SectionTitle(R.string.settings_browser_privacy, Icons.Filled.Public) }
+        item {
+            Text(
+                stringResource(R.string.clear_browser_data_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            androidx.compose.material3.Button(
+                onClick = { showClearBrowserConfirm = true },
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.clear_browser_data))
+            }
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
         item { SectionTitle(R.string.settings_about, Icons.Filled.Info) }
         item { Text(stringResource(R.string.settings_privacy), style = MaterialTheme.typography.bodyMedium) }
         item {
@@ -269,6 +299,34 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         title = stringResource(R.string.settings_title),
         modifier = Modifier.align(Alignment.TopCenter),
     )
+
+    if (showClearBrowserConfirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showClearBrowserConfirm = false },
+            title = { Text(stringResource(R.string.clear_browser_data_confirm_title)) },
+            text = { Text(stringResource(R.string.clear_browser_data_confirm_text)) },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        viewModel.clearBrowserHistoryAndLogins()
+                        showClearBrowserConfirm = false
+                        notice = clearDoneText
+                    },
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text(stringResource(R.string.clear_browser_data_confirm)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showClearBrowserConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+    AppNoticeBar(message = notice, onDismiss = { notice = null })
     }
 }
 

@@ -48,8 +48,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,7 +90,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     val selectedName = stringResource(R.string.library_selected_count, selectedIds.size)
     val resources = LocalResources.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    var notice by remember { mutableStateOf<String?>(null) }
 
     val deletionPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -109,7 +108,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
 
     LaunchedEffect(deletionMessage) {
         val message = deletionMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(resources.getString(message))
+        notice = resources.getString(message)
         viewModel.clearDeletionMessage()
     }
 
@@ -278,12 +277,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
         title = stringResource(R.string.library_title),
         modifier = Modifier.align(Alignment.TopCenter),
     )
-    SnackbarHost(
-        hostState = snackbarHostState,
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(16.dp),
-    )
+    AppNoticeBar(message = notice, onDismiss = { notice = null })
     }
 
     val pending = pendingDelete

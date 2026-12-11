@@ -1,6 +1,8 @@
 package com.karrar.downloadmanager.feature.settings
 
 import androidx.lifecycle.ViewModel
+import com.karrar.downloadmanager.core.history.BrowserDataCleaner
+import com.karrar.downloadmanager.core.history.BrowserHistoryRepository
 import com.karrar.downloadmanager.core.model.AppSettings
 import com.karrar.downloadmanager.core.model.LanguageMode
 import com.karrar.downloadmanager.core.model.ThemeMode
@@ -15,6 +17,8 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val repository: SettingsRepository,
     private val proxyRepository: ProxyRepository,
+    private val historyRepository: BrowserHistoryRepository,
+    private val appContext: android.content.Context,
     private val scope: CoroutineScope,
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> = repository.settings.stateIn(
@@ -29,4 +33,12 @@ class SettingsViewModel(
     fun setProxyEnabled(value: Boolean) = scope.launch { repository.setProxyEnabled(value) }
     fun setProxyCountry(country: String?) = scope.launch { repository.setProxyCountry(country) }
     fun refreshProxies() = proxyRepository.refresh()
+
+    /**
+     * The one explicit privacy wipe: permanent link history, cookies, logins,
+     * site storage, form data, cache. Downloaded files are untouched.
+     */
+    fun clearBrowserHistoryAndLogins() = scope.launch {
+        BrowserDataCleaner.clear(appContext.applicationContext, historyRepository)
+    }
 }

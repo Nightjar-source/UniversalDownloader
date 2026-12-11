@@ -67,6 +67,8 @@ class DownloadManager(
     private val scope: CoroutineScope,
     /** Real extraction engine. The queue/persistence remains owned by this manager. */
     private val mediaExtractionEngine: MediaExtractionEngine? = null,
+    /** Re-resolve a page once when a signed CDN link expired. */
+    private val analyzer: LinkAnalyzer? = null,
 ) {
     val items = repository.all
     private val active = mutableMapOf<Long, Job>()
@@ -135,17 +137,14 @@ class DownloadManager(
             duplicate.state != DownloadState.CANCELLED
         ) return Outcome.Failure(AppError.Duplicate)
 
-        // Instagram (and other signed pages) bind the CDN link to the browser
-        // session that produced it. When the user reached the page in the
-        // in-app browser, carrying those cookies into the download keeps the
-        // link valid instead of failing right after "download started".
-        val requestHeaders = format.headers.toMutableMap()
-        if (requestHeaders.keys.none { it.equals("Cookie", ignoreCase = true) }) {
-            val cookie = runCatching {
-                CookieManager.getInstance().getCookie(itemSourceUrl)
-            }.getOrNull()
-            if (!cookie.isNullOrBlank()) requestHeaders["Cookie"] = cookie
-        }
+        // What may persist in Room: only public per-format request headers.
+        // Session cookies are NOT stored. `Cookie`, `Authorization`,
+        // `Proxy-Authorization` are filtered out here, in `HeaderCodec`, and
+        // again at request time; session cookies are attached at request time
+        // from CookieManager for the destination/source URLs only, and are
+        // never written to disk. CDN-link validity comes from session
+        // cookies, never from persisted credentials.
+        val requestHeaders = sanitizedPersistedHeaders(format.headers)
 
         val item = DownloadItem(
             sourceUrl = itemSourceUrl,
@@ -412,6 +411,7 @@ class DownloadManager(
         }
 
         var attempts = item.attempts
+        var reResolvedOnce = false
         while (true) {
             item = repository.get(id) ?: return
             if (cancelRequested.remove(id)) return markCancelled(id)
@@ -466,6 +466,21 @@ class DownloadManager(
                 }
                 if (cancelRequested.remove(id)) return markCancelled(id)
 
+                // A signed CDN link can expire or need refreshed cookies:
+                // re-resolve the page ONCE for a real expired/forbidden
+                // response, grab a fresh URL + public headers, drop partial
+                // bytes, and try again. Never a loop, never a second re-resolve.
+                if (!reResolvedOnce &&
+                    e is AppErrorException &&
+                    e.error is AppError.Http &&
+                    e.error.code in RE_RESOLVE_CODES &&
+                    canRefreshSignedUrl(item) &&
+                    refreshSignedUrl(item)
+                ) {
+                    reResolvedOnce = true
+                    continue
+                }
+
                 attempts += 1
                 val error = when (e) {
                     is AppErrorException -> e.error
@@ -484,6 +499,47 @@ class DownloadManager(
             }
         }
     }
+
+    private fun canRefreshSignedUrl(item: DownloadItem): Boolean {
+        if (analyzer == null) return false
+        if (item.formatId == "direct" || item.formatId.startsWith("page-") ||
+            item.formatId.startsWith("threads-") || item.formatId == "extract_mp3"
+        ) return false
+        if (item.sourceUrl == item.directUrl) return false
+        return item.sourceUrl.isHttpUrl()
+    }
+
+    private suspend fun refreshSignedUrl(item: DownloadItem): Boolean {
+        val repoAnalyzer = analyzer ?: return false
+        val result = runCatching { repoAnalyzer.analyze(item.sourceUrl) }.getOrNull() ?: return false
+        val info = (result as? Outcome.Success)?.value ?: return false
+        val format = info.formats.firstOrNull { it.id == item.formatId } ?: return false
+        if (format.directUrl.isBlank()) return false
+        if (format.directUrl == item.directUrl) return false
+        val updated = item.copy(
+            directUrl = format.directUrl,
+            requestHeaders = sanitizedPersistedHeaders(format.headers),
+            totalBytes = format.contentLength ?: item.totalBytes,
+            updatedAt = now(),
+        )
+        repository.update(updated)
+        // The partial bytes belong to the previous signed URL; resume would
+        // append a different rendition. Start the refreshed file cleanly.
+        withContext(Dispatchers.IO) { tempFile(item.id).delete() }
+        return true
+    }
+
+    /** Live session cookie for [url], read from the in-app browser. Never persisted. */
+    private fun sessionCookie(url: String?): String? {
+        if (url.isNullOrBlank() || !url.isHttpUrl()) return null
+        return runCatching { CookieManager.getInstance().getCookie(url) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    /** What is safe to persist per download: public headers only. */
+    private fun sanitizedPersistedHeaders(headers: Map<String, String>): Map<String, String> =
+        headers.filterKeys { name -> name.lowercase(java.util.Locale.US) !in BLOCKED_PERSISTED_HEADERS }
 
     private suspend fun transfer(
         item: DownloadItem,
@@ -514,7 +570,15 @@ class DownloadManager(
             // Public CDNs commonly require the page as referer; it is the URL the
             // user already supplied, never a credential or a cookie.
             .header("Referer", item.sourceUrl)
-        item.requestHeaders.forEach { (name, value) -> builder.header(name, value) }
+        // Only public per-format headers were persisted; re-filter defensively
+        // (older Room rows might contain a Cookie/Authorization value).
+        sanitizedPersistedHeaders(item.requestHeaders).forEach { (name, value) -> builder.header(name, value) }
+        // Session cookies are attached at request time only, fetched live for
+        // the destination (then source); they are never read back from disk.
+        if (builder.build().header("Cookie") == null) {
+            val sessionCookie = sessionCookie(item.directUrl) ?: sessionCookie(item.sourceUrl)
+            if (!sessionCookie.isNullOrBlank()) builder.header("Cookie", sessionCookie)
+        }
         if (resumeFrom > 0L) builder.header("Range", "bytes=$resumeFrom-")
 
         val call = client.newCall(builder.build())
@@ -698,7 +762,7 @@ class DownloadManager(
                 outputDir = work.absolutePath,
                 audioOnly = item.kind == MediaKind.AUDIO,
                 needsAudioMerge = item.needsAudioMerge,
-                requestHeaders = item.requestHeaders,
+                requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
             ),
             onProgress = engineProgress(item, onProgress),
         )
@@ -797,7 +861,7 @@ class DownloadManager(
                 audioOnly = false,
                 needsAudioMerge = true,
                 forceCombinedAudio = true,
-                requestHeaders = item.requestHeaders,
+                requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
             ),
             onProgress = engineProgress(item, onProgress),
         )
@@ -1043,5 +1107,15 @@ class DownloadManager(
                 "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
         const val MAX_AUTO_RETRIES = 3
         const val RESTART_WAIT_MS = 4_000L
+
+        val BLOCKED_PERSISTED_HEADERS = setOf(
+            "cookie",
+            "authorization",
+            "proxy-authorization",
+            "set-cookie",
+        )
+
+        /** HTTP responses that justify one re-resolve of a signed CDN link. */
+        val RE_RESOLVE_CODES = setOf(401, 403, 410)
     }
 }

@@ -1,0 +1,65 @@
+package com.karrar.downloadmanager.core.designsystem
+
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+
+/**
+ * One soft-rounded, M3 Expressive overflow menu for the whole app:
+ * Downloads, Library, Player, Home, Browser, History. Same corner radius
+ * (24dp = `shapes.large`), surface, spacing and motion in every screen; the
+ * expressive `MotionScheme` installed in `KarrarTheme` drives enter/exit.
+ */
+@Composable
+fun ExpressiveMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 8.dp,
+        content = content,
+    )
+}
+
+@Composable
+fun ExpressiveMenuItem(
+    text: String,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+) {
+    val errorColor = MaterialTheme.colorScheme.error
+    val normalContent = MaterialTheme.colorScheme.onSurfaceVariant
+    DropdownMenuItem(
+        text = { Text(text = text, maxLines = 1) },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null) } },
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = MenuDefaults.itemColors(
+            textColor = if (destructive) errorColor else MaterialTheme.colorScheme.onSurface,
+            leadingIconColor = if (destructive) errorColor else normalContent,
+            disabledTextColor = normalContent.copy(alpha = 0.4f),
+            disabledLeadingIconColor = normalContent.copy(alpha = 0.4f),
+        ),
+    )
+}
+

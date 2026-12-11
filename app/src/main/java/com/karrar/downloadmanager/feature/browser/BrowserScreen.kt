@@ -1,5 +1,7 @@
 package com.karrar.downloadmanager.feature.browser
 
+import android.content.Context
+import android.content.Intent
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -20,8 +22,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +56,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
+import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
+import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
@@ -88,6 +97,13 @@ fun BrowserScreen(
     var pageProgress by remember { mutableIntStateOf(0) }
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val resources = LocalResources.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var rendererRecovery by remember { mutableIntStateOf(0) }
+    var recoverUrl by remember { mutableStateOf<String?>(null) }
+    var menuNotice by remember { mutableStateOf<String?>(null) }
+    var historyOpen by remember { mutableStateOf(false) }
+    val history by viewModel.historyEntries.collectAsState(initial = emptyList())
+    val linkCopiedText = stringResource(R.string.link_copied)
     // The floating title bar is 56dp tall with 8dp above and below it. Reserve
     // that plus the device's real status-bar inset, so the first page pixels
     // are visible instead of hidden underneath system or app chrome.
@@ -147,11 +163,13 @@ fun BrowserScreen(
     }
     val foundText = stringResource(R.string.browser_media_found)
     AppNoticeBar(
-        message = noticeText
+        message = menuNotice
+            ?: noticeText
             ?: errorNotice
             ?: foundText.takeIf { foundToastVisible },
         onDismiss = {
             when {
+                menuNotice != null -> menuNotice = null
                 noticeText != null -> viewModel.consumeNotice()
                 errorNotice != null -> errorNotice = null
                 else -> foundToastVisible = false
@@ -159,7 +177,8 @@ fun BrowserScreen(
         },
     )
 
-    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
+        androidx.compose.runtime.key(rendererRecovery) {
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
@@ -172,6 +191,10 @@ fun BrowserScreen(
                     settings.mediaPlaybackRequiresUserGesture = true
                     settings.loadsImagesAutomatically = true
                     settings.databaseEnabled = true
+                    // Let Android system password/autofill providers
+                    // (Samsung, Google, Chrome-style keystores) offer saved
+                    // logins and field suggestions inside the page.
+                    importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
                     // Keep the site signed in: cookies and localStorage persist
                     // across browser sessions instead of asking for login again.
                     CookieManager.getInstance().setAcceptCookie(true)
@@ -186,6 +209,7 @@ fun BrowserScreen(
                         .userAgent
                     settings.userAgentString = browserUserAgent
                     sniff.userAgent = browserUserAgent
+                    viewModel.browserUserAgent = browserUserAgent
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             pageProgress = 0
@@ -239,7 +263,7 @@ fun BrowserScreen(
                             sniff.pageUrl = target
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
                             CookieManager.getInstance().flush()
-                            viewModel.onPageFinished(target)
+                            viewModel.onPageFinished(target, view?.title)
                         }
 
                         override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
@@ -258,6 +282,28 @@ fun BrowserScreen(
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
                             viewModel.onSpaUrlChanged(target)
                         }
+
+                        /**
+                         * A dead renderer process must never take the app
+                         * down. Handled: destroy the broken instance and let
+                         * Compose recreate a fresh WebView restored to the
+                         * current page. Returning true means we own recovery.
+                         */
+                        override fun onRenderProcessGone(
+                            view: WebView?,
+                            detail: android.webkit.RenderProcessGoneDetail?,
+                        ): Boolean {
+                            val restore = currentUrl.takeIf { it.startsWith("http") } ?: url
+                            try { view?.stopLoading() } catch (_: Throwable) {}
+                            try {
+                                view?.removeAllViews()
+                                view?.destroy()
+                            } catch (_: Throwable) {}
+                            if (webViewHolder[0] === view) webViewHolder[0] = null
+                            recoverUrl = restore
+                            rendererRecovery++
+                            return true
+                        }
                     }
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -274,7 +320,7 @@ fun BrowserScreen(
                         SiteThemeBridge(this) { chrome -> siteChrome = chrome },
                         "KarrarTheme",
                     )
-                    loadUrl(url)
+                    loadUrl(recoverUrl?.takeIf { it.startsWith("http") } ?: url)
                     webViewHolder[0] = this
                 }
             },
@@ -289,6 +335,7 @@ fun BrowserScreen(
                 webViewHolder[0] = null
             },
         )
+        } // key(rendererRecovery)
 
         // Site-tinted band from the very top through the title bar, exactly the
         // height the device gives the status bar plus the floating bar. The app
@@ -328,12 +375,14 @@ fun BrowserScreen(
                 }
             },
             actions = {
-                IconButton(onClick = { webViewHolder[0]?.reload() }) {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        contentDescription = stringResource(R.string.browser_reload),
-                    )
-                }
+                BrowserActionsMenu(
+                    currentUrl = currentUrl,
+                    title = sniff.pageTitle ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
+                    onReload = { webViewHolder[0]?.reload() },
+                    onOpenHistory = { historyOpen = true },
+                    onNotice = { menuNotice = it },
+                    linkCopiedText = linkCopiedText,
+                )
             },
             modifier = Modifier.align(Alignment.TopCenter),
             containerColor = siteBar,
@@ -385,6 +434,20 @@ fun BrowserScreen(
         }
     }
 
+    if (historyOpen) {
+        BrowserHistorySheet(
+            entries = history,
+            onOpen = { target ->
+                historyOpen = false
+                currentUrl = target
+                sniff.pageUrl = target
+                webViewHolder[0]?.loadUrl(target)
+            },
+            onRemove = { target -> viewModel.removeHistoryEntry(target) },
+            onDismiss = { historyOpen = false },
+        )
+    }
+
     if (sheetOpen && media != null) {
         FormatPickerSheet(
             info = media!!,
@@ -402,6 +465,92 @@ fun BrowserScreen(
 }
 
 /**
+ * Title-bar overflow for the browser. Same soft-rounded M3 Expressive menu
+ * used across the app. Current-page actions first, history last-neutral,
+ * nothing destructive; feedback uses the shared [AppNoticeBar].
+ */
+@Composable
+private fun BrowserActionsMenu(
+    currentUrl: String,
+    title: String,
+    onReload: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onNotice: (String) -> Unit,
+    linkCopiedText: String,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    val hasSource = currentUrl.isNotBlank() && currentUrl.startsWith("http")
+
+    androidx.compose.foundation.layout.Box {
+        IconButton(onClick = { expanded = true }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.download_actions))
+        }
+        ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ExpressiveMenuItem(
+                text = stringResource(R.string.copy_link),
+                icon = Icons.Filled.ContentCopy,
+                enabled = hasSource,
+                onClick = {
+                    expanded = false
+                    if (hasSource) {
+                        val clipboard =
+                            context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", currentUrl))
+                        onNotice(linkCopiedText)
+                    }
+                },
+            )
+            ExpressiveMenuItem(
+                text = stringResource(R.string.share_link),
+                icon = Icons.Filled.Share,
+                enabled = hasSource,
+                onClick = {
+                    expanded = false
+                    if (hasSource) {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, currentUrl)
+                            putExtra(Intent.EXTRA_SUBJECT, title)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                    }
+                },
+            )
+            ExpressiveMenuItem(
+                text = stringResource(R.string.open_source_link),
+                icon = Icons.AutoMirrored.Filled.OpenInNew,
+                enabled = hasSource,
+                onClick = {
+                    expanded = false
+                    if (hasSource) {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(currentUrl)))
+                        }
+                    }
+                },
+            )
+            ExpressiveMenuItem(
+                text = stringResource(R.string.browser_reload),
+                icon = Icons.Filled.Refresh,
+                onClick = {
+                    expanded = false
+                    onReload()
+                },
+            )
+            ExpressiveMenuItem(
+                text = stringResource(R.string.browser_history),
+                icon = Icons.Filled.History,
+                onClick = {
+                    expanded = false
+                    onOpenHistory()
+                },
+            )
+        }
+    }
+}
+
+/**
  * Main-thread writes, worker-thread reads: the WebView interception thread gets
  * plain volatile strings instead of WebView objects or Compose snapshot state.
  */
@@ -410,3 +559,4 @@ private class BrowserSniffState(initialUrl: String) {
     @Volatile var pageTitle: String? = null
     @Volatile var userAgent: String = ""
 }
+
