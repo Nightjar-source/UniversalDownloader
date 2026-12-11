@@ -211,14 +211,14 @@ class DownloadService : Service() {
                 // older releases without changing a single action.
                 val progressStyle = NotificationCompat.ProgressStyle()
                     .setStyledByProgress(true)
-                if (hasKnownProgress) progressStyle.setProgress(percent!!) else progressStyle.setProgressIndeterminate(true)
+                if (hasKnownProgress) progressStyle.setProgress(percent) else progressStyle.setProgressIndeterminate(true)
                 builder.setStyle(progressStyle)
                 if (hasKnownProgress) builder.setShortCriticalText("$percent%")
                 builder.setRequestPromotedOngoing(true)
             } else {
                 builder.setStyle(NotificationCompat.BigTextStyle().bigText(detail))
                 if (hasKnownProgress) {
-                    builder.setProgress(100, percent!!, false)
+                    builder.setProgress(100, percent, false)
                 } else {
                     builder.setProgress(0, 0, true)
                 }

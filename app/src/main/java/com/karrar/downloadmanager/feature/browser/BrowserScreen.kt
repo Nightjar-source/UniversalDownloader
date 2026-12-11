@@ -295,10 +295,6 @@ fun BrowserScreen(
                         ): Boolean {
                             val restore = currentUrl.takeIf { it.startsWith("http") } ?: url
                             try { view?.stopLoading() } catch (_: Throwable) {}
-                            try {
-                                view?.removeAllViews()
-                                view?.destroy()
-                            } catch (_: Throwable) {}
                             if (webViewHolder[0] === view) webViewHolder[0] = null
                             recoverUrl = restore
                             rendererRecovery++
@@ -327,11 +323,13 @@ fun BrowserScreen(
             update = { /* navigation is driven by the WebView itself */ },
             onRelease = { view ->
                 CookieManager.getInstance().flush()
-                view.stopLoading()
-                view.loadUrl("about:blank")
-                view.clearHistory()
-                view.removeAllViews()
-                view.destroy()
+                // The renderer-recovery path may already have destroyed the
+                // instance; every call here is individually safe.
+                runCatching { view.stopLoading() }
+                runCatching { view.loadUrl("about:blank") }
+                runCatching { view.clearHistory() }
+                runCatching { view.removeAllViews() }
+                runCatching { view.destroy() }
                 webViewHolder[0] = null
             },
         )

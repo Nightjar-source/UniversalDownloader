@@ -1,6 +1,11 @@
 package com.karrar.downloadmanager.core.model
 
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Persists the public per-format request headers a CDN required when the
@@ -30,22 +35,26 @@ object HeaderCodec {
 
     fun encode(headers: Map<String, String>): String? {
         if (headers.isEmpty()) return null
-        val payload = JSONObject()
-        headers.entries.take(MAX_HEADERS).forEach { (name, value) ->
-            if (name.isBlank() || name.length > MAX_NAME || value.length > MAX_VALUE) return@forEach
-            if (name.lowercase(java.util.Locale.US) in BLOCKED_HEADERS) return@forEach
-            payload.put(name, value)
-        }
-        return payload.toString().takeIf { it.length <= MAX_PAYLOAD && it != "{}" }
+        val payload = JsonObject(
+            buildMap {
+                headers.entries.take(MAX_HEADERS).forEach { (name, value) ->
+                    if (name.isBlank() || name.length > MAX_NAME || value.length > MAX_VALUE) return@forEach
+                    if (name.lowercase(java.util.Locale.US) in BLOCKED_HEADERS) return@forEach
+                    put(name, JsonPrimitive(value))
+                }
+            },
+        )
+        val text = payload.toString()
+        return text.takeIf { it.length <= MAX_PAYLOAD && it != "{}" }
     }
 
     fun decode(raw: String?): Map<String, String> {
         if (raw.isNullOrBlank()) return emptyMap()
         return try {
-            val json = JSONObject(raw)
+            val json = Json.parseToJsonElement(raw).jsonObject
             buildMap {
-                json.keys().forEach { name ->
-                    val value = json.optString(name, "")
+                json.entries.forEach { (name, element) ->
+                    val value = runCatching { element.jsonPrimitive.contentOrNull }.getOrNull().orEmpty()
                     if (name.isNotBlank() && value.isNotBlank() &&
                         name.lowercase(java.util.Locale.US) !in BLOCKED_HEADERS
                     ) put(name, value)

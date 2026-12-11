@@ -34,11 +34,7 @@ class HeaderCodecTest {
 
     @Test
     fun `decode strips blocked headers from older persisted rows`() {
-        val raw = org.json.JSONObject()
-            .put("Referer", "https://example.com/")
-            .put("Cookie", "session=abc")
-            .put("Authorization", "Bearer x")
-            .toString()
+        val raw = """{"Referer":"https://example.com/","Cookie":"session=abc","Authorization":"Bearer x"}"""
         val decoded = HeaderCodec.decode(raw)
         assertEquals(mapOf("Referer" to "https://example.com/"), decoded)
     }
