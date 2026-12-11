@@ -194,7 +194,9 @@ fun BrowserScreen(
                     // Let Android system password/autofill providers
                     // (Samsung, Google, Chrome-style keystores) offer saved
                     // logins and field suggestions inside the page.
-                    importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
+                    }
                     // Keep the site signed in: cookies and localStorage persist
                     // across browser sessions instead of asking for login again.
                     CookieManager.getInstance().setAcceptCookie(true)
