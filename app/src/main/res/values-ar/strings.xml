@@ -82,6 +82,13 @@
     <string name="copy_link">نسخ الرابط</string>
     <string name="share_link">مشاركة الرابط</string>
     <string name="remove_from_app">إزالة من التطبيق</string>
+    <string name="remove_download_confirm_title">إزالة من التطبيق؟</string>
+    <string name="remove_download_confirm_text">سيُحذف سجل التنزيل من التطبيق ويُوقف أي نقل غير مكتمل. الملف المحفوظ في Downloads/KarrarTubeDownload يبقى على هاتفك.</string>
+    <string name="cancel_download_confirm_title">إيقاف هذا التنزيل؟</string>
+    <string name="cancel_download_confirm_text">سيُحذف النقل غير المكتمل وبياناته المؤقتة. الملف المكتمل المحفوظ على هاتفك يبقى كما هو.</string>
+    <string name="cancel_download">إيقاف التنزيل</string>
+    <string name="delete_download">إزالة من التطبيق</string>
+    <string name="keep_download">إبقاء</string>
     <string name="link_copied">نُسخ الرابط</string>
     <string name="no_source_link">لا يوجد رابط أصلي محفوظ لهذا التنزيل</string>
     <string name="analysis_failed">تعذّر جلب الصيغ. تحقّق من الرابط وحاول مجددًا.</string>

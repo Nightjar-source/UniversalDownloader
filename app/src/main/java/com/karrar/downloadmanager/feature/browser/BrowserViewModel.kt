@@ -101,7 +101,17 @@ class BrowserViewModel(
                         fast.onAwait { Detection(isFast = true, outcome = it) }
                         full.onAwait { Detection(isFast = false, outcome = it) }
                     }
-                    publish(first.outcome)
+                    // Images only from the fast page reader: hold them until the
+                    // engine answers, so an Instagram post opens on its video and
+                    // not on the poster photos it briefly reports first.
+                    val firstGrouped = (first.outcome as? Outcome.Success)
+                        ?.value?.let { FormatClassifier.group(it.formats) }
+                    val imageOnlyFast = first.isFast && firstGrouped != null &&
+                        firstGrouped.videos.isEmpty() && firstGrouped.audios.isEmpty() &&
+                        firstGrouped.images.isNotEmpty()
+                    if (!imageOnlyFast) {
+                        publish(first.outcome)
+                    }
                     if (openWhenReady && _media.value != null) {
                         _sheetOpen.value = true
                         openWhenReady = false
@@ -109,6 +119,9 @@ class BrowserViewModel(
 
                     val second = if (first.isFast) full.await() else fast.await()
                     publish(second)
+                    if (_media.value == null && imageOnlyFast) {
+                        publish(first.outcome)
+                    }
                     if (openWhenReady && _media.value != null) {
                         _sheetOpen.value = true
                         openWhenReady = false
@@ -231,10 +244,18 @@ class BrowserViewModel(
         val grouped = FormatClassifier.group(outcome.value.formats)
         if (grouped.isEmpty) return
         val current = _media.value
-        val currentCount = current
-            ?.let { FormatClassifier.group(it.formats).mediaCount }
-            ?: -1
-        if (grouped.mediaCount >= currentCount) {
+        val currentGrouped = current?.let { FormatClassifier.group(it.formats) }
+        val currentCount = currentGrouped?.mediaCount ?: -1
+        // Video outranks an image-only fast pass even with fewer items: the page
+        // reader publishes og:image first, and a count-only comparison kept the
+        // poster images while the extracted video waited.
+        val better = when {
+            current == null -> true
+            grouped.videos.isNotEmpty() && currentGrouped?.videos.isNullOrEmpty() -> true
+            grouped.videos.isEmpty() && !currentGrouped?.videos.isNullOrEmpty() -> false
+            else -> grouped.mediaCount >= currentCount
+        }
+        if (better) {
             _media.value = outcome.value
         }
     }

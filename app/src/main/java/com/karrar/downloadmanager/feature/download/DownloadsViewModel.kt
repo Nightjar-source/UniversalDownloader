@@ -39,7 +39,6 @@ class DownloadsViewModel(
     fun pause(id: Long) = manager.pause(id)
     fun resume(id: Long) = manager.resume(id)
     fun cancel(id: Long) = manager.cancel(id)
-    fun stop(id: Long) = manager.cancel(id)
     fun retry(id: Long) = manager.retry(id)
 
     /**

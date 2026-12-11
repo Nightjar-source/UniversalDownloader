@@ -246,7 +246,14 @@ object DouyinShareParser {
             formats[url] = MediaFormat(
                 id = url.substringAfter("video_id=", url).take(48),
                 label = buildList {
-                    height?.let { add("${it}p") }
+                    // Portrait clips are named by their short side (1080p), never
+                    // by the longest edge the playback JSON happens to report.
+                    val quality = when {
+                        width != null && height != null -> minOf(width, height)
+                        height != null -> height
+                        else -> null
+                    }
+                    quality?.let { add("${it}p") }
                     bitrateKbps?.let { add("${it}kbps") }
                     add("mp4")
                 }.joinToString(" · "),

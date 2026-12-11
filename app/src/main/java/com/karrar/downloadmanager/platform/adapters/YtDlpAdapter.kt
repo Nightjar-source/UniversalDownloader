@@ -216,10 +216,18 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                     f.asr > 0 -> f.asr
                     else -> 0
                 }
+                // A portrait clip is 1080x1350, not "1350p". Quality is named by
+                // the short side, so the label is the source's real 1080p instead
+                // of a number the app derived from the longest edge.
+                val quality = when {
+                    f.width > 0 && f.height > 0 -> minOf(f.width, f.height)
+                    f.height > 0 -> f.height
+                    else -> 0
+                }
                 MediaFormat(
                     id = id,
                     label = buildList {
-                        if (f.height > 0) add("${f.height}p")
+                        if (quality > 0) add("${quality}p")
                         if (f.fps > 0) add("${f.fps}fps")
                         if (bitrate > 0) add("${bitrate}kbps")
                         if (ext.isNotBlank()) add(ext)

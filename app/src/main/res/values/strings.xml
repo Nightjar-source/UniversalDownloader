@@ -82,6 +82,13 @@
     <string name="copy_link">Copy link</string>
     <string name="share_link">Share link</string>
     <string name="remove_from_app">Remove from app</string>
+    <string name="remove_download_confirm_title">Remove from the app?</string>
+    <string name="remove_download_confirm_text">The entry and any unfinished transfer are removed. A file already saved in Downloads/KarrarTubeDownload stays on your phone.</string>
+    <string name="cancel_download_confirm_title">Stop this download?</string>
+    <string name="cancel_download_confirm_text">The unfinished transfer and its temporary data are removed. A finished file already saved on your phone stays.</string>
+    <string name="cancel_download">Stop download</string>
+    <string name="delete_download">Remove from app</string>
+    <string name="keep_download">Keep it</string>
     <string name="link_copied">Link copied</string>
     <string name="no_source_link">This download has no saved source link</string>
     <string name="analysis_failed">Could not load the formats. Check the link and try again.</string>

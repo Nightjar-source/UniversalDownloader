@@ -385,7 +385,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         val audioOnly = hasAudio && !hasVideo
         return MediaFormat(
             id = id,
-            label = formatLabel(id, height, fps, bitrate, ext),
+            label = formatLabel(id, width, height, fps, bitrate, ext),
             mimeType = mimeFor(ext),
             width = width.takeIf { it > 0 },
             height = height.takeIf { it > 0 },
@@ -405,12 +405,20 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
 
     private fun formatLabel(
         id: String,
+        width: Int,
         height: Int,
         fps: Double,
         bitrate: Double?,
         ext: String,
     ): String = buildList {
-        if (height > 0) add("${height}p")
+        // Quality comes from the short side (portrait 1080x1350 is 1080p), so
+        // the row never advertises a resolution the source does not have.
+        val quality = when {
+            width > 0 && height > 0 -> minOf(width, height)
+            height > 0 -> height
+            else -> 0
+        }
+        if (quality > 0) add("${quality}p")
         if (fps > 0.0) add("${fps.toInt()}fps")
         bitrate?.let { add("${it.toInt()}kbps") }
         if (ext.isNotBlank()) add(ext)

@@ -8,6 +8,7 @@ import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.webkit.CookieManager
 import androidx.core.content.ContextCompat
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.database.DownloadRepository
@@ -134,6 +135,18 @@ class DownloadManager(
             duplicate.state != DownloadState.CANCELLED
         ) return Outcome.Failure(AppError.Duplicate)
 
+        // Instagram (and other signed pages) bind the CDN link to the browser
+        // session that produced it. When the user reached the page in the
+        // in-app browser, carrying those cookies into the download keeps the
+        // link valid instead of failing right after "download started".
+        val requestHeaders = format.headers.toMutableMap()
+        if (requestHeaders.keys.none { it.equals("Cookie", ignoreCase = true) }) {
+            val cookie = runCatching {
+                CookieManager.getInstance().getCookie(itemSourceUrl)
+            }.getOrNull()
+            if (!cookie.isNullOrBlank()) requestHeaders["Cookie"] = cookie
+        }
+
         val item = DownloadItem(
             sourceUrl = itemSourceUrl,
             directUrl = format.directUrl,
@@ -144,7 +157,7 @@ class DownloadManager(
             state = DownloadState.QUEUED,
             totalBytes = format.contentLength,
             thumbnailUrl = info.thumbnailUrl,
-            requestHeaders = format.headers,
+            requestHeaders = requestHeaders,
             needsAudioMerge = format.hasVideo && !format.hasAudio,
             width = format.width,
             height = format.height,
@@ -478,8 +491,17 @@ class DownloadManager(
     ) {
         val engine = mediaExtractionEngine
         if (engine != null && shouldUseEngine(item)) {
-            transferWithEngine(engine, item, onProgress)
-            return
+            try {
+                transferWithEngine(engine, item, onProgress)
+                return
+            } catch (e: AppErrorException) {
+                // The engine re-reads the page; Instagram and friends can refuse
+                // it minutes after a successful analysis. A progressive, already
+                // resolved URL is a real file, so fall back to it directly instead
+                // of failing a download the user already started.
+                if (item.needsAudioMerge || !item.directUrl.isHttpUrl()) throw e
+                withContext(Dispatchers.IO) { workDir(item.id).deleteRecursively() }
+            }
         }
 
         val temp = tempFile(item.id)
@@ -643,14 +665,18 @@ class DownloadManager(
     }
 
     private fun shouldUseEngine(item: DownloadItem): Boolean {
+        // Explicit conversions always go through yt-dlp + FFmpeg.
+        if (item.formatId == "extract_mp3") return true
         if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
         // Threads exposes a progressive MP4 that already resolved to a signed CDN
         // URL; re-running yt-dlp on the post URL would fail with "Unsupported URL".
         if (item.formatId.startsWith("threads-")) return false
-        // Direct CDN media that needs its own request headers (e.g. Douyin) must
-        // be fetched by OkHttp, not re-extracted from the page by yt-dlp. The
-        // explicit MP3 extraction always uses yt-dlp + FFmpeg with headers.
-        if (item.requestHeaders.isNotEmpty() && item.formatId != "extract_mp3") return false
+        // A progressive file already carries both tracks, so its resolved URL is
+        // the file itself. Re-extracting the page was the reason a resolved
+        // Instagram format failed right after "download started" (rate limits and
+        // cookie requirements). Captured session headers travel with the item,
+        // so the direct request stays valid without the engine.
+        if (!item.needsAudioMerge && item.directUrl.isHttpUrl()) return false
         if (item.directUrl == item.sourceUrl) return false
         return item.sourceUrl.isHttpUrl()
     }

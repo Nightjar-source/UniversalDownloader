@@ -1,5 +1,6 @@
 package com.karrar.downloadmanager.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.MotionTokens
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
@@ -351,6 +352,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             // itself instead of a full-width rectangle across the sheet.
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier
+                .animateItem(
+                    placementSpec = spring(
+                        dampingRatio = MotionTokens.PageDampingRatio,
+                        stiffness = MotionTokens.LiquidStiffness,
+                    ),
+                )
                 .fillMaxWidth()
                 .padding(top = 10.dp, bottom = 6.dp),
         ) {
@@ -392,41 +399,41 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             }
         }
     }
-    if (!expanded) return
-    items(
-        formats,
-        key = { format ->
-            "$titleRes-${format.itemKey.orEmpty()}-${format.id}-${format.directUrl}"
-        },
-    ) { format ->
-        FormatRow(
-            format = format,
-            isBest = format.id == bestId,
-            thumbnailUrl = thumbnailUrl,
-            itemNumber = if (itemKeys.size > 1) {
-                itemKeys.indexOf(format.itemKey).takeIf { it >= 0 }?.plus(1)
-            } else {
-                null
-            },
-            onDownload = { onDownload(format) },
-            // Rows flow in and out of the list like liquid instead of popping:
-            // springs on appearance, placement and disappearance, so collapsing
-            // a section re-flows the neighbouring rows rather than snapping.
+    // The whole group grows out of its header on one spring and shrinks back on
+    // collapse, moving the sections below in the same motion instead of
+    // inserting rows one frame at a time. This is the "liquid" part of the
+    // picker: no snap, no height jump.
+    item(key = "body-$titleRes") {
+        Box(
             modifier = Modifier.animateItem(
-                fadeInSpec = spring(
-                    dampingRatio = MotionTokens.FadeInDampingRatio,
-                    stiffness = MotionTokens.FadeInStiffness,
-                ),
                 placementSpec = spring(
                     dampingRatio = MotionTokens.PageDampingRatio,
                     stiffness = MotionTokens.LiquidStiffness,
                 ),
-                fadeOutSpec = spring(
-                    dampingRatio = MotionTokens.ExitDampingRatio,
-                    stiffness = MotionTokens.PopStiffness,
-                ),
             ),
-        )
+        ) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = LiquidMotion.accordionEnter(),
+                exit = LiquidMotion.accordionExit(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    formats.forEach { format ->
+                        FormatRow(
+                            format = format,
+                            isBest = format.id == bestId,
+                            thumbnailUrl = thumbnailUrl,
+                            itemNumber = if (itemKeys.size > 1) {
+                                itemKeys.indexOf(format.itemKey).takeIf { it >= 0 }?.plus(1)
+                            } else {
+                                null
+                            },
+                            onDownload = { onDownload(format) },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -486,8 +493,15 @@ private fun FormatRow(
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = format.label.ifBlank {
-        format.container?.uppercase() ?: format.mimeType
+    // Video rows are named by the source's quality (short side), so the title is
+    // a clean "1080p" instead of the extractor's raw "1350p · 956kbps · mp4"
+    // string that used to be cut off mid-word. The facts below keep the rest.
+    val quality = if (format.hasVideo) FormatClassifier.qualityHeight(format) else 0
+    val title = when {
+        quality > 0 -> "${quality}p"
+        else -> format.label.ifBlank {
+            format.container?.uppercase() ?: format.mimeType
+        }
     }
     val sizeText = format.contentLength?.let { formatBytes(it) }
     val bitrateText = format.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" }

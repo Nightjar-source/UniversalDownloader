@@ -80,7 +80,7 @@ object FormatClassifier {
 
     private fun rankVideos(source: List<MediaFormat>): List<MediaFormat> {
         val sorted = source.sortedWith(
-            compareByDescending<MediaFormat> { it.height ?: 0 }
+            compareByDescending<MediaFormat> { qualityHeight(it) }
                 .thenByDescending { it.hasAudio }
                 .thenByDescending { it.fps ?: 0 }
                 .thenByDescending { it.bitrateKbps ?: 0 }
@@ -92,8 +92,19 @@ object FormatClassifier {
         val seen = HashSet<String>()
         return sorted.filter { format ->
             val item = format.itemKey?.ifBlank { null } ?: "__single_item__"
-            seen.add("$item|${format.height ?: 0}|${format.container ?: "?"}")
+            seen.add("$item|${qualityHeight(format)}|${format.container ?: "?"}")
         }
+    }
+
+    /**
+     * The source's quality name: the short side of the frame. A 1080x1350
+     * portrait clip is 1080p, not 1350p, so list order and de-duplication never
+     * invent a resolution the file does not carry.
+     */
+    fun qualityHeight(format: MediaFormat): Int {
+        val width = format.width ?: 0
+        val height = format.height ?: 0
+        return if (width > 0 && height > 0) minOf(width, height) else height
     }
 
     private fun rankAudios(source: List<MediaFormat>): List<MediaFormat> {

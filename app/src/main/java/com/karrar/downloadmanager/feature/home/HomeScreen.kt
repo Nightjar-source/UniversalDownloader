@@ -42,7 +42,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -53,13 +52,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
@@ -86,14 +85,14 @@ fun HomeScreen(
     val notice by viewModel.notice.collectAsState()
     val sheetOpen by viewModel.sheetOpen.collectAsState()
     val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
     val grouped = remember(media) { media?.let { FormatClassifier.group(it.formats) } }
 
-    LaunchedEffect(notice) {
-        val message = notice ?: return@LaunchedEffect
-        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-        viewModel.consumeNotice()
-    }
+    // Notices are drawn as the app's own floating bar (above the sheet, swipe
+    // to dismiss) instead of a system toast that appears under it.
+    AppNoticeBar(
+        message = notice?.let { stringResource(it) },
+        onDismiss = viewModel::consumeNotice,
+    )
 
     val listState = rememberLazyListState()
     val topBarScrolled by remember {

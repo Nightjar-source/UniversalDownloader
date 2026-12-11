@@ -12,6 +12,7 @@ class FormatClassifierTest {
     private fun format(
         id: String,
         mime: String = "video/mp4",
+        width: Int? = null,
         height: Int? = null,
         container: String? = "mp4",
         hasVideo: Boolean = mime.startsWith("video/"),
@@ -23,6 +24,7 @@ class FormatClassifierTest {
         id = id,
         label = id,
         mimeType = mime,
+        width = width,
         height = height,
         contentLength = size,
         directUrl = "https://example.com/$id",
@@ -87,6 +89,18 @@ class FormatClassifierTest {
         assertEquals(1, grouped.images.size)
         assertEquals("img", grouped.images.first().id)
         assertFalse(grouped.isEmpty)
+    }
+
+    @Test
+    fun `portrait video is named by the short side, never the long edge`() {
+        val portrait = format("portrait-1080", width = 1080, height = 1350, hasAudio = true)
+        assertEquals(1080, FormatClassifier.qualityHeight(portrait))
+        val landscape = format("landscape-1080", width = 1920, height = 1080, hasAudio = true)
+        assertEquals(1080, FormatClassifier.qualityHeight(landscape))
+        // A 1350-long portrait clip must not outrank a real 1440p frame.
+        val taller = format("2k", width = 2560, height = 1440, hasAudio = true)
+        val ranked = FormatClassifier.group(listOf(portrait, landscape, taller)).videos
+        assertEquals("2k", ranked.first().id)
     }
 
     @Test

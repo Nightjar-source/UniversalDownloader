@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +33,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
@@ -91,11 +89,24 @@ fun DownloadsScreen(
     // get a configuration-aware value instead of a stale context lookup.
     val messageText = message?.let { stringResource(it) }
 
-    LaunchedEffect(messageText) {
-        val text = messageText ?: return@LaunchedEffect
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-        viewModel.clearMessage()
-    }
+    // One in-app notice surface for every action here. It floats above the list
+    // and the picker sheet, and it can be swiped away, instead of a system toast
+    // that appears under the sheet and ignores the app theme.
+    var localNotice by remember { mutableStateOf<String?>(null) }
+    val noticeText = messageText ?: localNotice
+    AppNoticeBar(
+        message = noticeText,
+        onDismiss = {
+            localNotice = null
+            if (message != null) viewModel.clearMessage()
+        },
+    )
+
+    // Cancel and remove both ask first: two failing taps used to cancel an
+    // already-cancelled row and leave the file untouched. One dialog owns both
+    // actions, above every row.
+    var pendingAction by remember { mutableStateOf<DownloadAction?>(null) }
+    val noticeFromResource: (Int) -> Unit = { res -> localNotice = context.getString(res) }
 
     Box(Modifier.fillMaxSize()) {
         if (items.isEmpty()) {
@@ -121,7 +132,13 @@ fun DownloadsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(items, key = { it.id }) { item ->
-                    DownloadRow(item, viewModel)
+                    DownloadRow(
+                        item = item,
+                        viewModel = viewModel,
+                        onCancel = { pendingAction = DownloadAction.Cancel(item) },
+                        onRemove = { pendingAction = DownloadAction.Remove(item) },
+                        onNotice = noticeFromResource,
+                    )
                 }
             }
         }
@@ -158,10 +175,70 @@ fun DownloadsScreen(
             },
         )
     }
+
+    // One confirmation for the two destructive row actions. The wording tells
+    // the truth about files: the app removes its own entry and temporary data,
+    // while a finished file on the phone is never touched.
+    pendingAction?.let { action ->
+        val cancelling = action is DownloadAction.Cancel
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingAction = null },
+            title = {
+                Text(
+                    stringResource(
+                        if (cancelling) R.string.cancel_download_confirm_title
+                        else R.string.remove_download_confirm_title,
+                    )
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (cancelling) R.string.cancel_download_confirm_text
+                        else R.string.remove_download_confirm_text,
+                    )
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        pendingAction = null
+                        when (action) {
+                            is DownloadAction.Cancel -> viewModel.cancel(action.item.id)
+                            is DownloadAction.Remove -> viewModel.delete(action.item.id)
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (cancelling) R.string.cancel_download else R.string.delete_download
+                        )
+                    )
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingAction = null }) {
+                    Text(stringResource(R.string.keep_download))
+                }
+            },
+        )
+    }
+}
+
+/** The two row actions that remove something, and therefore need confirmation. */
+private sealed interface DownloadAction {
+    data class Cancel(val item: DownloadItem) : DownloadAction
+    data class Remove(val item: DownloadItem) : DownloadAction
 }
 
 @Composable
-private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
+private fun DownloadRow(
+    item: DownloadItem,
+    viewModel: DownloadsViewModel,
+    onCancel: () -> Unit,
+    onRemove: () -> Unit,
+    onNotice: (Int) -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
@@ -172,7 +249,12 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                DownloadActionsMenu(item, viewModel)
+                DownloadActionsMenu(
+                    item = item,
+                    viewModel = viewModel,
+                    onRemove = onRemove,
+                    onNotice = onNotice,
+                )
             }
 
             // Quality tier first, numeric resolution in a smaller font beside it.
@@ -221,9 +303,11 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
                 )
             }
 
-            // All actions stay on one row and scroll horizontally: wrapping them
-            // onto several lines used to squash the labels into unreadable
-            // stumps on narrow phones.
+            // One meaningful action set per state. The old row kept Cancel and
+            // Stop on every state, so a failed or already-cancelled row offered
+            // two buttons that did nothing. Cancel and Stop were also the same
+            // call twice; now there is one Stop, and destructive actions ask
+            // first.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -234,29 +318,38 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
             ) {
                 when (item.state) {
                     DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
-                        OutlinedButton(onClick = { viewModel.pause(item.id) }, shapes = ButtonDefaults.shapes()) {
+                        OutlinedButton(
+                            onClick = { viewModel.pause(item.id) },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
                             ActionLabel(Icons.Filled.Pause, stringResource(R.string.pause))
+                        }
+                        OutlinedButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
+                            ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
+                        }
+                    }
+                    DownloadState.QUEUED, DownloadState.MERGING -> {
+                        OutlinedButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
+                            ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
                         }
                     }
                     DownloadState.PAUSED -> {
                         Button(onClick = { viewModel.resume(item.id) }, shapes = ButtonDefaults.shapes()) {
                             ActionLabel(Icons.Filled.PlayArrow, stringResource(R.string.resume))
                         }
+                        OutlinedButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
+                            ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
+                        }
                     }
-                    DownloadState.FAILED -> {
+                    DownloadState.FAILED, DownloadState.CANCELLED -> {
                         Button(onClick = { viewModel.retry(item.id) }, shapes = ButtonDefaults.shapes()) {
                             ActionLabel(Icons.Filled.Replay, stringResource(R.string.retry))
                         }
+                        OutlinedButton(onClick = onRemove, shapes = ButtonDefaults.shapes()) {
+                            ActionLabel(Icons.Filled.Delete, stringResource(R.string.delete_download))
+                        }
                     }
-                    else -> Unit
-                }
-                if (item.state != DownloadState.COMPLETED) {
-                    OutlinedButton(onClick = { viewModel.cancel(item.id) }, shapes = ButtonDefaults.shapes()) {
-                        ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel))
-                    }
-                    OutlinedButton(onClick = { viewModel.stop(item.id) }, shapes = ButtonDefaults.shapes()) {
-                        ActionLabel(Icons.Filled.Stop, stringResource(R.string.notification_stop))
-                    }
+                    DownloadState.COMPLETED -> Unit
                 }
             }
         }
@@ -270,7 +363,12 @@ private fun DownloadRow(item: DownloadItem, viewModel: DownloadsViewModel) {
  * with the M3 Expressive dropdown motion and reverses on dismiss.
  */
 @Composable
-private fun DownloadActionsMenu(item: DownloadItem, viewModel: DownloadsViewModel) {
+private fun DownloadActionsMenu(
+    item: DownloadItem,
+    viewModel: DownloadsViewModel,
+    onRemove: () -> Unit,
+    onNotice: (Int) -> Unit,
+) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
 
@@ -287,7 +385,7 @@ private fun DownloadActionsMenu(item: DownloadItem, viewModel: DownloadsViewMode
                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
                 onClick = {
                     expanded = false
-                    openSource(context, item.sourceUrl)
+                    openSource(context, item.sourceUrl, onNotice)
                 },
             )
             DropdownMenuItem(
@@ -303,7 +401,7 @@ private fun DownloadActionsMenu(item: DownloadItem, viewModel: DownloadsViewMode
                 leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
                 onClick = {
                     expanded = false
-                    copySource(context, item.sourceUrl)
+                    copySource(context, item.sourceUrl, onNotice)
                 },
             )
             DropdownMenuItem(
@@ -311,7 +409,7 @@ private fun DownloadActionsMenu(item: DownloadItem, viewModel: DownloadsViewMode
                 leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
                 onClick = {
                     expanded = false
-                    shareSource(context, item.sourceUrl, item.title)
+                    shareSource(context, item.sourceUrl, item.title, onNotice)
                 },
             )
             DropdownMenuItem(
@@ -319,29 +417,35 @@ private fun DownloadActionsMenu(item: DownloadItem, viewModel: DownloadsViewMode
                 leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                 onClick = {
                     expanded = false
-                    viewModel.delete(item.id)
+                    // Confirmed by the screen-level dialog, not removed here.
+                    onRemove()
                 },
             )
         }
     }
 }
 
-private fun openSource(context: Context, url: String) {
-    if (!hasSource(context, url)) return
+private fun openSource(context: Context, url: String, onNotice: (Int) -> Unit) {
+    if (!hasSource(url, onNotice)) return
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
     runCatching { context.startActivity(intent) }
-        .onFailure { Toast.makeText(context, R.string.no_source_link, Toast.LENGTH_SHORT).show() }
+        .onFailure { onNotice(R.string.no_source_link) }
 }
 
-private fun copySource(context: Context, url: String) {
-    if (!hasSource(context, url)) return
+private fun copySource(context: Context, url: String, onNotice: (Int) -> Unit) {
+    if (!hasSource(url, onNotice)) return
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText("link", url))
-    Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
+    onNotice(R.string.link_copied)
 }
 
-private fun shareSource(context: Context, url: String, title: String) {
-    if (!hasSource(context, url)) return
+private fun shareSource(
+    context: Context,
+    url: String,
+    title: String,
+    onNotice: (Int) -> Unit,
+) {
+    if (!hasSource(url, onNotice)) return
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, url)
@@ -352,9 +456,9 @@ private fun shareSource(context: Context, url: String, title: String) {
     }
 }
 
-private fun hasSource(context: Context, url: String): Boolean {
+private fun hasSource(url: String, onNotice: (Int) -> Unit): Boolean {
     if (url.isNotBlank()) return true
-    Toast.makeText(context, R.string.no_source_link, Toast.LENGTH_SHORT).show()
+    onNotice(R.string.no_source_link)
     return false
 }
 

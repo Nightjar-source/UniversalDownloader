@@ -31,8 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
@@ -93,7 +92,6 @@ fun BrowserScreen(
     val sniff = remember(url) { BrowserSniffState(url) }
     var pageProgress by remember { mutableIntStateOf(0) }
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
-    val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     // The floating title bar is 56dp tall with 8dp above and below it. Reserve
     // that plus the device's real status-bar inset, so the first page pixels
@@ -144,16 +142,20 @@ fun BrowserScreen(
     val siteBar = siteChrome?.barColor?.let { Color(it) }
     val siteOnBar = if (siteChrome?.lightStatusIcons == true) Color(0xFF1B1B1B) else Color.White
 
-    LaunchedEffect(notice) {
-        val message = notice ?: return@LaunchedEffect
-        snackbar.showSnackbar(resources.getString(message))
-        viewModel.consumeNotice()
-    }
+    // All browser feedback uses the app's own top bar: it floats above the page
+    // and above the format picker, and it can be swiped away. The old bottom
+    // snackbar sat under the sheet and was easy to miss.
+    val noticeText = notice?.let { resources.getString(it) }
+    var errorNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(errorMessage) {
-        if (errorMessage.isNotBlank() && media == null) {
-            snackbar.showSnackbar(errorMessage)
-        }
+        if (errorMessage.isNotBlank() && media == null) errorNotice = errorMessage
     }
+    AppNoticeBar(
+        message = noticeText ?: errorNotice,
+        onDismiss = {
+            if (noticeText != null) viewModel.consumeNotice() else errorNotice = null
+        },
+    )
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
@@ -395,14 +397,6 @@ fun BrowserScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
-
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 84.dp, start = 16.dp, end = 16.dp),
-        )
     }
 
     if (sheetOpen && media != null) {
