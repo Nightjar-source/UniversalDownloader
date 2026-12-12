@@ -1,5 +1,7 @@
 package com.karrar.downloadmanager
 
+import com.karrar.downloadmanager.core.network.CorsRelay
+import com.karrar.downloadmanager.core.network.CorsRelays
 import com.karrar.downloadmanager.core.network.DownloadFailures
 import com.karrar.downloadmanager.core.network.ProxyCountries
 import com.karrar.downloadmanager.core.network.ProxyDirectory
@@ -24,12 +26,14 @@ class ProxyLayerTest {
     fun reset() {
         ProxyDirectory.configure(enabled = true, country = null)
         ProxyDirectory.clear()
+        CorsRelays.clearFailed()
     }
 
     @After
     fun tearDown() {
         ProxyDirectory.configure(enabled = true, country = null)
         ProxyDirectory.clear()
+        CorsRelays.clearFailed()
     }
 
     @Test
@@ -120,6 +124,51 @@ class ProxyLayerTest {
         assertTrue(ProxyCountries.codes.contains("IQ"))
         assertTrue(ProxyCountries.codes.size > 40)
         assertTrue(ProxyCountries.label("IQ").isNotBlank())
+    }
+
+    @Test
+    fun `backup relays keep the requested URLs`() {
+        val required = listOf(
+            "https://corsproxy.io/?url=",
+            "https://api.allorigins.win/raw?url=",
+            "https://api.codetabs.com/v1/proxy/?quest=",
+            "https://thingproxy.freeboard.io/fetch/",
+            "https://cors.eu.org/",
+            "https://proxy.cors.sh/",
+            "https://cors-anywhere.herokuapp.com/",
+            "https://crossorigin.me/",
+            "https://yacdn.org/proxy/",
+            "https://api.cors.lol/?url=",
+            "https://cors-proxy.htmldriven.com/?url=",
+            "https://corsproxy.io/?key=f6715296&url=",
+            "https://proxy.corsfix.com/?url=",
+        )
+        val prefixes = CorsRelays.all.map { it.prefix }
+        required.forEach { assertTrue(it in prefixes) }
+        assertEquals(required.size, CorsRelays.all.size)
+    }
+
+    @Test
+    fun `a relay encodes the whole target instead of trusting it`() {
+        val relay = CorsRelay("test", "https://corsproxy.io/?url=")
+        val target = "https://example.com/a?x=1&y=2"
+
+        val wrapped = relay.wrap(target)
+
+        assertTrue(wrapped.startsWith("https://corsproxy.io/?url=https%3A%2F%2Fexample.com"))
+        assertTrue(wrapped.contains("%3Fx%3D1%26y%3D2"))
+    }
+
+    @Test
+    fun `a dead relay is dropped and the rest keep rotating`() {
+        val first = CorsRelays.ordered(1).single()
+        CorsRelays.markFailed(first.key)
+
+        assertTrue(CorsRelays.ordered(20).none { it.key == first.key })
+        assertTrue(CorsRelays.all.size - 1 == CorsRelays.ordered(20).size)
+
+        CorsRelays.clearFailed()
+        assertEquals(CorsRelays.all.size, CorsRelays.ordered(20).size)
     }
 
     @Test

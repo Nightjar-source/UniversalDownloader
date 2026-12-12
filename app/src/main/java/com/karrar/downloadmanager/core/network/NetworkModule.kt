@@ -30,8 +30,12 @@ object NetworkModule {
     /** How many free proxies one request may probe before the app gives up. */
     private const val MAX_PROXY_HOPS = 5
 
-    /** Total time the ladder may spend on proxies, so analysis never freezes. */
+    /** Total time the ladder may spend on IP proxies, so analysis never freezes. */
     private const val PROXY_BUDGET_MS = 45_000L
+
+    /** Backup CORS relays come before IP proxies but get their own small budget. */
+    private const val CORS_BUDGET_MS = 24_000L
+    private const val MAX_CORS_RELAYS = 6
 
     /**
      * One client per proxy endpoint, built lazily and reused. A free proxy that
@@ -53,6 +57,21 @@ object NetworkModule {
                 .build()
         }
     }
+
+    /**
+     * Client for the backup CORS relays. It stays direct: the relay already
+     * performs the fetch server-side, and a short per-call timeout keeps a dead
+     * relay from eating the budget of the IP-proxy rung that follows.
+     */
+    private val corsClient: OkHttpClient = OkHttpClient.Builder()
+        .dns(SafeDns)
+        .proxy(Proxy.NO_PROXY)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
 
     /** The destination's expected identity, plus language. Never a credential. */
     private fun decorate(request: Request): Request {
@@ -97,10 +116,11 @@ object NetworkModule {
     }
 
     /**
-     * Direct first, then the browser identity, then the free proxies one after
-     * another. Nothing is retried over a route that just answered normally, and
-     * the ladder ends by returning the last real answer (or the direct error),
-     * so a caller always sees a truthful status.
+     * Direct first, then the browser identity, then the backup CORS relays, then
+     * the free IP proxies one after another. Nothing is retried over a route
+     * that just answered normally, and the ladder ends by returning the last
+     * real answer (or the direct error), so a caller always sees a truthful
+     * status. A dead relay or proxy only costs latency, never a download.
      */
     private class RouteEscalator : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
@@ -132,6 +152,35 @@ object NetworkModule {
                 }
                 lastBlocked?.close()
                 lastBlocked = browserTry
+            }
+
+            // Third rung: fixed allow-listed CORS relays fetch the URL for us.
+            // They are tried one by one, with their own budget so a slow relay
+            // cannot consume the time reserved for the IP-proxy rung.
+            val relayDeadline = System.currentTimeMillis() + CORS_BUDGET_MS
+            for (relay in CorsRelays.ordered(MAX_CORS_RELAYS)) {
+                if (System.currentTimeMillis() >= relayDeadline) break
+                val wrapped = relay.wrap(request.url.toString())
+                val relayed = try {
+                    corsClient.newCall(
+                        Request.Builder()
+                            .url(wrapped)
+                            .header("User-Agent", USER_AGENT)
+                            .header("Accept", "*/*")
+                            .build()
+                    ).execute()
+                } catch (_: IOException) {
+                    null
+                }
+                if (relayed != null) {
+                    if (relayed.code !in BLOCKED_CODES) {
+                        lastBlocked?.close()
+                        return relayed
+                    }
+                    lastBlocked?.close()
+                    lastBlocked = relayed
+                }
+                CorsRelays.markFailed(relay.key)
             }
 
             val deadline = System.currentTimeMillis() + PROXY_BUDGET_MS

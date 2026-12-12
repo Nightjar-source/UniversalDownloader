@@ -210,7 +210,7 @@
     <string name="fetching_formats_subtitle">Checking quality and size, one moment</string>
     <string name="settings_network">Network and routing</string>
     <string name="settings_proxy">Free proxy fallback</string>
-    <string name="settings_proxy_desc">Starts with the direct link, then a browser identity, then the free proxies one after another. A direct connection is always the last resort, and a proxy can never block a download.</string>
+    <string name="settings_proxy_desc">Starts with the direct link, then a browser identity, then backup CORS relays, then free proxies one after another. Every route is tried in order; a dead relay or proxy can never block a download.</string>
     <string name="settings_proxy_country">Exit country</string>
     <string name="proxy_any">Any country</string>
     <string name="proxy_status_loading">Fetching the free proxy list…</string>

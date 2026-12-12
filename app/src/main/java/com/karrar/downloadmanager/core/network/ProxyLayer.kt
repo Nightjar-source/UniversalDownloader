@@ -113,6 +113,63 @@ object ProxyDirectory {
 }
 
 /**
+ * An HTTPS relay that fetches the target URL on the app's behalf. The target is
+ * appended URL-encoded to a fixed prefix, so no user input can turn this into an
+ * open proxy: the relay host is allow-listed here and never comes from a URL.
+ */
+data class CorsRelay(val key: String, val prefix: String) {
+    fun wrap(target: String): String =
+        prefix + java.net.URLEncoder.encode(target, "UTF-8")
+}
+
+/**
+ * Backup relays for the cases an IP:port proxy cannot help with — for example a
+ * site that blocks the proxy's country or a CDN that refuses CONNECT requests.
+ * These are a *later* rung, not a new default route: direct → browser identity →
+ * these relays → free IP proxies. A relay that fails is dropped for the session.
+ */
+object CorsRelays {
+    private val relays = listOf(
+        CorsRelay("corsproxy", "https://corsproxy.io/?url="),
+        CorsRelay("allorigins", "https://api.allorigins.win/raw?url="),
+        CorsRelay("codetabs", "https://api.codetabs.com/v1/proxy/?quest="),
+        CorsRelay("thingproxy", "https://thingproxy.freeboard.io/fetch/"),
+        CorsRelay("cors-eu", "https://cors.eu.org/"),
+        CorsRelay("cors-sh", "https://proxy.cors.sh/"),
+        CorsRelay("cors-anywhere", "https://cors-anywhere.herokuapp.com/"),
+        CorsRelay("crossorigin", "https://crossorigin.me/"),
+        CorsRelay("yacdn", "https://yacdn.org/proxy/"),
+        CorsRelay("cors-lol", "https://api.cors.lol/?url="),
+        CorsRelay("htmldriven", "https://cors-proxy.htmldriven.com/?url="),
+        CorsRelay("corsproxy-key", "https://corsproxy.io/?key=f6715296&url="),
+        CorsRelay("corsfix", "https://proxy.corsfix.com/?url="),
+    )
+
+    private val failed = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val cursor = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** All configured relays, useful for settings/tests. */
+    val all: List<CorsRelay> get() = relays
+
+    /** Up to [max] still-working relays, starting point rotating per call. */
+    fun ordered(max: Int): List<CorsRelay> {
+        if (max <= 0) return emptyList()
+        val usable = relays.filterNot { it.key in failed }
+        if (usable.isEmpty()) return emptyList()
+        val start = Math.floorMod(cursor.getAndIncrement(), usable.size)
+        return (0 until minOf(max, usable.size)).map { usable[(start + it) % usable.size] }
+    }
+
+    /** A relay that refused or timed out is not probed again in this session. */
+    fun markFailed(key: String) {
+        if (key !in failed) failed.add(key)
+    }
+
+    /** For settings changes and tests: forget the dead-relay memory. */
+    fun clearFailed() = failed.clear()
+}
+
+/**
  * Exit countries offered in Settings. Every code has a per-country free list;
  * the list is broad on purpose, not Iraq-only.
  */

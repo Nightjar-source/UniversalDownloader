@@ -210,7 +210,7 @@
     <string name="fetching_formats_subtitle">نتحقق من الجودة والحجم، لحظات</string>
     <string name="settings_network">الشبكة والتوجيه</string>
     <string name="settings_proxy">بروكسي مجاني مساعد</string>
-    <string name="settings_proxy_desc">يبدأ بالرابط الأصلي مباشرة، ثم بهوية المتصفح، ثم البروكسيات المجانية واحدًا بعد الآخر. الاتصال المباشر يبقى الخيار الأخير، والبروكسي لا يمنع التنزيل أبدًا.</string>
+    <string name="settings_proxy_desc">يبدأ بالرابط الأصلي مباشرة، ثم بهوية المتصفح، ثم بروكسيات CORS الاحتياطية، ثم البروكسيات المجانية واحدًا بعد الآخر. تُرَّب المسارات بالتسلسل، وموت أي بروكسي لا يمنع التنزيل أبدًا.</string>
     <string name="settings_proxy_country">بلد الخروج</string>
     <string name="proxy_any">أي دولة</string>
     <string name="proxy_status_loading">جاري جلب قائمة البروكسيات المجانية…</string>
