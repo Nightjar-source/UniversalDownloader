@@ -126,12 +126,12 @@ class ProxyLayerTest {
     fun `a failed download publishes one throttled notice token`() {
         DownloadFailures.consume()
 
-        DownloadFailures.notify()
+        DownloadFailures.publish()
         val first = DownloadFailures.inbox.value
         assertTrue(first > 0L)
 
         // A burst of failures in the same batch must not stack notice bars.
-        DownloadFailures.notify()
+        DownloadFailures.publish()
         assertEquals(first, DownloadFailures.inbox.value)
 
         DownloadFailures.consume()

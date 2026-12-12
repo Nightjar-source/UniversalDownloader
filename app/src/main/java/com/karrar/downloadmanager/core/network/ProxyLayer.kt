@@ -146,7 +146,9 @@ object DownloadFailures {
     @Volatile
     private var lastAt = 0L
 
-    fun notify() {
+    // Not named `notify`: that clashes with java.lang.Object.notify() at the
+    // JVM level (accidental override) and fails compilation.
+    fun publish() {
         val now = System.currentTimeMillis()
         if (now - lastAt < 2_500L) return
         lastAt = now

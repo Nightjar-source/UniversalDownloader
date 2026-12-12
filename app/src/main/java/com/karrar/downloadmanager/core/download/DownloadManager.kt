@@ -1012,7 +1012,7 @@ class DownloadManager(
         DownloadService.notifyFailed(context, item.id, item.title, null)
         // The in-app notice bar ("download failed") is driven by this token; the
         // system notification alone is easy to miss while the app is foreground.
-        com.karrar.downloadmanager.core.network.DownloadFailures.notify()
+        com.karrar.downloadmanager.core.network.DownloadFailures.publish()
     }
 
     fun tempFile(id: Long): File = File(destDir(), ".$id.part")

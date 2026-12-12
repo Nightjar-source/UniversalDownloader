@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.core.model.AppSettings
 import com.karrar.downloadmanager.core.model.ThemeMode
@@ -55,7 +56,7 @@ fun AppTheme(settings: Flow<AppSettings>, content: @Composable () -> Unit) {
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
         shapes = KarrarExpressiveShapes,
-        typography = Typography(),
+        typography = KarrarTypography,
         content = content,
     )
 }
@@ -79,3 +80,34 @@ val KarrarExpressiveShapes = Shapes(
 
 /** Backwards-compatible name used by existing code. */
 val ExpressiveShapes: Shapes get() = KarrarExpressiveShapes
+
+/**
+ * Every Material 3 type role carries the app's trimmed line box.
+ *
+ * Applying it here — instead of at each `Text` call — is what makes the
+ * standard truly global: screens, sheets, dialogs, menus, snackbars and any
+ * component that reads `MaterialTheme.typography` get the same centered
+ * line-height adjustment, so no surface is left with the default blank strip.
+ */
+private fun TextStyle.withAppLineHeight(): TextStyle =
+    copy(lineHeightStyle = TextStandard.trimmedLines)
+
+val KarrarTypography: Typography = Typography().let { base ->
+    base.copy(
+        displayLarge = base.displayLarge.withAppLineHeight(),
+        displayMedium = base.displayMedium.withAppLineHeight(),
+        displaySmall = base.displaySmall.withAppLineHeight(),
+        headlineLarge = base.headlineLarge.withAppLineHeight(),
+        headlineMedium = base.headlineMedium.withAppLineHeight(),
+        headlineSmall = base.headlineSmall.withAppLineHeight(),
+        titleLarge = base.titleLarge.withAppLineHeight(),
+        titleMedium = base.titleMedium.withAppLineHeight(),
+        titleSmall = base.titleSmall.withAppLineHeight(),
+        bodyLarge = base.bodyLarge.withAppLineHeight(),
+        bodyMedium = base.bodyMedium.withAppLineHeight(),
+        bodySmall = base.bodySmall.withAppLineHeight(),
+        labelLarge = base.labelLarge.withAppLineHeight(),
+        labelMedium = base.labelMedium.withAppLineHeight(),
+        labelSmall = base.labelSmall.withAppLineHeight(),
+    )
+}
