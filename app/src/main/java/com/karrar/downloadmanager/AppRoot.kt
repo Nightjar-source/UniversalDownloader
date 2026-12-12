@@ -5,7 +5,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -230,26 +232,26 @@ fun AppRoot(
                                 if (fromTab && toTab) {
                                     // Switching bottom-navigation tabs is a lateral move:
                                     // a short liquid cross-fade, never a push animation.
-                                    fadeIn(spring(stiffness = 900f)) togetherWith
-                                        fadeOut(spring(stiffness = 1100f))
+                                    fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f)) togetherWith
+                                        fadeOut(spring(dampingRatio = 0.92f, stiffness = 420f))
                                 } else {
-                                    // Pushing a detail screen (player / browser) uses the
-                                    // Material shared-axis X motion with M3E springs.
+                                    // Pushing a detail screen (player / browser) uses a
+                                    // fluid shared-axis X motion with gentle springs.
                                     (slideInHorizontally(
-                                        spring(dampingRatio = 0.82f, stiffness = 420f)
-                                    ) { it * navDirection / 8 } + fadeIn(spring(stiffness = 600f))) togetherWith
+                                        spring(dampingRatio = 0.88f, stiffness = 340f)
+                                    ) { it * navDirection / 10 } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 360f))) togetherWith
                                         (slideOutHorizontally(
-                                            spring(dampingRatio = 0.9f, stiffness = 500f)
-                                        ) { -it * navDirection / 12 } + fadeOut(spring(stiffness = 700f)))
+                                            spring(dampingRatio = 0.92f, stiffness = 420f)
+                                        ) { -it * navDirection / 14 } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 460f)))
                                 }
                             },
                             popTransitionSpec = {
                                 (slideInHorizontally(
-                                    spring(dampingRatio = 0.85f, stiffness = 460f)
-                                ) { -it * navDirection / 8 } + fadeIn(spring(stiffness = 650f))) togetherWith
+                                    spring(dampingRatio = 0.9f, stiffness = 360f)
+                                ) { -it * navDirection / 10 } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
                                     (slideOutHorizontally(
-                                        spring(dampingRatio = 0.9f, stiffness = 500f)
-                                    ) { it * navDirection / 8 } + fadeOut(spring(stiffness = 700f)))
+                                        spring(dampingRatio = 0.92f, stiffness = 440f)
+                                    ) { it * navDirection / 10 } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 480f)))
                             },
                         )
                     }
@@ -310,7 +312,13 @@ fun AppRoot(
  */
 @Composable
 private fun AnimatedHideOnIme(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(visible = visible) { content() }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(spring(dampingRatio = 0.9f, stiffness = 420f)) +
+            slideInVertically(spring(dampingRatio = 0.9f, stiffness = 420f)) { it / 6 },
+        exit = fadeOut(spring(dampingRatio = 0.92f, stiffness = 520f)) +
+            slideOutVertically(spring(dampingRatio = 0.92f, stiffness = 520f)) { it / 6 },
+    ) { content() }
 }
 
 /**
