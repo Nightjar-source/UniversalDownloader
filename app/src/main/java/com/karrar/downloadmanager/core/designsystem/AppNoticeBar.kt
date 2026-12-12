@@ -3,7 +3,6 @@ package com.karrar.downloadmanager.core.designsystem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -105,9 +104,8 @@ private fun NoticeSurface(text: String, onClose: () -> Unit) {
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 460.dp),
-            shape = RoundedCornerShape(20.dp),
+                .widthIn(min = 220.dp, max = 480.dp),
+            shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.inverseSurface,
             contentColor = MaterialTheme.colorScheme.inverseOnSurface,
             shadowElevation = 10.dp,
@@ -125,10 +123,12 @@ private fun NoticeSurface(text: String, onClose: () -> Unit) {
                 )
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.bodyMedium,
+                    // Centered glyph box with a trimmed line box: no blank strip
+                    // above the first line or under the last one inside the pill.
+                    style = MaterialTheme.typography.bodyMedium.centered(),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.widthIn(max = 320.dp),
                 )
                 IconButton(
                     onClick = onClose,

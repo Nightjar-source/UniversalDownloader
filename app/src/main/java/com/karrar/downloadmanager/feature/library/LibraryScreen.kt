@@ -72,6 +72,7 @@ import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
+import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
@@ -298,17 +299,25 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
         AlertDialog(
             onDismissRequest = closeDialog,
             icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-            title = { Text(stringResource(R.string.library_delete_confirm_title)) },
+            title = {
+                Text(
+                    text = stringResource(R.string.library_delete_confirm_title),
+                    style = MaterialTheme.typography.headlineSmall.centered(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        stringResource(R.string.library_delete_confirm_text, pending.name),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = stringResource(R.string.library_delete_confirm_text, pending.name),
+                        style = MaterialTheme.typography.bodyMedium.centered(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        stringResource(R.string.library_delete_phone_warning),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = stringResource(R.string.library_delete_phone_warning),
+                        style = MaterialTheme.typography.bodySmall.centered(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Button(
                         onClick = applyDeleteFromApp,

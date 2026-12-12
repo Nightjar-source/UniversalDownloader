@@ -30,7 +30,9 @@ class SettingsRepository(private val context: Context) {
             language = runCatching { LanguageMode.valueOf(prefs[languageKey] ?: "") }
                 .getOrDefault(LanguageMode.SYSTEM),
             wifiOnly = prefs[wifiOnlyKey] ?: false,
-            proxyEnabled = prefs[proxyEnabledKey] ?: false,
+            // Helper proxies are on out of the box; an explicit "off" from a
+            // previous session is respected (the key is stored, not defaulted).
+            proxyEnabled = prefs[proxyEnabledKey] ?: true,
             proxyCountry = prefs[proxyCountryKey]?.takeIf { it.length == 2 },
         )
     }

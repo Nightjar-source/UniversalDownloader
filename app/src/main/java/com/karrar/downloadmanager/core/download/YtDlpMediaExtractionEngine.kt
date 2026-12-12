@@ -80,29 +80,44 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
 
     override suspend fun getInfo(url: String): MediaInfo = withContext(Dispatchers.IO) {
         ensureInitialized()
+        // Direct first. Only a failed direct extraction retries once through a
+        // free proxy; the proxy is a fallback, never the default route.
         try {
-            val response = YoutubeDL.execute(
-                YoutubeDLRequest(url)
-                    .addOption("--no-warnings")
-                    .applyIdentity(url)
-                    .addOption("--dump-single-json"),
-                null,
-                false,
-            )
-            val json = response.out.lineSequence()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("{") && it.endsWith("}") }
-                ?: throw AppErrorException(AppError.Engine("no JSON metadata returned"))
-            parseMediaInfo(json, url)
-        } catch (e: AppErrorException) {
-            throw e
-        } catch (e: CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            throw AppErrorException(
-                AppError.Engine(EngineErrorText.sanitize(t, "extraction failed"))
-            )
+            return@withContext getInfoDirect(url)
+        } catch (direct: Throwable) {
+            if (direct is CancellationException) throw direct
+            val hop = com.karrar.downloadmanager.core.network.ProxyDirectory
+                .ordered(1).firstOrNull() ?: throw direct.asAppError()
+            try {
+                return@withContext getInfoDirect(url, hop)
+            } catch (second: Throwable) {
+                if (second is CancellationException) throw second
+                throw second.asAppError()
+            }
         }
+    }
+
+    private fun Throwable.asAppError(): AppErrorException =
+        this as? AppErrorException
+            ?: AppErrorException(AppError.Engine(EngineErrorText.sanitize(this, "extraction failed")))
+
+    private suspend fun getInfoDirect(
+        url: String,
+        proxy: com.karrar.downloadmanager.core.network.ProxyEndpoint? = null,
+    ): MediaInfo {
+        val response = YoutubeDL.execute(
+            YoutubeDLRequest(url)
+                .addOption("--no-warnings")
+                .applyIdentity(url, proxy)
+                .addOption("--dump-single-json"),
+            null,
+            false,
+        )
+        val json = response.out.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("{") && it.endsWith("}") }
+            ?: throw AppErrorException(AppError.Engine("no JSON metadata returned"))
+        return parseMediaInfo(json, url)
     }
 
     override suspend fun getFormats(url: String): List<MediaFormat> = getInfo(url).formats
@@ -111,18 +126,19 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
      * Sends the identity the destination expects (YouTube/TikTok/Bilibili app
      * agents) instead of a generic client, which is the first and cheapest way
      * past a site that rejects unknown clients.
+     *
+     * [proxy] is only ever passed on a retry, after the direct attempt failed:
+     * the direct route always comes first.
      */
-    private fun YoutubeDLRequest.applyIdentity(url: String): YoutubeDLRequest {
+    private fun YoutubeDLRequest.applyIdentity(
+        url: String,
+        proxy: com.karrar.downloadmanager.core.network.ProxyEndpoint? = null,
+    ): YoutubeDLRequest {
         val identity: RequestIdentity = RequestIdentities.forHost(
             runCatching { java.net.URI(url).host }.getOrNull()
         )
         addOption("--user-agent", identity.userAgent)
-        // Same optional free proxy the HTTP path uses, so enabling it in
-        // Settings also helps a geo-refused extraction. Direct stays available
-        // because the pool is only consulted when the user turned it on.
-        com.karrar.downloadmanager.core.network.ProxyDirectory.pick(1).firstOrNull()?.let {
-            addOption("--proxy", it.key)
-        }
+        proxy?.let { addOption("--proxy", it.key) }
         identity.extraHeaders.forEach { (name, value) ->
             val safeName = name.isNotBlank() &&
                 name.none { it == '\r' || it == '\n' || it == ':' }
@@ -151,128 +167,144 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             "%(title).80s [%(id)s].%(ext)s"
         ).absolutePath
 
-        val ytRequest = YoutubeDLRequest(source)
-            .addOption("--no-playlist")
-            .applyIdentity(source)
-            .addOption("--no-mtime")
-            .addOption("--newline")
-            .addOption("--progress")
-            // Resume over the retained partial file instead of restarting from
-            // zero after a pause (also the yt-dlp standard for retries).
-            .addOption("--continue")
-            .addOption(
-                "--progress-template",
-                "download:$PROGRESS_TOKEN%(progress.downloaded_bytes)s|" +
-                    "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|" +
-                    "%(progress.speed)s|%(progress.eta)s",
-            )
-            .addOption("--print", "after_move:filepath")
-            .addOption("-o", outputTemplate)
-
-        if (request.audioOnly) {
-            // Honour the audio format the user picked; explicit MP3 extraction
-            // always starts from bestaudio with best combined fallback. FFmpeg
-            // then re-encodes either to MP3. `formatId` pseudo-ids are safe.
-            val f = when {
-                formatId == "extract_mp3" -> "bestaudio/best"
-                formatId.isBlank() || formatId == "best" || formatId == "bestaudio" ->
-                    "bestaudio/best"
-                formatId.contains('+') -> formatId
-                else -> "$formatId/bestaudio/best"
-            }
-            ytRequest.addOption("-f", f)
-            ytRequest.addOption("--extract-audio")
-                .addOption("--audio-format", "mp3")
-                .addOption("--audio-quality", "0")
-        } else {
-            // Prefer progressive or merge video+audio to avoid failures on video-only format ids.
-            val f = when {
-                request.forceCombinedAudio -> "bestvideo*+bestaudio/best"
-                formatId.isBlank() || formatId == "best" -> "bestvideo*+bestaudio/best"
-                formatId.contains('+') -> formatId
-                formatId == "bestaudio" -> "bestaudio/best"
-                // A video-only id must always be paired with an audio stream;
-                // this is exactly what produced silent files before.
-                request.needsAudioMerge -> "$formatId+bestaudio/$formatId/best"
-                else -> "$formatId/best"
-            }
-            ytRequest.addOption("-f", f)
-            ytRequest.addOption("--merge-output-format", "mp4")
-        }
-        request.maxHeight?.let { height ->
-            if (height > 0) ytRequest.addOption("-S", "res:$height")
-        }
-        request.requestHeaders.forEach { (name, value) ->
-            val safeName = name.trim()
-            val headerBlocked = safeName.equals("Cookie", ignoreCase = true) ||
-                safeName.equals("Set-Cookie", ignoreCase = true) ||
-                safeName.equals("Authorization", ignoreCase = true)
-            val malformed = safeName.any { it == '\r' || it == '\n' || it == ':' } ||
-                value.any { it == '\r' || it == '\n' }
-            if (safeName.isNotBlank() && !headerBlocked && !malformed) {
-                ytRequest.addOption("--add-header", "$safeName:$value")
-            }
-        }
-
-        try {
-            val response = YoutubeDL.execute(
-                ytRequest,
-                processId,
-                callback = { percent, etaSeconds, line ->
-                    val raw = parseProgressLine(line)
-                    val bytes = raw?.bytes ?: 0L
-                    val total = raw?.total
-                    val resolvedPercent = raw?.percent ?: percent.takeIf { it >= 0f }
-                    onProgress(
-                        DownloadProgress(
-                            percent = resolvedPercent,
-                            bytesDownloaded = bytes,
-                            totalBytes = total,
-                            speedBps = raw?.speed,
-                            etaSeconds = raw?.eta ?: etaSeconds.takeIf { it >= 0L },
-                            state = DownloadState.DOWNLOADING,
-                        )
-                    )
-                },
-            )
-            if (response.exitCode != 0) {
-                val raw = listOf(response.err, response.out).filter { it.isNotBlank() }
-                    .joinToString("\n")
-                return@withContext DownloadResult.Failure(
-                    EngineErrorText.sanitize(RuntimeException(raw), "download failed")
+        suspend fun attempt(
+            proxy: com.karrar.downloadmanager.core.network.ProxyEndpoint?,
+        ): DownloadResult {
+            val ytRequest = YoutubeDLRequest(source)
+                .addOption("--no-playlist")
+                .applyIdentity(source, proxy)
+                .addOption("--no-mtime")
+                .addOption("--newline")
+                .addOption("--progress")
+                // Resume over the retained partial file instead of restarting from
+                // zero after a pause (also the yt-dlp standard for retries).
+                .addOption("--continue")
+                .addOption(
+                    "--progress-template",
+                    "download:$PROGRESS_TOKEN%(progress.downloaded_bytes)s|" +
+                        "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|" +
+                        "%(progress.speed)s|%(progress.eta)s",
                 )
-            }
-            val file = extractOutputPath(response.out, outputDir)
-                ?: outputDir.listFiles()
-                    ?.filter { it.isFile && isMediaFile(it) }
-                    ?.maxByOrNull { it.lastModified() }
-                ?: return@withContext DownloadResult.Failure("download finished but no output file was found")
+                .addOption("--print", "after_move:filepath")
+                .addOption("-o", outputTemplate)
 
-            val mime = mimeFor(file.extension)
-            val kind = DirectMediaAdapter.mediaKind(mime)
-            val item = DownloadItem(
-                sourceUrl = source,
-                directUrl = source,
-                title = file.name,
-                formatId = formatId,
-                mimeType = mime,
-                kind = kind,
-                state = DownloadState.COMPLETED,
-                bytesDownloaded = file.length(),
-                totalBytes = file.length(),
-                filePath = file.absolutePath,
-                updatedAt = System.currentTimeMillis(),
-            )
-            DownloadResult.Success(item = item, path = file.absolutePath)
-        } catch (_: YoutubeDL.CanceledException) {
-            DownloadResult.Cancelled
-        } catch (_: CancellationException) {
-            DownloadResult.Cancelled
-        } catch (e: YoutubeDLException) {
-            DownloadResult.Failure(EngineErrorText.sanitize(e, "download failed").take(MAX_MESSAGE))
-        } catch (t: Throwable) {
-            DownloadResult.Failure(EngineErrorText.sanitize(t, "download failed").take(MAX_MESSAGE))
+            if (request.audioOnly) {
+                // Honour the audio format the user picked; explicit MP3 extraction
+                // always starts from bestaudio with best combined fallback. FFmpeg
+                // then re-encodes either to MP3. `formatId` pseudo-ids are safe.
+                val f = when {
+                    formatId == "extract_mp3" -> "bestaudio/best"
+                    formatId.isBlank() || formatId == "best" || formatId == "bestaudio" ->
+                        "bestaudio/best"
+                    formatId.contains('+') -> formatId
+                    else -> "$formatId/bestaudio/best"
+                }
+                ytRequest.addOption("-f", f)
+                ytRequest.addOption("--extract-audio")
+                    .addOption("--audio-format", "mp3")
+                    .addOption("--audio-quality", "0")
+            } else {
+                // Prefer progressive or merge video+audio to avoid failures on video-only format ids.
+                val f = when {
+                    request.forceCombinedAudio -> "bestvideo*+bestaudio/best"
+                    formatId.isBlank() || formatId == "best" -> "bestvideo*+bestaudio/best"
+                    formatId.contains('+') -> formatId
+                    formatId == "bestaudio" -> "bestaudio/best"
+                    // A video-only id must always be paired with an audio stream;
+                    // this is exactly what produced silent files before.
+                    request.needsAudioMerge -> "$formatId+bestaudio/$formatId/best"
+                    else -> "$formatId/best"
+                }
+                ytRequest.addOption("-f", f)
+                ytRequest.addOption("--merge-output-format", "mp4")
+            }
+            request.maxHeight?.let { height ->
+                if (height > 0) ytRequest.addOption("-S", "res:$height")
+            }
+            request.requestHeaders.forEach { (name, value) ->
+                val safeName = name.trim()
+                val headerBlocked = safeName.equals("Cookie", ignoreCase = true) ||
+                    safeName.equals("Set-Cookie", ignoreCase = true) ||
+                    safeName.equals("Authorization", ignoreCase = true)
+                val malformed = safeName.any { it == '\r' || it == '\n' || it == ':' } ||
+                    value.any { it == '\r' || it == '\n' }
+                if (safeName.isNotBlank() && !headerBlocked && !malformed) {
+                    ytRequest.addOption("--add-header", "$safeName:$value")
+                }
+            }
+
+            return try {
+                val response = YoutubeDL.execute(
+                    ytRequest,
+                    processId,
+                    callback = { percent, etaSeconds, line ->
+                        val raw = parseProgressLine(line)
+                        val bytes = raw?.bytes ?: 0L
+                        val total = raw?.total
+                        val resolvedPercent = raw?.percent ?: percent.takeIf { it >= 0f }
+                        onProgress(
+                            DownloadProgress(
+                                percent = resolvedPercent,
+                                bytesDownloaded = bytes,
+                                totalBytes = total,
+                                speedBps = raw?.speed,
+                                etaSeconds = raw?.eta ?: etaSeconds.takeIf { it >= 0L },
+                                state = DownloadState.DOWNLOADING,
+                            )
+                        )
+                    },
+                )
+                if (response.exitCode != 0) {
+                    val raw = listOf(response.err, response.out).filter { it.isNotBlank() }
+                        .joinToString("\n")
+                    DownloadResult.Failure(
+                        EngineErrorText.sanitize(RuntimeException(raw), "download failed")
+                    )
+                } else {
+                    val file = extractOutputPath(response.out, outputDir)
+                        ?: outputDir.listFiles()
+                            ?.filter { it.isFile && isMediaFile(it) }
+                            ?.maxByOrNull { it.lastModified() }
+                    if (file == null) {
+                        DownloadResult.Failure("download finished but no output file was found")
+                    } else {
+                        val mime = mimeFor(file.extension)
+                        val kind = DirectMediaAdapter.mediaKind(mime)
+                        val item = DownloadItem(
+                            sourceUrl = source,
+                            directUrl = source,
+                            title = file.name,
+                            formatId = formatId,
+                            mimeType = mime,
+                            kind = kind,
+                            state = DownloadState.COMPLETED,
+                            bytesDownloaded = file.length(),
+                            totalBytes = file.length(),
+                            filePath = file.absolutePath,
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                        DownloadResult.Success(item = item, path = file.absolutePath)
+                    }
+                }
+            } catch (_: YoutubeDL.CanceledException) {
+                DownloadResult.Cancelled
+            } catch (_: CancellationException) {
+                DownloadResult.Cancelled
+            } catch (e: YoutubeDLException) {
+                DownloadResult.Failure(EngineErrorText.sanitize(e, "download failed").take(MAX_MESSAGE))
+            } catch (t: Throwable) {
+                DownloadResult.Failure(EngineErrorText.sanitize(t, "download failed").take(MAX_MESSAGE))
+            }
         }
+
+        // Direct first; only a real failure retries once through a free proxy.
+        val direct = attempt(null)
+        if (direct is DownloadResult.Failure) {
+            val hop = com.karrar.downloadmanager.core.network.ProxyDirectory
+                .ordered(1).firstOrNull()
+            if (hop != null) return@withContext attempt(hop)
+        }
+        direct
     }
 
     override suspend fun cancel(downloadId: String) {

@@ -69,6 +69,7 @@ import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.MotionTokens
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.formatBytes
+import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.core.model.FormatClassifier
@@ -612,7 +613,13 @@ private fun ImageSlideshowDialog(
     val pagerState = rememberPagerState(pageCount = { images.size })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.image_slideshow)) },
+        title = {
+            Text(
+                text = stringResource(R.string.image_slideshow),
+                style = MaterialTheme.typography.headlineSmall.centered(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HorizontalPager(
@@ -673,13 +680,20 @@ private fun OtherFormatsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.formats_other_title)) },
+        title = {
+            Text(
+                text = stringResource(R.string.formats_other_title),
+                style = MaterialTheme.typography.headlineSmall.centered(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.formats_other_desc),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.centered(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 formats.take(30).forEach { format ->
                     val detail = listOfNotNull(

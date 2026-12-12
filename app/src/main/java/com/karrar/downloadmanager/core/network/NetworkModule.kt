@@ -2,12 +2,13 @@ package com.karrar.downloadmanager.core.network
 
 import com.karrar.downloadmanager.core.security.SafeDns
 import okhttp3.Dispatcher
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.net.Proxy
-import java.net.SocketTimeoutException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 object NetworkModule {
@@ -20,81 +21,151 @@ object NetworkModule {
             "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 
     /**
-     * Responses retried once over the direct route **only while the user
-     * enabled proxies**. With proxies off, nothing in this app retries, and
-     * no request can ever be routed through one. The retry is a single hop:
-     * it can never loop.
+     * Answers that mean "this route was refused", not "the file is missing".
+     * Everything on this list moves the request to the next route; a 200/206/404
+     * is returned to the caller immediately.
      */
-    private val BLOCKED_CODES = setOf(403, 406, 429, 502, 503)
+    private val BLOCKED_CODES = setOf(403, 406, 407, 429, 451, 502, 503, 520, 521, 522, 523, 524)
+
+    /** How many free proxies one request may probe before the app gives up. */
+    private const val MAX_PROXY_HOPS = 5
+
+    /** Total time the ladder may spend on proxies, so analysis never freezes. */
+    private const val PROXY_BUDGET_MS = 45_000L
 
     /**
-     * One bounded direct fallback per request for when the user's proxy
-     * refused, timed out or answered a block page. Shares [SafeDns], never
-     * adds headers of its own, and can never pick a proxy.
+     * One client per proxy endpoint, built lazily and reused. A free proxy that
+     * accepts the connection but never answers is bounded by the read timeout,
+     * so the ladder can never hang forever.
      */
-    private val directRetryClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .dns(SafeDns)
-            .proxy(Proxy.NO_PROXY)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .callTimeout(0, TimeUnit.MILLISECONDS)
-            .retryOnConnectionFailure(true)
-            .build()
+    private val proxyClients = ConcurrentHashMap<String, OkHttpClient>()
+
+    private fun proxyClient(endpoint: ProxyEndpoint): OkHttpClient {
+        if (proxyClients.size > 64) proxyClients.clear()
+        return proxyClients.getOrPut(endpoint.key) {
+            OkHttpClient.Builder()
+                .dns(SafeDns)
+                .proxy(endpoint.toJavaProxy())
+                .connectTimeout(6, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .build()
+        }
     }
 
-    /** A single direct hop for [request]; null when it could not complete. */
-    private fun retryDirect(request: Request): Response? = try {
-        directRetryClient.newCall(request).execute()
-    } catch (_: IOException) {
-        null
+    /** The destination's expected identity, plus language. Never a credential. */
+    private fun decorate(request: Request): Request {
+        val identity = RequestIdentities.forHost(request.url.host)
+        val builder = request.newBuilder()
+        // A caller that pinned a specific agent keeps it; a bare or generic
+        // one is replaced by the identity the destination actually expects.
+        val incoming = request.header("User-Agent")
+        if (incoming.isNullOrBlank() || incoming == USER_AGENT) {
+            builder.header("User-Agent", identity.userAgent)
+        }
+        if (request.header("Accept-Language") == null) {
+            builder.header("Accept-Language", identity.acceptLanguage)
+        }
+        identity.extraHeaders.forEach { (name, value) ->
+            if (request.header(name) == null) builder.header(name, value)
+        }
+        return builder.build()
     }
 
-    /** Single client: all hops, including redirects, use [SafeDns]. No request logging. */
+    /**
+     * The second rung: the same request dressed as a real page navigation.
+     * Some sites refuse an app/API identity with 403 while serving the identical
+     * URL to a browser, so this is tried before spending time on proxies.
+     */
+    private fun browserVariant(request: Request): Request {
+        val origin = request.url.scheme + "://" + request.url.host
+        val builder = request.newBuilder()
+            .header("User-Agent", RequestIdentities.mobileBrowser.userAgent)
+            .header("Accept-Language", RequestIdentities.mobileBrowser.acceptLanguage)
+            .header(
+                "Accept",
+                "text/html,application/xhtml+xml,application/xml;q=0.9," +
+                    "image/avif,image/webp,image/apng,*/*;q=0.8",
+            )
+            .header("Sec-Fetch-Mode", "navigate")
+            .header("Sec-Fetch-Dest", "document")
+            .header("Sec-Fetch-Site", "none")
+            .header("Upgrade-Insecure-Requests", "1")
+        if (request.header("Referer") == null) builder.header("Referer", "$origin/")
+        return builder.build()
+    }
+
+    /**
+     * Direct first, then the browser identity, then the free proxies one after
+     * another. Nothing is retried over a route that just answered normally, and
+     * the ladder ends by returning the last real answer (or the direct error),
+     * so a caller always sees a truthful status.
+     */
+    private class RouteEscalator : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val request = decorate(chain.request())
+            if (!ProxyDirectory.isEnabled) return chain.proceed(request)
+
+            var lastBlocked: Response? = null
+            var directError: IOException? = null
+
+            val direct = try {
+                chain.proceed(request)
+            } catch (e: IOException) {
+                directError = e
+                null
+            }
+            if (direct != null && direct.code !in BLOCKED_CODES) return direct
+            lastBlocked = direct
+
+            val browser = browserVariant(request)
+            val browserTry = try {
+                chain.proceed(browser)
+            } catch (_: IOException) {
+                null
+            }
+            if (browserTry != null) {
+                if (browserTry.code !in BLOCKED_CODES) {
+                    lastBlocked?.close()
+                    return browserTry
+                }
+                lastBlocked?.close()
+                lastBlocked = browserTry
+            }
+
+            val deadline = System.currentTimeMillis() + PROXY_BUDGET_MS
+            for (endpoint in ProxyDirectory.ordered(MAX_PROXY_HOPS)) {
+                if (System.currentTimeMillis() >= deadline) break
+                val hop = try {
+                    proxyClient(endpoint).newCall(browser).execute()
+                } catch (_: IOException) {
+                    null
+                }
+                if (hop != null) {
+                    if (hop.code !in BLOCKED_CODES) {
+                        lastBlocked?.close()
+                        return hop
+                    }
+                    lastBlocked?.close()
+                    lastBlocked = hop
+                }
+                // A proxy that refused or timed out is dropped for the session.
+                ProxyDirectory.markFailed(endpoint.socketAddress())
+            }
+
+            lastBlocked?.let { return it }
+            throw directError ?: IOException("every route was refused")
+        }
+    }
+
+    /** Single client: direct first, free proxies only as a fallback ladder. */
     fun client(): OkHttpClient = OkHttpClient.Builder()
         .dns(SafeDns)
-        // The selector offers one live proxy and always ends with a direct
-        // route — but only ever returns a proxy when the user switched it on.
-        // With the switch off, every request is direct and nothing is fetched.
-        .proxySelector(DynamicProxySelector())
-        .addInterceptor { chain ->
-            val request = chain.request()
-            val identity = RequestIdentities.forHost(request.url.host)
-            val builder = request.newBuilder()
-            // A caller that pinned a specific agent keeps it; a bare or generic
-            // one is replaced by the identity the destination actually expects.
-            val incoming = request.header("User-Agent")
-            if (incoming.isNullOrBlank() || incoming == USER_AGENT) {
-                builder.header("User-Agent", identity.userAgent)
-            }
-            if (request.header("Accept-Language") == null) {
-                builder.header("Accept-Language", identity.acceptLanguage)
-            }
-            identity.extraHeaders.forEach { (name, value) ->
-                if (request.header(name) == null) builder.header(name, value)
-            }
-            val built = builder.build()
-            val received = try {
-                chain.proceed(built)
-            } catch (e: SocketTimeoutException) {
-                // A user-enabled proxy that timed out gets one direct retry;
-                // with proxies off the original error stands.
-                if (!ProxyDirectory.isEnabled) throw e
-                retryDirect(built) ?: throw e
-            }
-            if (ProxyDirectory.isEnabled && received.code in BLOCKED_CODES) {
-                val direct = retryDirect(built)
-                if (direct != null) {
-                    received.close()
-                    direct
-                } else {
-                    received
-                }
-            } else {
-                received
-            }
-        }
+        // The ladder owns proxy selection; the base call itself is direct so
+        // the first attempt never pays a proxy penalty.
+        .proxy(Proxy.NO_PROXY)
+        .addInterceptor(RouteEscalator())
         // Queue several downloads from the same CDN at once instead of the
         // default 5-per-host cap, which throttled "download all" batches.
         .dispatcher(

@@ -41,4 +41,12 @@ class SettingsViewModel(
     fun clearBrowserHistoryAndLogins() = scope.launch {
         BrowserDataCleaner.clear(appContext.applicationContext, historyRepository)
     }
+
+    /**
+     * History only: deletes the saved links, keeps cookies, saved logins and
+     * site storage so the user stays signed in.
+     */
+    fun clearBrowserHistoryOnly() = scope.launch {
+        historyRepository.clear()
+    }
 }

@@ -67,6 +67,7 @@ import com.karrar.downloadmanager.core.designsystem.FetchingSheet
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
+import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatEta
@@ -187,18 +188,22 @@ fun DownloadsScreen(
             onDismissRequest = { pendingAction = null },
             title = {
                 Text(
-                    stringResource(
+                    text = stringResource(
                         if (cancelling) R.string.cancel_download_confirm_title
                         else R.string.remove_download_confirm_title,
-                    )
+                    ),
+                    style = MaterialTheme.typography.headlineSmall.centered(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             },
             text = {
                 Text(
-                    stringResource(
+                    text = stringResource(
                         if (cancelling) R.string.cancel_download_confirm_text
                         else R.string.remove_download_confirm_text,
-                    )
+                    ),
+                    style = MaterialTheme.typography.bodyMedium.centered(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             },
             confirmButton = {

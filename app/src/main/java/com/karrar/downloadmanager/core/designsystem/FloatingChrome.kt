@@ -117,14 +117,14 @@ fun FloatingTopBar(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.trimmed(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     subtitle?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.trimmed(),
                             color = (onContainerColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
                                 .copy(alpha = 0.78f),
                             maxLines = 1,

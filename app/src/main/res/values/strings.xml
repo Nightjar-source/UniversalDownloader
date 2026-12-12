@@ -210,7 +210,7 @@
     <string name="fetching_formats_subtitle">Checking quality and size, one moment</string>
     <string name="settings_network">Network and routing</string>
     <string name="settings_proxy">Free proxy fallback</string>
-    <string name="settings_proxy_desc">Tries one public free proxy before the direct connection. HTTPS only, no accounts, and a direct connection is always the last route.</string>
+    <string name="settings_proxy_desc">Starts with the direct link, then a browser identity, then the free proxies one after another. A direct connection is always the last resort, and a proxy can never block a download.</string>
     <string name="settings_proxy_country">Exit country</string>
     <string name="proxy_any">Any country</string>
     <string name="proxy_status_loading">Fetching the free proxy list…</string>
@@ -227,7 +227,10 @@
     <string name="clear_browser_data">Clear browser history &amp; all logins</string>
     <string name="clear_browser_data_desc">Permanently removes saved links, cookies, saved logins, site storage, form data and cache. Downloaded files are not affected.</string>
     <string name="clear_browser_data_confirm_title">Clear history and logins?</string>
-    <string name="clear_browser_data_confirm_text">All saved links, cookies, logins, site storage, form data and cache will be deleted permanently. Sites will ask you to sign in again. Downloaded files in Downloads/KarrarTubeDownload stay on your phone.</string>
-    <string name="clear_browser_data_confirm">Clear everything</string>
+    <string name="clear_browser_data_confirm_text">Choose what to delete. &quot;Delete everything&quot; removes saved links, cookies, logins, site storage, form data and cache; sites will ask you to sign in again. &quot;Delete browser history only&quot; removes just the saved links and keeps you signed in. Downloaded files in Downloads/KarrarTubeDownload stay on your phone.</string>
+    <string name="clear_browser_data_confirm">Delete everything</string>
+    <string name="clear_browser_history_only">Delete browser history only</string>
+    <string name="clear_browser_history_only_done">Browser history deleted. Logins and signed-in sessions were kept.</string>
     <string name="clear_browser_data_done">Browser history and all logins were cleared.</string>
+    <string name="download_failed_notice">Download failed</string>
 </resources>

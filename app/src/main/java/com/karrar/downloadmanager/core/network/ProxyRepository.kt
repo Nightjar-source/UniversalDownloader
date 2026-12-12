@@ -56,9 +56,10 @@ class ProxyRepository(
         .build()
 
     init {
-        _status.value = ProxyStatus(count = ProxyDirectory.size)
-        // Nothing is loaded, fetched or injected while the user switch is
-        // off. `sync()` does that work only when `proxyEnabled` is true.
+        _status.value = ProxyStatus(count = ProxyDirectory.size, enabled = ProxyDirectory.isEnabled)
+        // The helper proxies are on by default; `sync()` loads the cached list
+        // (or refreshes it) as soon as the stored setting arrives. Switching
+        // them off cancels the fetch, clears every route and deletes the cache.
     }
 
     /** Called whenever the stored setting changes. */

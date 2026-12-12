@@ -1,6 +1,6 @@
 package com.karrar.downloadmanager
 
-import com.karrar.downloadmanager.core.network.DynamicProxySelector
+import com.karrar.downloadmanager.core.network.DownloadFailures
 import com.karrar.downloadmanager.core.network.ProxyCountries
 import com.karrar.downloadmanager.core.network.ProxyDirectory
 import com.karrar.downloadmanager.core.network.ProxyEndpoint
@@ -11,64 +11,82 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.net.InetSocketAddress
-import java.net.Proxy
-import java.net.URI
 
 /**
- * The selector is the only place a free proxy can enter a request. These tests
- * pin the two promises that make it safe: it is inert while off, and direct is
- * always the final route so a dead proxy can never block a download.
+ * The proxy pool is a fallback ladder, not a route of its own. These tests pin
+ * the promises that make it safe: helper proxies are on by default, they are
+ * only offered while the switch is on, and the pool is consulted in order after
+ * the direct attempt failed — never instead of it.
  */
 class ProxyLayerTest {
 
-    private val uri = URI("https://example.com/file.mp4")
-
     @Before
     fun reset() {
-        ProxyDirectory.configure(enabled = false, country = null)
+        ProxyDirectory.configure(enabled = true, country = null)
         ProxyDirectory.clear()
     }
 
     @After
     fun tearDown() {
-        ProxyDirectory.configure(enabled = false, country = null)
+        ProxyDirectory.configure(enabled = true, country = null)
         ProxyDirectory.clear()
     }
 
     @Test
-    fun `disabled means direct only`() {
-        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
-
-        val routes = DynamicProxySelector().select(uri)
-
-        assertEquals(listOf(Proxy.NO_PROXY), routes)
+    fun `helper proxies are enabled out of the box`() {
+        assertTrue(ProxyDirectory.isEnabled)
     }
 
     @Test
-    fun `enabled offers a proxy and still ends with direct`() {
-        ProxyDirectory.configure(enabled = true, country = null)
+    fun `disabling clears the pool and stops offering routes`() {
         ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
 
-        val routes = DynamicProxySelector().select(uri)
+        assertTrue(ProxyDirectory.configure(enabled = false, country = null))
 
-        assertEquals(2, routes.size)
-        assertEquals(Proxy.Type.HTTP, routes.first().type())
-        assertEquals(Proxy.NO_PROXY, routes.last())
+        assertEquals(0, ProxyDirectory.size)
+        assertTrue(ProxyDirectory.ordered(3).isEmpty())
+    }
+
+    @Test
+    fun `ordered returns proxies only while the switch is on`() {
+        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
+        assertEquals(1, ProxyDirectory.ordered(6).size)
+
+        ProxyDirectory.configure(enabled = false, country = null)
+        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
+        assertTrue(ProxyDirectory.ordered(6).isEmpty())
+    }
+
+    @Test
+    fun `ordered walks the pool instead of repeating one hop`() {
+        ProxyDirectory.replace(
+            listOf(
+                ProxyEndpoint("1.1.1.1", 8080, socks = false),
+                ProxyEndpoint("2.2.2.2", 8080, socks = false),
+                ProxyEndpoint("3.3.3.3", 8080, socks = false),
+            )
+        )
+
+        assertEquals(3, ProxyDirectory.ordered(3).size)
+
+        val first = ProxyDirectory.ordered(1).single()
+        val second = ProxyDirectory.ordered(1).single()
+        assertTrue(first.key != second.key)
     }
 
     @Test
     fun `socks entries keep their type`() {
-        ProxyDirectory.configure(enabled = true, country = null)
         ProxyDirectory.replace(listOf(ProxyEndpoint("5.6.7.8", 1080, socks = true)))
 
-        val proxy = DynamicProxySelector().select(uri).first()
+        val endpoint = ProxyDirectory.ordered(1).single()
 
-        assertEquals(Proxy.Type.SOCKS, proxy.type())
+        assertTrue(endpoint.socks)
+        assertEquals("socks5://5.6.7.8:1080", endpoint.key)
+        assertEquals(java.net.Proxy.Type.SOCKS, endpoint.toJavaProxy().type())
     }
 
     @Test
     fun `a failed proxy is dropped instead of retried forever`() {
-        ProxyDirectory.configure(enabled = true, country = null)
         ProxyDirectory.replace(
             listOf(
                 ProxyEndpoint("1.2.3.4", 8080, socks = false),
@@ -79,7 +97,7 @@ class ProxyLayerTest {
         ProxyDirectory.markFailed(InetSocketAddress.createUnresolved("1.2.3.4", 8080))
 
         assertEquals(1, ProxyDirectory.size)
-        assertTrue(ProxyDirectory.pick(5).none { it.host == "1.2.3.4" })
+        assertTrue(ProxyDirectory.ordered(5).none { it.host == "1.2.3.4" })
     }
 
     @Test
@@ -98,35 +116,25 @@ class ProxyLayerTest {
     }
 
     @Test
-    fun `a listed proxy is ignored while the switch is off`() {
-        ProxyDirectory.configure(enabled = false, country = null)
-        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
-        assertFalse(ProxyDirectory.isEnabled)
-
-        val routes = DynamicProxySelector().select(uri)
-
-        assertEquals(listOf(Proxy.NO_PROXY), routes)
-        assertTrue(ProxyDirectory.pick(1).isEmpty())
-    }
-
-    @Test
-    fun `nothing can activate proxies without the user switch`() {
-        ProxyDirectory.configure(enabled = false, country = null)
-        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
-
-        // Blocks, timeouts and empty lists cannot flip a request onto a proxy;
-        // only configure(enabled = true, ...) can, which only Settings calls.
-        ProxyDirectory.configure(enabled = false, country = null)
-        assertEquals(listOf(Proxy.NO_PROXY), DynamicProxySelector().select(uri))
-
-        ProxyDirectory.replace(listOf(ProxyEndpoint("1.2.3.4", 8080, socks = false)))
-        assertEquals(listOf(Proxy.NO_PROXY), DynamicProxySelector().select(uri))
-    }
-
-    @Test
     fun `the offered country list is global and localised`() {
         assertTrue(ProxyCountries.codes.contains("IQ"))
         assertTrue(ProxyCountries.codes.size > 40)
         assertTrue(ProxyCountries.label("IQ").isNotBlank())
+    }
+
+    @Test
+    fun `a failed download publishes one throttled notice token`() {
+        DownloadFailures.consume()
+
+        DownloadFailures.notify()
+        val first = DownloadFailures.inbox.value
+        assertTrue(first > 0L)
+
+        // A burst of failures in the same batch must not stack notice bars.
+        DownloadFailures.notify()
+        assertEquals(first, DownloadFailures.inbox.value)
+
+        DownloadFailures.consume()
+        assertEquals(0L, DownloadFailures.inbox.value)
     }
 }

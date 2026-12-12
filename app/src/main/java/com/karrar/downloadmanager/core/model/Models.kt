@@ -152,8 +152,12 @@ data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: LanguageMode = LanguageMode.SYSTEM,
     val wifiOnly: Boolean = false,
-    /** Free public proxies are tried before a direct connection. Off by default. */
-    val proxyEnabled: Boolean = false,
+    /**
+     * Free public proxies are the automatic fallback for a blocked request:
+     * direct first, then a browser identity, then the proxies one by one.
+     * On by default; the user can still switch it off in Settings.
+     */
+    val proxyEnabled: Boolean = true,
     /** ISO-3166 alpha-2 exit country, or null for any country. */
     val proxyCountry: String? = null,
 )

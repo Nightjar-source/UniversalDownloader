@@ -1,12 +1,9 @@
 package com.karrar.downloadmanager.core.network
 
-import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.net.InetSocketAddress
-import java.net.Proxy
-import java.net.ProxySelector
-import java.net.SocketAddress
-import java.net.URI
-import java.util.concurrent.CopyOnWriteArrayList
 
 /** One public proxy endpoint, exactly as it is written in the free lists. */
 data class ProxyEndpoint(
@@ -16,28 +13,31 @@ data class ProxyEndpoint(
 ) {
     val key: String get() = (if (socks) "socks5://" else "http://") + host + ":" + port
 
-    fun toJavaProxy(): Proxy = Proxy(
-        if (socks) Proxy.Type.SOCKS else Proxy.Type.HTTP,
+    fun toJavaProxy(): java.net.Proxy = java.net.Proxy(
+        if (socks) java.net.Proxy.Type.SOCKS else java.net.Proxy.Type.HTTP,
         InetSocketAddress.createUnresolved(host, port),
     )
+
+    fun socketAddress(): InetSocketAddress =
+        InetSocketAddress.createUnresolved(host, port)
 }
 
 /**
- * The live proxy list and the user's choice.
+ * The live free-proxy list.
  *
- * It is deliberately a singleton read by [DynamicProxySelector]: the OkHttp
- * client is built once, but the list can be replaced at any moment without
- * rebuilding it. Direct is always the last route, so a dead free proxy can
- * slow a request down but can never make it impossible.
+ * Proxies are **helpers**, never a requirement: every request starts on the
+ * direct route and only a refused/blocked answer moves it down the ladder
+ * (`direct → browser identity → free proxy 1 → proxy 2 → …`). A dead proxy can
+ * therefore cost latency, never a download.
  *
- * **Proxies are used only while the user's switch is on.** There is no
- * automatic mode: nothing in this app may flip a request onto a proxy, and
- * nothing may fetch, load or inject a proxy list while [enabled] is false.
+ * The switch is **on by default**. Turning it off in Settings aborts a pending
+ * list fetch, forgets every endpoint and deletes the on-disk cache, so the app
+ * goes back to plain direct connections with nothing left behind.
  */
 object ProxyDirectory {
 
     @Volatile
-    private var enabled: Boolean = false
+    private var enabled: Boolean = true
 
     @Volatile
     private var country: String? = null
@@ -45,12 +45,16 @@ object ProxyDirectory {
     @Volatile
     private var generation: Int = 0
 
-    private val proxies = CopyOnWriteArrayList<ProxyEndpoint>()
+    private val proxies = java.util.concurrent.CopyOnWriteArrayList<ProxyEndpoint>()
 
-    /** True only when the user asked for proxies in Settings. */
+    /** Rotates through the pool so the same first entry is not always probed. */
+    private val cursor = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** True while the helper proxy ladder may be used. */
     val isEnabled: Boolean get() = enabled
     val currentCountry: String? get() = country
     val size: Int get() = proxies.size
+    val listGeneration: Int get() = generation
 
     /** True when the settings changed in a way that needs a fresh list. */
     fun configure(enabled: Boolean, country: String?): Boolean {
@@ -83,18 +87,25 @@ object ProxyDirectory {
         }
     }
 
-    /** A random few endpoints for one route, never more than [max]. */
-    fun pick(max: Int): List<ProxyEndpoint> {
+    /**
+     * Up to [max] endpoints in the order they should be tried. The starting
+     * point rotates on every call, so a long list is covered across requests
+     * instead of always spending the timeout budget on the same first hop.
+     */
+    fun ordered(max: Int): List<ProxyEndpoint> {
         val snapshot = proxies
         if (!isEnabled || snapshot.isEmpty() || max <= 0) return emptyList()
-        if (snapshot.size <= max) return snapshot.toList()
-        val start = (Math.random() * snapshot.size).toInt()
-        return (0 until max).map { snapshot[(start + it) % snapshot.size] }
+        val size = snapshot.size
+        val start = Math.floorMod(cursor.getAndIncrement(), size)
+        return (0 until minOf(max, size)).map { snapshot[(start + it) % size] }
     }
 
-    /** A proxy that failed to connect is removed, so it is not retried forever. */
-    fun markFailed(address: SocketAddress?) {
-        val socket = address as? InetSocketAddress ?: return
+    /** A random few endpoints for one route, never more than [max]. */
+    fun pick(max: Int): List<ProxyEndpoint> = ordered(max)
+
+    /** A proxy that failed to answer is removed, so it is not retried forever. */
+    fun markFailed(address: InetSocketAddress?) {
+        val socket = address ?: return
         val host = socket.hostString ?: return
         val removed = proxies.removeAll { it.host == host && it.port == socket.port }
         if (removed) generation++
@@ -124,18 +135,25 @@ object ProxyCountries {
 }
 
 /**
- * Hands OkHttp the current proxies and always finishes with a direct route.
- * OkHttp walks the list on connection failures, so dead entries cost a timeout
- * once and are then dropped by [connectFailed].
+ * One notice channel for a failed download, so the UI can show the app's own
+ * rounded notice bar instead of a system toast. Throttled: a batch of failed
+ * items must not stack several bars on top of each other.
  */
-class DynamicProxySelector : ProxySelector() {
+object DownloadFailures {
+    private val _inbox = MutableStateFlow(0L)
+    val inbox: StateFlow<Long> = _inbox.asStateFlow()
 
-    override fun select(uri: URI): List<Proxy> {
-        val picked = ProxyDirectory.pick(1).map { it.toJavaProxy() }
-        return if (picked.isEmpty()) listOf(Proxy.NO_PROXY) else picked + Proxy.NO_PROXY
+    @Volatile
+    private var lastAt = 0L
+
+    fun notify() {
+        val now = System.currentTimeMillis()
+        if (now - lastAt < 2_500L) return
+        lastAt = now
+        _inbox.value = now
     }
 
-    override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {
-        ProxyDirectory.markFailed(sa)
+    fun consume() {
+        _inbox.value = 0L
     }
 }

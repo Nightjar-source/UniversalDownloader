@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
 import com.karrar.downloadmanager.core.model.LanguageMode
@@ -301,10 +303,44 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     )
 
     if (showClearBrowserConfirm) {
+        val historyOnlyDoneText = stringResource(R.string.clear_browser_history_only_done)
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showClearBrowserConfirm = false },
-            title = { Text(stringResource(R.string.clear_browser_data_confirm_title)) },
-            text = { Text(stringResource(R.string.clear_browser_data_confirm_text)) },
+            title = {
+                Text(
+                    text = stringResource(R.string.clear_browser_data_confirm_title),
+                    style = MaterialTheme.typography.headlineSmall.centered(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(R.string.clear_browser_data_confirm_text),
+                        style = MaterialTheme.typography.bodyMedium.centered(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    // Deleting the links alone keeps every session signed in, so
+                    // it is a separate choice instead of a side effect of "all".
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = {
+                            viewModel.clearBrowserHistoryOnly()
+                            showClearBrowserConfirm = false
+                            notice = historyOnlyDoneText
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.clear_browser_history_only))
+                    }
+                }
+            },
             confirmButton = {
                 androidx.compose.material3.Button(
                     onClick = {

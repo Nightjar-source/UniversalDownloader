@@ -49,7 +49,7 @@ fun ExpressiveMenuItem(
     val errorColor = MaterialTheme.colorScheme.error
     val normalContent = MaterialTheme.colorScheme.onSurfaceVariant
     DropdownMenuItem(
-        text = { Text(text = text, maxLines = 1) },
+        text = { Text(text = text, maxLines = 1, style = MaterialTheme.typography.bodyLarge.trimmed()) },
         leadingIcon = icon?.let { { Icon(it, contentDescription = null) } },
         onClick = onClick,
         modifier = modifier,

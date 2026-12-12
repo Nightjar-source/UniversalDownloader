@@ -54,6 +54,7 @@ import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.LayoutPane
 import com.karrar.downloadmanager.core.designsystem.NavigationMode
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
@@ -282,6 +284,23 @@ fun AppRoot(
             onDismiss = { container.mainViewModel.setShowPlatforms(false) },
         )
     }
+
+    // A download that failed after every route was refused is reported by the
+    // app's own rounded bar (above sheets and tabs), not only by a notification.
+    val failureToken by com.karrar.downloadmanager.core.network.DownloadFailures.inbox
+        .collectAsState()
+    val failureText = stringResource(R.string.download_failed_notice)
+    var downloadNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(failureToken) {
+        if (failureToken > 0L) downloadNotice = failureText
+    }
+    AppNoticeBar(
+        message = downloadNotice,
+        onDismiss = {
+            downloadNotice = null
+            com.karrar.downloadmanager.core.network.DownloadFailures.consume()
+        },
+    )
 }
 
 /**

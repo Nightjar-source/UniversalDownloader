@@ -21,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import com.karrar.downloadmanager.core.designsystem.centered
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -85,7 +86,13 @@ fun EngineAndSitesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.engine_dialog_title)) },
+        title = {
+            Text(
+                text = stringResource(R.string.engine_dialog_title),
+                style = MaterialTheme.typography.headlineSmall.centered(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
         text = {
             Column {
                 Text(
@@ -295,8 +302,20 @@ fun EngineAndSitesDialog(
     if (confirmUpdate) {
         AlertDialog(
             onDismissRequest = { confirmUpdate = false },
-            title = { Text(stringResource(R.string.engine_update_confirm_title)) },
-            text = { Text(stringResource(R.string.engine_update_confirm_text)) },
+            title = {
+                Text(
+                    text = stringResource(R.string.engine_update_confirm_title),
+                    style = MaterialTheme.typography.headlineSmall.centered(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.engine_update_confirm_text),
+                    style = MaterialTheme.typography.bodyMedium.centered(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

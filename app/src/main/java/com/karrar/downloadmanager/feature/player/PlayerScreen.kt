@@ -103,6 +103,7 @@ import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
+import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.model.LibraryItem
@@ -694,7 +695,13 @@ private fun PlayerTrackDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.player_tracks)) },
+        title = {
+            Text(
+                text = stringResource(R.string.player_tracks),
+                style = MaterialTheme.typography.headlineSmall.centered(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
