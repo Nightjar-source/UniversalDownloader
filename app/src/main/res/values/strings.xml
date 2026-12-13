@@ -151,6 +151,11 @@
     <string name="notification_cancel_all">Cancel all</string>
     <string name="notification_stop_all">Stop all</string>
     <string name="notification_dismiss_all">Dismiss all</string>
+    <string name="formats_source">Source: %1$s</string>
+    <string name="download_complete_dialog_title">Download complete</string>
+    <string name="download_complete_view_downloads">View downloads</string>
+    <string name="download_complete_open_app">Open app</string>
+    <string name="not_now">Not now</string>
     <string name="notification_complete_title">Download complete</string>
     <string name="notification_complete_text">Saved: %1$s</string>
     <string name="notification_failed_title">Download failed</string>

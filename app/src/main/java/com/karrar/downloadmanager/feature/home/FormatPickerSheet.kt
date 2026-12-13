@@ -229,6 +229,22 @@ fun FormatPickerSheet(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        // Where this video/audio/image comes from, so a link
+                        // from an unknown site is still named before downloading.
+                        val sourceHost = info.sourceUrl
+                            .substringAfter("://", "")
+                            .substringBefore('/')
+                            .substringBefore('?')
+                            .takeIf { it.isNotBlank() }
+                        if (sourceHost != null) {
+                            Text(
+                                text = stringResource(R.string.formats_source, sourceHost),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))

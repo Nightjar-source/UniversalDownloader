@@ -10,6 +10,7 @@ import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.MediaKind
 import com.karrar.downloadmanager.core.model.MediaSubtitle
+import com.karrar.downloadmanager.core.model.MediaText
 import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.network.RequestIdentities
 import com.karrar.downloadmanager.core.network.RequestIdentity
@@ -212,7 +213,11 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                     formatId == "bestaudio" -> "bestaudio/best"
                     // A video-only id must always be paired with an audio stream;
                     // this is exactly what produced silent files before.
-                    request.needsAudioMerge -> "$formatId+bestaudio/$formatId/best"
+                    // Instagram/TikTok expose video-only DASH rows; `ba*` covers
+                    // extractors that call the audio stream differently, and the
+                    // bare id is kept as a last resort so a merge never blocks the
+                    // download the user picked.
+                    request.needsAudioMerge -> "$formatId+bestaudio/$formatId+ba*/$formatId/best"
                     else -> "$formatId/best"
                 }
                 ytRequest.addOption("-f", f)
@@ -268,22 +273,42 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                     if (file == null) {
                         DownloadResult.Failure("download finished but no output file was found")
                     } else {
-                        val mime = mimeFor(file.extension)
+                        // The extractor keeps HTML entities in its title, so a
+                        // Cyrillic/Arabic name can land on disk as `&#x424;…`.
+                        // Rename once with the decoded text; the item title and
+                        // the library entry then show the real name.
+                        val decodedName = (MediaText.decode(file.nameWithoutExtension) +
+                            "." + file.extension)
+                            .replace('/', '_')
+                            .replace('\\', '_')
+                        val finalFile = if (decodedName != file.name &&
+                            decodedName.substringBeforeLast('.').isNotBlank()
+                        ) {
+                            val renamed = File(file.parentFile, decodedName)
+                            if (runCatching { file.renameTo(renamed) }.getOrDefault(false)) {
+                                renamed
+                            } else {
+                                file
+                            }
+                        } else {
+                            file
+                        }
+                        val mime = mimeFor(finalFile.extension)
                         val kind = DirectMediaAdapter.mediaKind(mime)
                         val item = DownloadItem(
                             sourceUrl = source,
                             directUrl = source,
-                            title = file.name,
+                            title = finalFile.name,
                             formatId = formatId,
                             mimeType = mime,
                             kind = kind,
                             state = DownloadState.COMPLETED,
-                            bytesDownloaded = file.length(),
-                            totalBytes = file.length(),
-                            filePath = file.absolutePath,
+                            bytesDownloaded = finalFile.length(),
+                            totalBytes = finalFile.length(),
+                            filePath = finalFile.absolutePath,
                             updatedAt = System.currentTimeMillis(),
                         )
-                        DownloadResult.Success(item = item, path = file.absolutePath)
+                        DownloadResult.Success(item = item, path = finalFile.absolutePath)
                     }
                 }
             } catch (_: YoutubeDL.CanceledException) {
@@ -353,8 +378,10 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 parseFormat(format, itemKey, sourceUrl)
             }
         }
-        val title = json.optString("title").ifBlank { json.optString("fulltitle") }
-            .ifBlank { context.getString(R.string.untitled) }
+        val title = MediaText.title(
+            json.optString("title").ifBlank { json.optString("fulltitle") },
+            context.getString(R.string.untitled),
+        )
         val durationSeconds = json.optDouble("duration", Double.NaN)
         return MediaInfo(
             platformId = json.optString("extractor_key").ifBlank { json.optString("extractor") }.ifBlank { "yt-dlp" },

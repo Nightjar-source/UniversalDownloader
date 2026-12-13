@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -201,7 +202,11 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateItem()
+                            .animateItem(
+                                fadeInSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
+                                fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 480f),
+                                placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                            )
                             .animateContentSize()
                             // Clip first so the ripple, pressed and focus states
                             // take the card's own corners instead of a rectangle.

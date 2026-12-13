@@ -21,6 +21,7 @@ import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.MediaKind
+import com.karrar.downloadmanager.core.model.MediaText
 import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.network.NetworkMonitor
@@ -119,7 +120,10 @@ class DownloadManager(
 
         val mime = format.mimeType.ifEmpty { "application/octet-stream" }
         val kind = DirectMediaAdapter.mediaKind(mime)
-        val title = SafeFileNames.withExtension(info.title + outputTitleSuffix.orEmpty(), mime)
+        val title = SafeFileNames.withExtension(
+            MediaText.decode(info.title) + outputTitleSuffix.orEmpty(),
+            mime,
+        )
 
         // The page the media belongs to is the only valid Referer. A direct image
         // URL used as its own referer is rejected by most CDNs with 403, which is
@@ -722,6 +726,7 @@ class DownloadManager(
                         context.getString(R.string.download_location_app_private, finalFile.name)
                     } else null,
                 )
+                DownloadCompletions.publish(item.id, finalFile.name)
             }
         } finally {
             httpCalls.remove(item.id)
@@ -823,6 +828,7 @@ class DownloadManager(
                         context.getString(R.string.download_location_app_private, completed.title)
                     } else null,
                 )
+                DownloadCompletions.publish(completed.id, completed.title)
             }
             is DownloadResult.Failure -> throw AppErrorException(AppError.Engine(result.message))
             DownloadResult.Cancelled -> {

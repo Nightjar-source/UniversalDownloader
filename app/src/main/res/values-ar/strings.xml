@@ -151,6 +151,11 @@
     <string name="notification_cancel_all">إلغاء الكل</string>
     <string name="notification_stop_all">إيقاف الكل</string>
     <string name="notification_dismiss_all">إخفاء الكل</string>
+    <string name="formats_source">المصدر: %1$s</string>
+    <string name="download_complete_dialog_title">تم إكمال التنزيل</string>
+    <string name="download_complete_view_downloads">مشاهدة التنزيلات</string>
+    <string name="download_complete_open_app">فتح التطبيق</string>
+    <string name="not_now">ليس الآن</string>
     <string name="notification_complete_title">اكتمل التنزيل</string>
     <string name="notification_complete_text">حُفظ: %1$s</string>
     <string name="notification_failed_title">فشل التنزيل</string>

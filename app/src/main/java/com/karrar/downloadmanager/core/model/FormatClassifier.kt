@@ -89,9 +89,18 @@ object FormatClassifier {
         )
         // One row per resolution + container *per item*; the sort already prefers
         // the version that carries audio, so the kept row is the friendliest one.
+        // When the extractor reports a single post, every format is folded into
+        // the same key so the picker cannot show the same quality twice just
+        // because one row carried an item id and another did not.
+        val distinctItems = source.mapNotNull { it.itemKey?.ifBlank { null } }.distinct()
+        val singleItem = distinctItems.size <= 1
         val seen = HashSet<String>()
         return sorted.filter { format ->
-            val item = format.itemKey?.ifBlank { null } ?: "__single_item__"
+            val item = if (singleItem) {
+                "__single_item__"
+            } else {
+                format.itemKey?.ifBlank { null } ?: "__single_item__"
+            }
             seen.add("$item|${qualityHeight(format)}|${format.container ?: "?"}")
         }
     }
@@ -113,9 +122,11 @@ object FormatClassifier {
                 .thenByDescending { it.contentLength ?: 0L }
                 .thenByDescending { it.height ?: 0 }
         )
+        val distinctItems = source.mapNotNull { it.itemKey?.ifBlank { null } }.distinct()
+        val singleItem = distinctItems.size <= 1
         val seen = HashSet<String>()
         return sorted.filter { format ->
-            val item = format.itemKey?.ifBlank { null }
+            val item = if (singleItem) null else format.itemKey?.ifBlank { null }
             val container = format.container ?: "audio"
             seen.add(if (item == null) container else "$item|$container")
         }

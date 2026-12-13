@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -81,6 +82,7 @@ import com.karrar.downloadmanager.core.designsystem.LayoutPane
 import com.karrar.downloadmanager.core.designsystem.NavigationMode
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
+import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.rememberLayoutPane
 import com.karrar.downloadmanager.core.designsystem.rememberNavigationMode
 import com.karrar.downloadmanager.core.network.NetworkMonitor
@@ -276,6 +278,44 @@ fun AppRoot(
                     }
                 }
             }
+            // Download-failed notice overlay, always on top of sheets/dialog layers
+            // drawn inside this window.
+            val failureToken by com.karrar.downloadmanager.core.network.DownloadFailures.inbox
+                .collectAsState()
+            val failureText = stringResource(R.string.download_failed_notice)
+            var downloadNotice by rememberSaveable { mutableStateOf<String?>(null) }
+            LaunchedEffect(failureToken) {
+                if (failureToken > 0L) downloadNotice = failureText
+            }
+            AppNoticeBar(
+                message = downloadNotice,
+                onDismiss = {
+                    downloadNotice = null
+                    com.karrar.downloadmanager.core.network.DownloadFailures.consume()
+                },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+
+            // A finished download raises an elegant dialog instead of a fleeting
+            // toast: watch the downloads, open the app, or dismiss it.
+            val completedNotice by com.karrar.downloadmanager.core.download
+                .DownloadCompletions.current.collectAsState()
+            completedNotice?.let { done ->
+                DownloadCompleteDialog(
+                    title = done.title,
+                    onViewDownloads = {
+                        com.karrar.downloadmanager.core.download.DownloadCompletions.consume()
+                        container.mainViewModel.navigate(Route.DOWNLOADS)
+                    },
+                    onOpenApp = {
+                        com.karrar.downloadmanager.core.download.DownloadCompletions.consume()
+                        container.mainViewModel.navigate(Route.HOME)
+                    },
+                    onDismiss = {
+                        com.karrar.downloadmanager.core.download.DownloadCompletions.consume()
+                    },
+                )
+            }
         }
     }
 
@@ -286,23 +326,75 @@ fun AppRoot(
             onDismiss = { container.mainViewModel.setShowPlatforms(false) },
         )
     }
+}
 
-    // A download that failed after every route was refused is reported by the
-    // app's own rounded bar (above sheets and tabs), not only by a notification.
-    val failureToken by com.karrar.downloadmanager.core.network.DownloadFailures.inbox
-        .collectAsState()
-    val failureText = stringResource(R.string.download_failed_notice)
-    var downloadNotice by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(failureToken) {
-        if (failureToken > 0L) downloadNotice = failureText
+/**
+ * The finished-download sheet: a calm, elevated card with the real file name and
+ * three honest choices. It replaces the old one-line toast, which disappeared
+ * before the user could act on it.
+ */
+@Composable
+private fun DownloadCompleteDialog(
+    title: String,
+    onViewDownloads: () -> Unit,
+    onOpenApp: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 6.dp,
+            shadowElevation = 24.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    Icons.Filled.Download,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(38.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.download_complete_dialog_title),
+                    style = MaterialTheme.typography.headlineSmall.centered(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium.centered(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
+                androidx.compose.material3.Button(
+                    onClick = onViewDownloads,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.download_complete_view_downloads))
+                }
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = onOpenApp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.download_complete_open_app))
+                }
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.not_now))
+                }
+            }
+        }
     }
-    AppNoticeBar(
-        message = downloadNotice,
-        onDismiss = {
-            downloadNotice = null
-            com.karrar.downloadmanager.core.network.DownloadFailures.consume()
-        },
-    )
 }
 
 /**

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,6 +142,22 @@ fun DownloadsScreen(
                         onCancel = { pendingAction = DownloadAction.Cancel(item) },
                         onRemove = { pendingAction = DownloadAction.Remove(item) },
                         onNotice = noticeFromResource,
+                        // Cards glide into their new place when one is deleted or
+                        // added; no instant jump or flash.
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = spring(
+                                dampingRatio = 0.9f,
+                                stiffness = 380f,
+                            ),
+                            fadeOutSpec = spring(
+                                dampingRatio = 0.92f,
+                                stiffness = 480f,
+                            ),
+                            placementSpec = spring(
+                                dampingRatio = 0.9f,
+                                stiffness = 420f,
+                            ),
+                        ),
                     )
                 }
             }
@@ -245,8 +262,9 @@ private fun DownloadRow(
     onCancel: () -> Unit,
     onRemove: () -> Unit,
     onNotice: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+    Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 BidiText(
