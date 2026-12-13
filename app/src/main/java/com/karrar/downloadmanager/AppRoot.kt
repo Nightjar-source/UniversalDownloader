@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -61,6 +63,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,6 +82,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.LayoutPane
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.NavigationMode
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
@@ -103,7 +107,9 @@ private data class NavTarget(val route: Route, val icon: ImageVector, val label:
  */
 private const val TRANSITION_KIND = "karrar.transition"
 private const val TRANSITION_TAB = "tab"
+private const val TRANSITION_PLAYER = "player"
 private val TAB_METADATA: Map<String, Any> = mapOf(TRANSITION_KIND to TRANSITION_TAB)
+private val PLAYER_METADATA: Map<String, Any> = mapOf(TRANSITION_KIND to TRANSITION_PLAYER)
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -176,7 +182,7 @@ fun AppRoot(
         entry<AppNavKey.Settings>(metadata = TAB_METADATA) {
             SettingsScreen(viewModel = container.settingsViewModel)
         }
-        entry<AppNavKey.Player> { key ->
+        entry<AppNavKey.Player>(metadata = PLAYER_METADATA) { key ->
             PlayerScreen(
                 item = key.item,
                 onBack = onBack,
@@ -231,14 +237,23 @@ fun AppRoot(
                             transitionSpec = {
                                 val fromTab = initialState.metadata[TRANSITION_KIND] == TRANSITION_TAB
                                 val toTab = targetState.metadata[TRANSITION_KIND] == TRANSITION_TAB
+                                val toPlayer = targetState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (fromTab && toTab) {
                                     // Switching bottom-navigation tabs is a lateral move:
                                     // a short liquid cross-fade, never a push animation.
                                     fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f)) togetherWith
                                         fadeOut(spring(dampingRatio = 0.92f, stiffness = 420f))
+                                } else if (toPlayer) {
+                                    // Opening the player grows out of the tapped card:
+                                    // a soft scale-up with a cross-fade, never a slide.
+                                    (scaleIn(
+                                        spring(dampingRatio = 0.9f, stiffness = 360f),
+                                        initialScale = 0.92f,
+                                    ) + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
+                                        fadeOut(spring(dampingRatio = 0.92f, stiffness = 440f))
                                 } else {
-                                    // Pushing a detail screen (player / browser) uses a
-                                    // fluid shared-axis X motion with gentle springs.
+                                    // Pushing a detail screen (browser) uses a fluid
+                                    // shared-axis X motion with gentle springs.
                                     (slideInHorizontally(
                                         spring(dampingRatio = 0.88f, stiffness = 340f)
                                     ) { it * navDirection / 10 } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 360f))) togetherWith
@@ -248,12 +263,23 @@ fun AppRoot(
                                 }
                             },
                             popTransitionSpec = {
-                                (slideInHorizontally(
-                                    spring(dampingRatio = 0.9f, stiffness = 360f)
-                                ) { -it * navDirection / 10 } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
-                                    (slideOutHorizontally(
-                                        spring(dampingRatio = 0.92f, stiffness = 440f)
-                                    ) { it * navDirection / 10 } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 480f)))
+                                val fromPlayer = initialState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
+                                if (fromPlayer) {
+                                    // Closing the player settles back into the card:
+                                    // the surface shrinks softly while the tab fades in.
+                                    fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f)) togetherWith
+                                        (scaleOut(
+                                            spring(dampingRatio = 0.92f, stiffness = 440f),
+                                            targetScale = 0.94f,
+                                        ) + fadeOut(spring(dampingRatio = 0.92f, stiffness = 460f)))
+                                } else {
+                                    (slideInHorizontally(
+                                        spring(dampingRatio = 0.9f, stiffness = 360f)
+                                    ) { -it * navDirection / 10 } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
+                                        (slideOutHorizontally(
+                                            spring(dampingRatio = 0.92f, stiffness = 440f)
+                                        ) { it * navDirection / 10 } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 480f)))
+                                }
                             },
                         )
                     }
@@ -372,13 +398,19 @@ private fun DownloadCompleteDialog(
     onDismiss: () -> Unit,
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 6.dp,
-            shadowElevation = 24.dp,
-        ) {
+        val visibleState = remember {
+            androidx.compose.animation.core.MutableTransitionState(false).apply {
+                targetState = true
+            }
+        }
+        AnimatedVisibility(visibleState = visibleState, enter = LiquidMotion.popEnter()) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 6.dp,
+                shadowElevation = 24.dp,
+            ) {
             Column(
                 modifier = Modifier
                     .widthIn(max = 420.dp)
@@ -423,6 +455,7 @@ private fun DownloadCompleteDialog(
                 androidx.compose.material3.TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.not_now))
                 }
+            }
             }
         }
     }
