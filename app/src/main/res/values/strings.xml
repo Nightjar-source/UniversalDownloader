@@ -121,6 +121,8 @@
     <string name="settings_privacy">No analytics, no uploads, no credential collection.</string>
 
     <string name="offline_banner">You are offline. Your library still works.</string>
+    <string name="network_offline_notice">No internet connection — check your network</string>
+    <string name="network_online_notice">Internet connection restored</string>
     <string name="error_network">Network unavailable</string>
     <string name="error_unsupported_scheme">Only http and https links are accepted.</string>
     <string name="error_invalid_host">That host is not allowed.</string>

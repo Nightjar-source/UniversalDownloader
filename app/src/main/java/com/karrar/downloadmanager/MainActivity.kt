@@ -124,7 +124,15 @@ class MainActivity : ComponentActivity() {
             container.mainViewModel.navigate(Route.HOME)
             if (action == Intent.ACTION_SEND) {
                 requestNotifications()
-                container.homeViewModel.analyzeAndDownloadPreferred()
+                if (container.networkMonitor.isOnlineNow()) {
+                    container.homeViewModel.analyzeAndDownloadPreferred()
+                } else {
+                    // Already offline when the share arrives: raise the app's
+                    // toast bar instead of silently failing the analysis.
+                    com.karrar.downloadmanager.core.network.ConnectionNotices.publish(
+                        com.karrar.downloadmanager.core.network.ConnectionNotices.Kind.OFFLINE,
+                    )
+                }
             }
         }
     }

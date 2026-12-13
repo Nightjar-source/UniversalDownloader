@@ -121,6 +121,8 @@
     <string name="settings_privacy">لا تحليلات، ولا رفع للوسائط، ولا جمع لبيانات الدخول.</string>
 
     <string name="offline_banner">أنت غير متصل. مكتبتك تعمل دون اتصال بالإنترنت.</string>
+    <string name="network_offline_notice">لا يوجد اتصال بالإنترنت — تحقق من الشبكة</string>
+    <string name="network_online_notice">تم استعادة الاتصال بالإنترنت</string>
     <string name="error_network">الشبكة غير متاحة</string>
     <string name="error_unsupported_scheme">مقبول فقط روابط http و https.</string>
     <string name="error_invalid_host">هذا المضيف غير مسموح.</string>

@@ -59,15 +59,17 @@ import kotlinx.coroutines.launch
  * that carries no URL closes at once. Analysis failures are reported, not hidden.
  */
 class ShareOverlayActivity : ComponentActivity() {
+    private lateinit var container: AppContainer
     private var sharedInfo by mutableStateOf<MediaInfo?>(null)
     private var phase by mutableStateOf(SharePhase.WORKING)
     private var notice by mutableStateOf<String?>(null)
     private var failure: AppError? = null
+    private var lastOnline by mutableStateOf<Boolean?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as KarrarDownloadApp).container
+        container = (application as KarrarDownloadApp).container
         val url = extractSharedUrl(intent)
 
         if (url == null) {
@@ -109,6 +111,44 @@ class ShareOverlayActivity : ComponentActivity() {
             }
         }
 
+        observeConnection(url)
+        startAnalysis(url)
+    }
+
+    /**
+     * Announces a drop/restore while the share card is open, and retries a
+     * share that failed only because the device was offline.
+     */
+    private fun observeConnection(url: String) {
+        lifecycleScope.launch {
+            container.networkMonitor.status.collect { status ->
+                val previous = lastOnline
+                lastOnline = status.online
+                if (previous == null || previous == status.online) return@collect
+                notice = getString(
+                    if (status.online) R.string.network_online_notice
+                    else R.string.network_offline_notice,
+                )
+                if (status.online && phase == SharePhase.FAILED && failure == AppError.Network) {
+                    startAnalysis(url)
+                }
+            }
+        }
+    }
+
+    private fun startAnalysis(url: String) {
+        // Sharing from a phone that is already offline must say so instead of
+        // leaving the overlay spinning until a request times out.
+        if (!container.networkMonitor.isOnlineNow()) {
+            sharedInfo = null
+            phase = SharePhase.FAILED
+            failure = AppError.Network
+            notice = getString(R.string.network_offline_notice)
+            return
+        }
+        phase = SharePhase.WORKING
+        failure = null
+        sharedInfo = null
         lifecycleScope.launch {
             val result = try {
                 container.linkAnalyzer.analyze(url)

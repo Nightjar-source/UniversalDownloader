@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 
 /**
@@ -59,15 +61,20 @@ fun AppNoticeBar(
     val visible = message != null
     val shown = (message ?: lastText) ?: return
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = LiquidMotion.noticeEnter(),
-        exit = LiquidMotion.noticeExit(),
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+    Popup(
+        alignment = Alignment.TopCenter,
+        properties = PopupProperties(focusable = false),
     ) {
-        NoticeSurface(text = shown, onClose = onDismiss)
+        AnimatedVisibility(
+            visible = visible,
+            enter = LiquidMotion.noticeEnter(),
+            exit = LiquidMotion.noticeExit(),
+            modifier = modifier
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            NoticeSurface(text = shown, onClose = onDismiss)
+        }
     }
 }
 

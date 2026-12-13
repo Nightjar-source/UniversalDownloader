@@ -15,6 +15,21 @@ class NetworkMonitor(context: Context) {
 
     private val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
+    /**
+     * Synchronous check for one-shot decisions (sharing a link, pressing
+     * analyze): the flow above only reports changes, so an action that starts
+     * while the device is already offline must ask directly.
+     */
+    fun isOnlineNow(): Boolean {
+        val network = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(network) ?: return false
+        val hasTransport = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        return hasTransport && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     val status: Flow<Status> = callbackFlow {
         fun publish() {
             val network = manager.activeNetwork

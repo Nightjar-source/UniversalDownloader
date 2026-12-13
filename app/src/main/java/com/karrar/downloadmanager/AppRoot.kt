@@ -278,22 +278,53 @@ fun AppRoot(
                     }
                 }
             }
-            // Download-failed notice overlay, always on top of sheets/dialog layers
-            // drawn inside this window.
+            // Connection + download notices share the one app bar. A transition
+            // between online/offline is announced the moment it happens, and a
+            // share or analyze that starts while already offline publishes the
+            // same notice through ConnectionNotices.
             val failureToken by com.karrar.downloadmanager.core.network.DownloadFailures.inbox
                 .collectAsState()
+            val connectionEvent by com.karrar.downloadmanager.core.network.ConnectionNotices.events
+                .collectAsState()
             val failureText = stringResource(R.string.download_failed_notice)
-            var downloadNotice by rememberSaveable { mutableStateOf<String?>(null) }
+            val offlineText = stringResource(R.string.network_offline_notice)
+            val onlineText = stringResource(R.string.network_online_notice)
+            var appNotice by rememberSaveable { mutableStateOf<String?>(null) }
+            var lastOnline by rememberSaveable { mutableStateOf<Boolean?>(null) }
+
             LaunchedEffect(failureToken) {
-                if (failureToken > 0L) downloadNotice = failureText
+                if (failureToken > 0L) appNotice = failureText
             }
+
+            LaunchedEffect(network.online, offlineText, onlineText) {
+                val previous = lastOnline
+                lastOnline = network.online
+                // The first value is the device baseline, not a drop: a cold
+                // start without a network is already covered by the offline
+                // banner, so only changes raise a toast.
+                if (previous != null && previous != network.online) {
+                    appNotice = if (network.online) onlineText else offlineText
+                }
+            }
+
+            LaunchedEffect(connectionEvent, offlineText, onlineText) {
+                val event = connectionEvent ?: return@LaunchedEffect
+                appNotice =
+                    if (event.kind == com.karrar.downloadmanager.core.network.ConnectionNotices.Kind.OFFLINE) {
+                        offlineText
+                    } else {
+                        onlineText
+                    }
+                com.karrar.downloadmanager.core.network.ConnectionNotices.consume()
+            }
+
             AppNoticeBar(
-                message = downloadNotice,
+                message = appNotice,
                 onDismiss = {
-                    downloadNotice = null
+                    appNotice = null
                     com.karrar.downloadmanager.core.network.DownloadFailures.consume()
+                    com.karrar.downloadmanager.core.network.ConnectionNotices.consume()
                 },
-                modifier = Modifier.align(Alignment.TopCenter),
             )
 
             // A finished download raises an elegant dialog instead of a fleeting
