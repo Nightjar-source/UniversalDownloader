@@ -20,6 +20,8 @@ android {
         versionCode = 183
         versionName = "1.8.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // App ships English + Arabic only; drop unused locale resources from deps.
+        resourceConfigurations += listOf("en", "ar")
     }
 
     buildFeatures {
