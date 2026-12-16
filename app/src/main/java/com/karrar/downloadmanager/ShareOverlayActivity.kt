@@ -151,7 +151,17 @@ class ShareOverlayActivity : ComponentActivity() {
         sharedInfo = null
         lifecycleScope.launch {
             val result = try {
-                container.linkAnalyzer.analyze(url)
+                val direct = container.linkAnalyzer.analyze(url)
+                val grouped = (direct as? Outcome.Success)?.value
+                    ?.let { com.karrar.downloadmanager.core.model.FormatClassifier.group(it.formats) }
+                val playable = grouped != null &&
+                    (grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty())
+                if (direct is Outcome.Success && playable) {
+                    direct
+                } else {
+                    val sniffed = container.webViewSniffer.sniff(url)
+                    if (sniffed != null) Outcome.Success(sniffed) else direct
+                }
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 Outcome.Failure(

@@ -89,6 +89,14 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?, container: AppContainer) {
         if (intent?.getBooleanExtra(
+                com.karrar.downloadmanager.core.download.DownloadService.EXTRA_OPEN_LIBRARY,
+                false,
+            ) == true
+        ) {
+            container.mainViewModel.navigate(Route.LIBRARY)
+            return
+        }
+        if (intent?.getBooleanExtra(
                 com.karrar.downloadmanager.core.download.DownloadService.EXTRA_OPEN_DOWNLOADS,
                 false,
             ) == true

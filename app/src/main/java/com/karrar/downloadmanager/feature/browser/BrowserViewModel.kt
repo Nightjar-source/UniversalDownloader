@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
  * Detects the media behind the page the user is currently reading.
@@ -63,6 +64,7 @@ class BrowserViewModel(
      * reach sites whose public API refuses unsigned clients (Douyin).
      */
     private var sniffed: MediaInfo? = null
+    private var sniffedAt: Long = 0L
     private val sniffedUrls = LinkedHashSet<String>()
 
     /** Set when the user taps download: open the picker as soon as media lands. */
@@ -89,9 +91,21 @@ class BrowserViewModel(
             _detecting.value = true
             _error.value = null
             // Keep an already-sniffed direct link visible while the extractor
-            // runs; a failed extraction must not remove a real media URL.
+            // runs; a failed extraction must not remove a real media URL. A
+            // login/warning interstitial or an SPA URL tweak (query, /i/status
+            // vs /user/status) still belongs to the same page.
             val sniffedHere = synchronized(this@BrowserViewModel) {
-                sniffed?.takeIf { it.sourceUrl == url }
+                val current = sniffed ?: return@synchronized null
+                val keep = sameSniffTarget(current.sourceUrl, url) ||
+                    ((isInterstitial(url) || isInterstitial(current.sourceUrl)) &&
+                        System.currentTimeMillis() - sniffedAt < INTERSTITIAL_GRACE_MS)
+                if (!keep) {
+                    sniffed = null
+                    sniffedUrls.clear()
+                    null
+                } else {
+                    current
+                }
             }
             _media.value = sniffedHere
             _sheetOpen.value = false
@@ -144,7 +158,9 @@ class BrowserViewModel(
                     // Only report an error when neither pass produced media. A
                     // late failure never removes a result already on screen.
                     if (_media.value == null) {
-                        val failure = listOfNotNull(first.outcome, second)
+                        val fullOutcome = if (first.isFast) second else first.outcome
+                        val fastOutcome = if (first.isFast) first.outcome else second
+                        val failure = listOfNotNull(fullOutcome, fastOutcome)
                             .filterIsInstance<Outcome.Failure>()
                             .firstOrNull()
                         if (failure != null) _error.value = failure.error
@@ -171,7 +187,11 @@ class BrowserViewModel(
     @Synchronized
     fun onPageStarted(url: String) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
-        if (sniffed?.sourceUrl != null && sniffed?.sourceUrl != url) {
+        val current = sniffed ?: return
+        val keep = sameSniffTarget(current.sourceUrl, url) ||
+            ((isInterstitial(url) || isInterstitial(current.sourceUrl)) &&
+                System.currentTimeMillis() - sniffedAt < INTERSTITIAL_GRACE_MS)
+        if (!keep) {
             sniffed = null
             sniffedUrls.clear()
         }
@@ -200,11 +220,12 @@ class BrowserViewModel(
         val format = info.formats.firstOrNull() ?: return
         if (!sniffedUrls.add(format.directUrl)) return
 
-        val base = sniffed?.takeIf { it.sourceUrl == info.sourceUrl }
+        val base = sniffed?.takeIf { sameSniffTarget(it.sourceUrl, info.sourceUrl) }
         val merged = info.copy(
             formats = (base?.formats.orEmpty() + format).distinctBy { it.directUrl },
         )
         sniffed = merged
+        sniffedAt = System.currentTimeMillis()
         // Instant result: the browser shows the direct download as soon as the
         // page requests it, without waiting for a slow (or blocked) extractor.
         if (_media.value == null) _media.value = merged
@@ -263,8 +284,12 @@ class BrowserViewModel(
         // Video outranks an image-only fast pass even with fewer items: the page
         // reader publishes og:image first, and a count-only comparison kept the
         // poster images while the extracted video waited.
+        val newPlayable = grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty()
+        val currentPlayable = !currentGrouped?.videos.isNullOrEmpty() || !currentGrouped?.audios.isNullOrEmpty()
         val better = when {
             current == null -> true
+            newPlayable && !currentPlayable -> true
+            !newPlayable && currentPlayable -> false
             grouped.videos.isNotEmpty() && currentGrouped?.videos.isNullOrEmpty() -> true
             grouped.videos.isEmpty() && !currentGrouped?.videos.isNullOrEmpty() -> false
             else -> grouped.mediaCount >= currentCount
@@ -342,7 +367,51 @@ class BrowserViewModel(
         /** The dependency-free public-page adapter id (`HtmlMediaAdapter`). */
         const val FAST_ADAPTER_ID = "page"
         const val SPA_DEBOUNCE_MS = 450L
+        const val INTERSTITIAL_GRACE_MS = 120_000L
     }
+}
+
+private val SNIFF_STATUS_ID = Regex("""/status(?:es)?/(\d+)""")
+
+/**
+ * Whether two page URLs describe the same media page. Query-only changes,
+ * trailing slashes, twitter.com/x.com aliases and the `/i/status/123` versus
+ * `/user/status/123` variants keep the sniffed media; an unrelated page drops
+ * it so media from one post can never leak into another.
+ */
+internal fun sameSniffTarget(first: String, second: String): Boolean {
+    if (first == second) return true
+    val a = runCatching { first.toHttpUrl() }.getOrNull() ?: return false
+    val b = runCatching { second.toHttpUrl() }.getOrNull() ?: return false
+    if (hostFamily(a.host) != hostFamily(b.host)) return false
+    val pathA = a.encodedPath.trimEnd('/').lowercase()
+    val pathB = b.encodedPath.trimEnd('/').lowercase()
+    if (pathA == pathB) return true
+    val idA = SNIFF_STATUS_ID.find(a.encodedPath)?.groupValues?.getOrNull(1)
+    val idB = SNIFF_STATUS_ID.find(b.encodedPath)?.groupValues?.getOrNull(1)
+    if (idA != null && idA == idB) return true
+    return false
+}
+
+/** Login/warning/interstitial pages on the same site keep the previously sniffed page. */
+internal fun isInterstitial(url: String): Boolean {
+    val path = runCatching {
+        url.toHttpUrl().encodedPath.lowercase()
+    }.getOrNull() ?: return false
+    return path.contains("/i/flow") ||
+        path.contains("login") ||
+        path.contains("signin") ||
+        path.contains("checkpoint") ||
+        path.contains("/account") ||
+        path.contains("signup") ||
+        path.contains("/tos")
+}
+
+private fun hostFamily(host: String): String {
+    var h = host.lowercase()
+    for (prefix in listOf("www.", "mobile.", "m.")) h = h.removePrefix(prefix)
+    if (h == "twitter.com") h = "x.com"
+    return h
 }
 
 /** Which of the two detection passes reported, and what it found. */

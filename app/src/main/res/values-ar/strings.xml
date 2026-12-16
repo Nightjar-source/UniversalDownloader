@@ -43,6 +43,14 @@
     <string name="inspect_error">تعذر فحص هذا الرابط</string>
     <string name="no_formats">لم يتم العثور على صيغة قابلة للتنزيل</string>
     <string name="choose_quality">اختر الصيغة</string>
+    <string name="formats_open_in_browser">فتح في المتصفح المدمج</string>
+    <string name="overlay_dismiss">إغلاق</string>
+    <string name="overlay_open_library">فتح المكتبة</string>
+    <string name="overlay_open_downloads">فتح التنزيلات</string>
+    <string name="settings_overlay_title">نافذة الاكتمال فوق التطبيقات</string>
+    <string name="settings_overlay_desc">تُظهر بطاقة النجاح أو الفشل فوق التطبيقات الأخرى بأسلوب SnapTube. تحتاج إذن «العرض فوق التطبيقات الأخرى»، والإشعارات تعمل حتى بدونه.</string>
+    <string name="settings_overlay_grant">السماح بالعرض فوق التطبيقات</string>
+    <string name="settings_overlay_granted">مسموح ✓</string>
     <string name="download">تنزيل</string>
     <string name="cancel">إلغاء</string>
     <string name="retry">إعادة المحاولة</string>
@@ -53,7 +61,9 @@
     <string name="share">مشاركة</string>
 
     <string name="downloads_title">التنزيلات</string>
-    <string name="downloads_empty">لا توجد تنزيلات بعد. ستظهر العناصر المُدرجة هنا.</string>
+    <string name="downloads_empty">لا توجد تنزيلات نشطة الآن.</string>
+    <string name="downloads_active_hint">النشطة والمتوقفة والفاشلة فقط</string>
+    <string name="downloads_completed_in_library">كل تنزيل مكتمل تجده في قسم المكتبة.</string>
     <string name="state_queued">في الانتظار</string>
     <string name="state_resolving">جارٍ التحديد</string>
     <string name="state_downloading">جارٍ التنزيل</string>
@@ -68,6 +78,13 @@
 
     <string name="library_title">مكتبتك</string>
     <string name="library_empty">ستظهر الوسائط المُنزّلة هنا وتعمل دون اتصال.</string>
+    <string name="library_no_results">لا توجد نتائج مطابقة.</string>
+    <string name="size_unknown">الحجم غير معروف</string>
+    <string name="player_rewind_10">إرجاع 10 ثوانٍ</string>
+    <string name="player_forward_10">تقديم 10 ثوانٍ</string>
+    <string name="library_empty_videos">ستظهر مقاطع الفيديو المُنزّلة هنا وتعمل دون اتصال.</string>
+    <string name="library_empty_audio">سيظهر الصوت المُنزّل هنا ويعمل دون اتصال.</string>
+    <string name="library_empty_images">ستظهر الصور المُنزّلة هنا وتُفتح دون اتصال.</string>
     <string name="library_delete_confirm_title">حذف الملف؟</string>
     <string name="library_delete_confirm_text">هل تريد حذف %1$s؟</string>
     <string name="library_delete_from_app">حذف من التطبيق</string>
@@ -141,6 +158,8 @@
 
     <string name="notification_channel">التنزيلات</string>
     <string name="notification_channel_desc">تقدّم حي لكل تنزيل نشط.</string>
+    <string name="notification_result_channel">نتائج التنزيل</string>
+    <string name="notification_result_channel_desc">تبقى بطاقات النجاح والفشل حتى تحذفها بنفسك.</string>
     <string name="notification_title">جارٍ تنزيل الوسائط</string>
     <string name="notification_pause">إيقاف مؤقت</string>
     <string name="notification_resume">استئناف</string>
@@ -156,6 +175,7 @@
     <string name="formats_source">المصدر: %1$s</string>
     <string name="download_complete_dialog_title">تم إكمال التنزيل</string>
     <string name="download_complete_view_downloads">مشاهدة التنزيلات</string>
+    <string name="download_complete_open_library">عرض في المكتبة</string>
     <string name="download_complete_open_app">فتح التطبيق</string>
     <string name="not_now">ليس الآن</string>
     <string name="notification_complete_title">اكتمل التنزيل</string>
@@ -226,6 +246,7 @@
 
     <!-- Browser history + privacy -->
     <string name="browser_history">سجل الروابط</string>
+    <string name="history_entries_count">%1$d روابط</string>
     <string name="browser_history_empty">لا توجد روابط محفوظة بعد. الصفحات التي تزورها تُسجَّل؛ ولا يُحذف شيء تلقائيًا.</string>
     <string name="history_show_all">عرض الكل</string>
     <string name="history_clear_one">إزالة من السجل</string>

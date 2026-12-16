@@ -160,12 +160,18 @@ const val SITE_CHROME_SCRIPT: String = """
     try {
       var el = document.elementFromPoint(8, 8);
       if (!el) return '';
-      var own = toHex(getComputedStyle(el).backgroundColor);
-      if (own) return own;
-      if (el === document.body || el === document.documentElement) {
-        return toHex(getComputedStyle(document.body).backgroundColor) ||
-               toHex(getComputedStyle(document.documentElement).backgroundColor);
+      // Walk up through transparent wrappers until a solid painted surface
+      // is found; sites often put the header colour on a parent container.
+      var guard = 0;
+      while (el && el.nodeType === 1 && guard < 24) {
+        var own = toHex(getComputedStyle(el).backgroundColor);
+        if (own) return own;
+        if (el === document.body || el === document.documentElement) break;
+        el = el.parentElement;
+        guard++;
       }
+      return toHex(getComputedStyle(document.body).backgroundColor) ||
+             toHex(getComputedStyle(document.documentElement).backgroundColor);
     } catch (e) {}
     return '';
   }

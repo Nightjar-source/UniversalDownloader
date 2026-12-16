@@ -45,6 +45,7 @@ object SafeFileNames {
         "audio/mp4", "audio/x-m4a" -> "m4a"
         "audio/ogg" -> "ogg"
         "audio/wav", "audio/x-wav" -> "wav"
+        "audio/flac", "audio/x-flac" -> "flac"
         "image/jpeg" -> "jpg"
         "image/png" -> "png"
         "image/webp" -> "webp"

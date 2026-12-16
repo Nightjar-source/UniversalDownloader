@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
@@ -42,6 +43,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,6 +71,9 @@ import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.MotionTokens
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.formatBytes
+import com.karrar.downloadmanager.core.designsystem.formatFileSize
+import com.karrar.downloadmanager.core.designsystem.ltrIsolate
+import com.karrar.downloadmanager.core.designsystem.luminousAura
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
@@ -94,6 +99,8 @@ fun FormatPickerSheet(
     onDismiss: () -> Unit,
     onDownload: (MediaFormat) -> Unit,
     onDownloadAll: (List<MediaFormat>) -> Unit,
+    /** Opens the current link in the in-app browser to try another quality. */
+    onOpenBrowser: (() -> Unit)? = null,
 ) {
     val grouped = remember(info) { FormatClassifier.group(info.formats) }
     // Distinct items of a multi-post; the picker numbers them so two videos from
@@ -169,14 +176,32 @@ fun FormatPickerSheet(
                 )
                 if (allFormats.size > 1) {
                     Spacer(Modifier.height(8.dp))
+                    val allShape = MaterialTheme.shapes.large
                     Button(
                         onClick = { onDownloadAll(allFormats) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth().luminousAura(allShape),
+                        shape = allShape,
                     ) {
                         Icon(Icons.Filled.Download, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.download_all))
+                    }
+                }
+                if (onOpenBrowser != null) {
+                    Spacer(Modifier.height(8.dp))
+                    val browserShape = MaterialTheme.shapes.large
+                    OutlinedButton(
+                        onClick = onOpenBrowser,
+                        modifier = Modifier.fillMaxWidth().luminousAura(browserShape),
+                        shape = browserShape,
+                    ) {
+                        Icon(Icons.Filled.OpenInBrowser, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            text = stringResource(R.string.formats_open_in_browser),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
                 if (grouped.images.isNotEmpty()) {
@@ -184,7 +209,6 @@ fun FormatPickerSheet(
                     Button(
                         onClick = { showImageSlideshow = true },
                         modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Filled.Image, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
@@ -299,7 +323,6 @@ fun FormatPickerSheet(
                     TextButton(
                         onClick = { showOther = true },
                         modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Filled.MoreHoriz, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
@@ -514,9 +537,11 @@ private fun FormatRow(
             format.container?.uppercase() ?: format.mimeType
         }
     }
-    val sizeText = format.contentLength?.let { formatBytes(it) }
-    val bitrateText = format.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" }
-    val fpsText = format.fps?.takeIf { it > 0 }?.let { "$it fps" }
+    val sizeText = format.contentLength?.takeIf { it > 0L }
+        ?.let { ltrIsolate(formatFileSize(it)) }
+        ?: stringResource(R.string.size_unknown)
+    val bitrateText = format.bitrateKbps?.takeIf { it > 0 }?.let { ltrIsolate("$it kbps") }
+    val fpsText = format.fps?.takeIf { it > 0 }?.let { ltrIsolate("$it fps") }
     val containerText = format.container?.uppercase()?.takeIf { it.isNotBlank() }
     // The resolution badge above already prints tier and numbers, so the detail
     // line keeps only the facts it does not show: size once, bitrate, fps, type.
@@ -608,9 +633,11 @@ private fun FormatRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            val rowShape = MaterialTheme.shapes.large
             Button(
                 onClick = onDownload,
-                shapes = ButtonDefaults.shapes(),
+                shape = rowShape,
+                modifier = if (isBest) Modifier.luminousAura(rowShape) else Modifier,
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
@@ -671,14 +698,14 @@ private fun ImageSlideshowDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDownloadAllImages, shapes = ButtonDefaults.shapes()) {
+            Button(onClick = onDownloadAllImages) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.download_all_images), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+            TextButton(onClick = onDismiss) {
                 Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
             }
@@ -738,7 +765,6 @@ private fun OtherFormatsDialog(
                         }
                         TextButton(
                             onClick = { onDownload(format) },
-                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 Icons.Filled.Download,
@@ -752,7 +778,7 @@ private fun OtherFormatsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+            TextButton(onClick = onDismiss) {
                 Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
             }

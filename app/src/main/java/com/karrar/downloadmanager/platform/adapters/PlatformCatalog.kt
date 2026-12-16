@@ -37,7 +37,7 @@ object PlatformCatalog {
         def("x", "X / Twitter", setOf("x.com", "twitter.com", "twimg.com"), setOf("t.co"), SupportStatus.DISABLED, TO_S),
         def("reddit", "Reddit", setOf("reddit.com", "redd.it", "i.redd.it", "v.redd.it"), status = SupportStatus.UNAVAILABLE, limitation = "Only public direct media hosts such as i.redd.it are handled by the direct-media adapter."),
         def("pinterest", "Pinterest", setOf("pinterest.com", "pinimg.com"), status = SupportStatus.UNAVAILABLE, limitation = NO_METHOD),
-        def("snapchat", "Snapchat", setOf("snapchat.com"), status = SupportStatus.DISABLED, limitation = "Ephemeral and largely private content; no permitted public download path."),
+        def("snapchat", "Snapchat", setOf("snapchat.com", "sc-cdn.net"), status = SupportStatus.EXPERIMENTAL, limitation = "Public Snap pages and media URLs visible to the in-app browser session; private or expired snaps are not retrieved."),
         def("vimeo", "Vimeo", setOf("vimeo.com", "vumbnail.com"), status = SupportStatus.UNAVAILABLE, limitation = "Only explicitly public, downloadable media would be eligible; no verified method."),
         def("threads", "Threads", setOf("threads.net", "threads.com"), status = SupportStatus.DISABLED, limitation = TO_S),
         def("twitch", "Twitch", setOf("twitch.tv"), status = SupportStatus.UNAVAILABLE, limitation = "VOD access controls and rate limits; no verified permitted method."),

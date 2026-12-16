@@ -69,6 +69,17 @@ fun FloatingTopBar(
     containerColor: Color? = null,
     /** Contrasting text/icons on the site colour. */
     onContainerColor: Color? = null,
+    /**
+     * One UI style address bar: a near-stadium container while at rest that
+     * tightens to a softer rounded rectangle on scroll. Used by the browser only.
+     */
+    pill: Boolean = false,
+    /**
+     * Browser-only: the bar is drawn transparent and shadowless over a single
+     * site-tinted header band, so the status strip and address bar share one
+     * exact colour with one soft rounded edge instead of two surfaces.
+     */
+    seamlessTint: Boolean = false,
 ) {
     // The status-bar strip stays transparent: content keeps scrolling underneath
     // it, with no opaque band, while the bar itself floats below. On scroll the
@@ -77,12 +88,17 @@ fun FloatingTopBar(
     // corner radius + shadow change, which cannot relayout children.
     val springSpec = spring<Dp>(dampingRatio = MotionTokens.PressDampingRatio, stiffness = MotionTokens.PressStiffness)
     val cornerRadius by animateDpAsState(
-        targetValue = if (scrolled) 18.dp else 28.dp,
+        targetValue = when {
+            pill && !scrolled -> 34.dp
+            pill -> 22.dp
+            scrolled -> 18.dp
+            else -> 28.dp
+        },
         animationSpec = springSpec,
         label = "top-bar-shape",
     )
     val shadowElevation by animateDpAsState(
-        targetValue = if (scrolled) 6.dp else 4.dp,
+        targetValue = if (seamlessTint) 0.dp else if (scrolled) 6.dp else 4.dp,
         animationSpec = springSpec,
         label = "top-bar-shadow",
     )
@@ -94,11 +110,18 @@ fun FloatingTopBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(
+                    horizontal = if (pill) 8.dp else 12.dp,
+                    vertical = if (pill) 3.dp else 8.dp,
+                ),
             shape = RoundedCornerShape(cornerRadius),
-            color = containerColor ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            color = if (seamlessTint) Color.Transparent
+                else containerColor ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             contentColor = onContainerColor ?: MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 4.dp,
+            // A tonal elevation overlay would tint the site colour by a few
+            // percent, creating two slightly different bands (status strip vs
+            // bar). With a page-provided colour the surface stays exact.
+            tonalElevation = if (seamlessTint || containerColor != null) 0.dp else 4.dp,
             shadowElevation = shadowElevation,
         ) {
             Row(

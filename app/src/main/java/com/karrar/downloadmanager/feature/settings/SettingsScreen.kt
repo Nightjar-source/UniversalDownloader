@@ -1,5 +1,7 @@
 package com.karrar.downloadmanager.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
@@ -175,49 +178,100 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
             }
         }
-        if (settings.proxyEnabled) {
-            item {
-                Text(
-                    stringResource(R.string.settings_proxy_country),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = settings.proxyCountry == null,
-                        onClick = { viewModel.setProxyCountry(null) },
-                        label = { Text(stringResource(R.string.proxy_any)) },
+        item {
+            // Exit-country block: a liquid accordion, not a hard insert. Previously
+            // the whole block popped into the LazyColumn in one frame and shoved
+            // every row below it down; now the height springs open and closed.
+            AnimatedVisibility(
+                visible = settings.proxyEnabled,
+                enter = LiquidMotion.accordionEnter(),
+                exit = LiquidMotion.accordionExit(),
+            ) {
+                Column(Modifier.animateContentSize()) {
+                    Text(
+                        stringResource(R.string.settings_proxy_country),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(top = 12.dp),
                     )
-                    ProxyCountries.codes.forEach { code ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         FilterChip(
-                            selected = settings.proxyCountry == code,
-                            onClick = { viewModel.setProxyCountry(code) },
-                            label = { Text(ProxyCountries.label(code)) },
+                            selected = settings.proxyCountry == null,
+                            onClick = { viewModel.setProxyCountry(null) },
+                            label = { Text(stringResource(R.string.proxy_any)) },
                         )
+                        ProxyCountries.codes.forEach { code ->
+                            FilterChip(
+                                selected = settings.proxyCountry == code,
+                                onClick = { viewModel.setProxyCountry(code) },
+                                label = { Text(ProxyCountries.label(code)) },
+                            )
+                        }
                     }
+                    val status by viewModel.proxyStatus.collectAsState()
+                    Text(
+                        text = when {
+                            status.loading -> stringResource(R.string.proxy_status_loading)
+                            status.failed -> stringResource(R.string.proxy_status_failed)
+                            else -> stringResource(R.string.proxy_status_count, status.count)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (status.failed) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
                 }
             }
-            item {
-                val status by viewModel.proxyStatus.collectAsState()
+        }
+        item {
+            val overlayContext = LocalContext.current
+            var canOverlay by remember {
+                mutableStateOf(android.provider.Settings.canDrawOverlays(overlayContext))
+            }
+            androidx.lifecycle.compose.LifecycleEventEffect(
+                event = androidx.lifecycle.Lifecycle.Event.ON_RESUME,
+            ) {
+                canOverlay = android.provider.Settings.canDrawOverlays(overlayContext)
+            }
+            Text(
+                stringResource(R.string.settings_overlay_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                stringResource(R.string.settings_overlay_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            androidx.compose.material3.Button(
+                onClick = {
+                    runCatching {
+                        overlayContext.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:" + overlayContext.packageName),
+                            )
+                        )
+                    }
+                },
+                enabled = !canOverlay,
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(
-                    text = when {
-                        status.loading -> stringResource(R.string.proxy_status_loading)
-                        status.failed -> stringResource(R.string.proxy_status_failed)
-                        else -> stringResource(R.string.proxy_status_count, status.count)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (status.failed) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    stringResource(
+                        if (canOverlay) R.string.settings_overlay_granted
+                        else R.string.settings_overlay_grant
+                    )
                 )
             }
         }

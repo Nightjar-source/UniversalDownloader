@@ -41,9 +41,15 @@ class AppContainer(context: Context) {
     // Threads share links are not a yt-dlp extractor, so yt-dlp answered
     // "Unsupported URL". This public-HTML adapter runs before it.
     val threadsAdapter = com.karrar.downloadmanager.platform.adapters.ThreadsAdapter()
+    // Public pages that expose their real audio in HTML/JSON. They run before
+    // the generic page reader so a track page never degrades to poster images.
+    val bandcampAdapter = com.karrar.downloadmanager.platform.adapters.BandcampAdapter()
+    val soundCloudAdapter = com.karrar.downloadmanager.platform.adapters.SoundCloudAdapter()
     val registry = AdapterRegistry(
         douyinAdapter = douyinAdapter,
         threadsAdapter = threadsAdapter,
+        bandcampAdapter = bandcampAdapter,
+        soundCloudAdapter = soundCloudAdapter,
         ytDlpAdapter = ytDlpAdapter,
         htmlAdapter = HtmlMediaAdapter(),
     )
@@ -67,9 +73,13 @@ class AppContainer(context: Context) {
 
     val historyRepository = com.karrar.downloadmanager.core.history.BrowserHistoryRepository(app)
 
-    val homeViewModel = HomeViewModel(linkAnalyzer, downloadManager, scope, historyRepository)
+    val webViewSniffer = com.karrar.downloadmanager.core.download.WebViewMediaSniffer(app)
+
+    val homeViewModel = HomeViewModel(
+        linkAnalyzer, downloadManager, scope, historyRepository, webViewSniffer
+    )
     val browserViewModel = BrowserViewModel(linkAnalyzer, downloadManager, scope, historyRepository)
-    val downloadsViewModel = DownloadsViewModel(downloadManager, linkAnalyzer, scope)
+    val downloadsViewModel = DownloadsViewModel(downloadManager, linkAnalyzer, scope, webViewSniffer)
     val libraryViewModel = LibraryViewModel(libraryRepository, scope, app)
     val settingsViewModel = SettingsViewModel(settingsRepository, proxyRepository, historyRepository, app, scope)
     val mainViewModel = MainViewModel()

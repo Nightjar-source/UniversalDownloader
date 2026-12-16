@@ -5,8 +5,15 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +64,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
@@ -64,15 +73,15 @@ import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
-import com.karrar.downloadmanager.core.designsystem.FetchingSheet
+import com.karrar.downloadmanager.core.designsystem.FetchingPill
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.errorLabel
-import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatEta
 import com.karrar.downloadmanager.core.designsystem.formatSpeed
+import com.karrar.downloadmanager.core.designsystem.formatTransferred
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
 import com.karrar.downloadmanager.core.model.DownloadItem
@@ -83,8 +92,17 @@ import com.karrar.downloadmanager.feature.home.FormatPickerSheet
 fun DownloadsScreen(
     viewModel: DownloadsViewModel,
     onRequestNotifications: () -> Unit,
+    onOpenBrowser: (String) -> Unit = {},
 ) {
     val items by viewModel.items.collectAsState()
+    // This tab is for work that is still moving (queued, running, paused or
+    // failed and waiting for a retry). Finished files belong to the Library, so
+    // completed and cancelled rows never show up here.
+    val activeItems = remember(items) {
+        items.filter {
+            it.state != DownloadState.COMPLETED && it.state != DownloadState.CANCELLED
+        }
+    }
     val message by viewModel.message.collectAsState()
     val redownloadLoading by viewModel.redownloadLoading.collectAsState()
     val redownloadMedia by viewModel.redownloadMedia.collectAsState()
@@ -113,15 +131,27 @@ fun DownloadsScreen(
     val noticeFromResource: (Int) -> Unit = { res -> localNotice = resources.getString(res) }
 
     Box(Modifier.fillMaxSize()) {
-        if (items.isEmpty()) {
-            Text(
-                text = stringResource(R.string.downloads_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (activeItems.isEmpty()) {
+            Column(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(horizontal = 32.dp),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.downloads_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.downloads_completed_in_library),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    textAlign = TextAlign.Center,
+                )
+            }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 340.dp),
@@ -135,7 +165,7 @@ fun DownloadsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(items, key = { it.id }) { item ->
+                items(activeItems, key = { it.id }) { item ->
                     DownloadRow(
                         item = item,
                         viewModel = viewModel,
@@ -165,6 +195,7 @@ fun DownloadsScreen(
 
         FloatingTopBar(
             title = stringResource(R.string.downloads_title),
+            subtitle = stringResource(R.string.downloads_active_hint),
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
@@ -172,18 +203,18 @@ fun DownloadsScreen(
             visible = redownloadLoading,
             enter = LiquidMotion.popEnter(),
             exit = LiquidMotion.popExit(),
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 108.dp),
         ) {
-            FetchingSheet(
-                title = stringResource(R.string.fetching_formats_title),
-                subtitle = stringResource(R.string.fetching_formats_subtitle),
-            )
+            FetchingPill(title = stringResource(R.string.fetching_formats_title))
         }
     }
 
     if (redownloadMedia != null) {
+        val redownload = redownloadMedia!!
         FormatPickerSheet(
-            info = redownloadMedia!!,
+            info = redownload,
             onDismiss = viewModel::closeRedownload,
             onDownload = { format ->
                 onRequestNotifications()
@@ -192,6 +223,13 @@ fun DownloadsScreen(
             onDownloadAll = { formats ->
                 onRequestNotifications()
                 viewModel.downloadAll(formats)
+            },
+            onOpenBrowser = {
+                val target = redownload.sourceUrl
+                viewModel.closeRedownload()
+                if (target.startsWith("http://") || target.startsWith("https://")) {
+                    onOpenBrowser(target)
+                }
             },
         )
     }
@@ -305,20 +343,59 @@ private fun DownloadRow(
             }
             Spacer(Modifier.height(6.dp))
 
+            // Two separate runs: the Arabic state label keeps its RTL paragraph
+            // direction, while the byte counters are pinned LTR so `518.7 KB`
+            // can never be reordered into `KB 518.7`. A bitrate is never shown
+            // in the size slot.
             val stateText = stringResource(stateLabel(item.state))
-            val transferred = if (item.totalBytes != null) {
-                "${formatBytes(item.bytesDownloaded)} / ${formatBytes(item.totalBytes!!)}"
-            } else {
-                formatBytes(item.bytesDownloaded)
+            val transferred = formatTransferred(item.bytesDownloaded, item.totalBytes)
+            val speedText = item.speedBps?.takeIf { it > 0L }?.let { formatSpeed(it) }
+            val etaText = item.etaSeconds?.takeIf { it > 0L }
+                ?.let { stringResource(R.string.remaining, formatEta(it)) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stateText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = transferred,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        textDirection = TextDirection.Ltr,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Start,
+                )
             }
-            val speedText = item.speedBps?.let { formatSpeed(it) }
-            val etaText = item.etaSeconds?.let { stringResource(R.string.remaining, formatEta(it)) }
-            val parts = listOfNotNull(stateText, transferred, speedText, etaText)
-            Text(
-                text = parts.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (speedText != null || etaText != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    speedText?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                textDirection = TextDirection.Ltr,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Start,
+                        )
+                    }
+                    etaText?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
 
             item.error?.let {
                 Text(
@@ -332,49 +409,70 @@ private fun DownloadRow(
             // Stop on every state, so a failed or already-cancelled row offered
             // two buttons that did nothing. Cancel and Stop were also the same
             // call twice; now there is one Stop, and destructive actions ask
-            // first.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                when (item.state) {
-                    DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
-                        OutlinedButton(
-                            onClick = { viewModel.pause(item.id) },
-                            shapes = ButtonDefaults.shapes(),
-                        ) {
-                            ActionLabel(Icons.Filled.Pause, stringResource(R.string.pause))
+            // first. Switching between Pause and Resume runs through the same
+            // liquid spring family, so the button morphs instead of snapping.
+            val actionsScroll = rememberScrollState()
+            AnimatedContent(
+                targetState = item.state,
+                transitionSpec = {
+                    (
+                        fadeIn(spring(stiffness = 380f)) +
+                            scaleIn(
+                                animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f),
+                                initialScale = 0.92f,
+                            )
+                        ) togetherWith (
+                        fadeOut(spring(stiffness = 620f)) +
+                            scaleOut(
+                                animationSpec = spring(dampingRatio = 0.92f, stiffness = 520f),
+                                targetScale = 0.92f,
+                            )
+                        ) using SizeTransform(clip = false)
+                },
+                label = "download-actions",
+            ) { state ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(actionsScroll)
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when (state) {
+                        DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
+                            OutlinedButton(
+                                onClick = { viewModel.pause(item.id) },
+                            ) {
+                                ActionLabel(Icons.Filled.Pause, stringResource(R.string.pause))
+                            }
+                            OutlinedButton(onClick = onCancel) {
+                                ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
+                            }
                         }
-                        OutlinedButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
+                        DownloadState.QUEUED, DownloadState.MERGING -> {
+                            OutlinedButton(onClick = onCancel) {
+                                ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
+                            }
                         }
+                        DownloadState.PAUSED -> {
+                            Button(onClick = { viewModel.resume(item.id) }) {
+                                ActionLabel(Icons.Filled.PlayArrow, stringResource(R.string.resume))
+                            }
+                            OutlinedButton(onClick = onCancel) {
+                                ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
+                            }
+                        }
+                        DownloadState.FAILED, DownloadState.CANCELLED -> {
+                            Button(onClick = { viewModel.retry(item.id) }) {
+                                ActionLabel(Icons.Filled.Replay, stringResource(R.string.retry))
+                            }
+                            OutlinedButton(onClick = onRemove) {
+                                ActionLabel(Icons.Filled.Delete, stringResource(R.string.delete_download))
+                            }
+                        }
+                        DownloadState.COMPLETED -> Unit
                     }
-                    DownloadState.QUEUED, DownloadState.MERGING -> {
-                        OutlinedButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
-                        }
-                    }
-                    DownloadState.PAUSED -> {
-                        Button(onClick = { viewModel.resume(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(Icons.Filled.PlayArrow, stringResource(R.string.resume))
-                        }
-                        OutlinedButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
-                        }
-                    }
-                    DownloadState.FAILED, DownloadState.CANCELLED -> {
-                        Button(onClick = { viewModel.retry(item.id) }, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(Icons.Filled.Replay, stringResource(R.string.retry))
-                        }
-                        OutlinedButton(onClick = onRemove, shapes = ButtonDefaults.shapes()) {
-                            ActionLabel(Icons.Filled.Delete, stringResource(R.string.delete_download))
-                        }
-                    }
-                    DownloadState.COMPLETED -> Unit
                 }
             }
         }

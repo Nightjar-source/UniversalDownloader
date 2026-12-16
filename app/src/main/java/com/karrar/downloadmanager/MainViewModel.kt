@@ -17,17 +17,19 @@ sealed interface AppNavKey : NavKey {
     data object Downloads : AppNavKey
     data object Library : AppNavKey
     data object Settings : AppNavKey
+    data object History : AppNavKey
     data class Player(val item: LibraryItem) : AppNavKey
     data class Browser(val url: String) : AppNavKey
 }
 
-enum class Route { HOME, DOWNLOADS, LIBRARY, PLAYER, SETTINGS, BROWSER }
+enum class Route { HOME, DOWNLOADS, LIBRARY, PLAYER, SETTINGS, BROWSER, HISTORY }
 
 fun AppNavKey.toRoute(): Route = when (this) {
     is AppNavKey.Home -> Route.HOME
     is AppNavKey.Downloads -> Route.DOWNLOADS
     is AppNavKey.Library -> Route.LIBRARY
     is AppNavKey.Settings -> Route.SETTINGS
+    is AppNavKey.History -> Route.HISTORY
     is AppNavKey.Player -> Route.PLAYER
     is AppNavKey.Browser -> Route.BROWSER
 }
@@ -43,21 +45,33 @@ class MainViewModel : ViewModel() {
     private val _showPlatforms = MutableStateFlow(false)
     val showPlatforms: StateFlow<Boolean> = _showPlatforms.asStateFlow()
 
-    /** Selects a top-level tab, resetting the stack so back exits the app. */
+    /**
+     * Selects a top-level tab. Home always stays as the stack root, so Back from
+     * Downloads / Library / Settings returns Home and only a second Back leaves
+     * the app, which is the sequence the user asked for.
+     */
     fun navigate(route: Route) {
         val key = when (route) {
             Route.HOME -> AppNavKey.Home
             Route.DOWNLOADS -> AppNavKey.Downloads
             Route.LIBRARY -> AppNavKey.Library
             Route.SETTINGS -> AppNavKey.Settings
-            Route.PLAYER, Route.BROWSER -> null
+            Route.PLAYER, Route.BROWSER, Route.HISTORY -> null
         } ?: return
-        backStack.clear()
-        backStack.add(key)
+        // Drop everything above Home, never Home itself.
+        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+        if (backStack.isEmpty()) backStack.add(AppNavKey.Home)
+        if (key != AppNavKey.Home) backStack.add(key)
     }
 
     fun openBrowser(url: String) {
         backStack.add(AppNavKey.Browser(url))
+    }
+
+    /** Opens the standalone link history above the current screen. */
+    fun openHistory() {
+        if (backStack.lastOrNull() is AppNavKey.History) return
+        backStack.add(AppNavKey.History)
     }
 
     fun play(item: LibraryItem) {

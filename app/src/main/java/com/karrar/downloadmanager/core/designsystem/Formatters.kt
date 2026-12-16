@@ -2,16 +2,50 @@ package com.karrar.downloadmanager.core.designsystem
 
 import java.util.Locale
 
-fun formatBytes(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
-    val units = arrayOf("KB", "MB", "GB", "TB")
-    var value = bytes / 1024.0
-    var unit = 0
-    while (value >= 1024 && unit < units.lastIndex) {
-        value /= 1024.0
-        unit++
+/**
+ * Wraps a run of numbers in Unicode isolates so an RTL paragraph cannot reorder
+ * the value away from its unit (`518.7 KB` must never render as `KB 518.7`).
+ */
+fun ltrIsolate(text: String): String = "\u2066$text\u2069"
+
+/**
+ * One canonical file-size formatter for every surface: format rows, download
+ * cards, player track details and the library.
+ *
+ * - under 1 KB  -> `512 B`
+ * - under 1 MB  -> `742.7 KB`
+ * - under 1 GB  -> `3.5 MB`
+ * - 1 GB and up -> `1.25 GB`
+ *
+ * A bitrate is never rendered through this function; `3548 kbps` is a bitrate,
+ * not a size, and must carry its own unit.
+ */
+fun formatFileSize(bytes: Long): String {
+    val value = bytes.coerceAtLeast(0L)
+    if (value < 1024L) return "$value B"
+    val kb = value / 1024.0
+    if (kb < 1024.0) return String.format(Locale.US, "%.1f KB", kb)
+    val mb = kb / 1024.0
+    if (mb < 1024.0) return String.format(Locale.US, "%.1f MB", mb)
+    val gb = mb / 1024.0
+    if (gb < 1024.0) return String.format(Locale.US, "%.2f GB", gb)
+    return String.format(Locale.US, "%.2f TB", gb / 1024.0)
+}
+
+/** Backwards-compatible alias; [formatFileSize] is the single standard. */
+fun formatBytes(bytes: Long): String = formatFileSize(bytes)
+
+/**
+ * `518.7 KB / 3.5 MB`, already LTR-isolated. When the total is unknown only the
+ * transferred amount is shown — never a bitrate standing in for a size.
+ */
+fun formatTransferred(done: Long, total: Long?): String {
+    val safeTotal = total?.takeIf { it > 0L }
+    return if (safeTotal != null) {
+        ltrIsolate("${formatFileSize(done)} / ${formatFileSize(safeTotal)}")
+    } else {
+        ltrIsolate(formatFileSize(done))
     }
-    return String.format(Locale.US, "%.1f %s", value, units[unit])
 }
 
 fun formatDuration(seconds: Long): String {

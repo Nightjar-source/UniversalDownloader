@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,7 +59,7 @@ import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
-import com.karrar.downloadmanager.core.designsystem.FetchingSheet
+import com.karrar.downloadmanager.core.designsystem.FetchingPill
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.errorLabel
@@ -104,10 +105,11 @@ fun BrowserScreen(
     var historyOpen by remember { mutableStateOf(false) }
     val history by viewModel.historyEntries.collectAsState(initial = emptyList())
     val linkCopiedText = stringResource(R.string.link_copied)
-    // The floating title bar is 56dp tall with 8dp above and below it. Reserve
-    // that plus the device's real status-bar inset, so the first page pixels
-    // are visible instead of hidden underneath system or app chrome.
-    val browserTopInset = statusBarsTop() + 72.dp
+    // The address bar is 56dp tall with a tight 3dp air gap above and below it
+    // (62dp total). Reserve exactly that plus the device's real status-bar
+    // inset, so the first page pixels sit directly beneath the bar.
+    val browserBarHeight = 62.dp
+    val browserTopInset = statusBarsTop() + browserBarHeight
 
     // "Media found" is a real toast: it appears for two seconds and disappears.
     // It sits under the title bar, so it can never cover the download button.
@@ -150,8 +152,10 @@ fun BrowserScreen(
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
         label = "site-status-tint",
     )
-    val siteBar = siteChrome?.barColor?.let { Color(it) }
     val siteOnBar = if (siteChrome?.lightStatusIcons == true) Color(0xFF1B1B1B) else Color.White
+    // While the tint is visible the single rounded header band owns the colour
+    // and the floating bar rides on it transparently: one surface, one colour.
+    val tintActive = statusTint.alpha > 0.01f
 
     // All browser feedback uses the app's own top bar: it floats above the page
     // and above the format picker, and it can be swiped away. The old bottom
@@ -337,17 +341,20 @@ fun BrowserScreen(
         )
         } // key(rendererRecovery)
 
-        // Site-tinted band from the very top through the title bar, exactly the
-        // height the device gives the status bar plus the floating bar. The app
-        // never invents a colour: a page without a solid colour leaves the app
-        // theme in charge.
-        if (statusTint.alpha > 0.01f) {
+        // Site-tinted band from the very top through the address bar, exactly
+        // the height the status bar plus the bar itself. One animated colour
+        // with soft One UI rounded bottom corners; the app never invents a
+        // colour: a page without a solid colour leaves the app theme in charge.
+        if (tintActive) {
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(statusBarsTop() + 72.dp)
-                    .background(statusTint),
+                    .height(statusBarsTop() + browserBarHeight)
+                    .background(
+                        statusTint,
+                        RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp),
+                    ),
             )
         }
 
@@ -366,6 +373,7 @@ fun BrowserScreen(
                 ?.takeIf { it.isNotBlank() }
                 ?: stringResource(R.string.home_open_browser),
             subtitle = currentUrl,
+            pill = true,
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(
@@ -385,8 +393,9 @@ fun BrowserScreen(
                 )
             },
             modifier = Modifier.align(Alignment.TopCenter),
-            containerColor = siteBar,
-            onContainerColor = if (siteBar != null) siteOnBar else null,
+            containerColor = if (tintActive) Color.Transparent else null,
+            onContainerColor = if (tintActive) siteOnBar else null,
+            seamlessTint = tintActive,
         )
 
         // "Media found" is shown in the shared top bar (AppNoticeBar) so it sits
@@ -396,12 +405,12 @@ fun BrowserScreen(
             visible = detecting && media == null,
             enter = LiquidMotion.popEnter(),
             exit = LiquidMotion.popExit(),
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 108.dp),
         ) {
-            FetchingSheet(
-                title = stringResource(R.string.fetching_formats_title),
-                subtitle = stringResource(R.string.fetching_formats_subtitle),
-            )
+            FetchingPill(title = stringResource(R.string.fetching_formats_title))
         }
 
         AnimatedVisibility(
@@ -459,6 +468,10 @@ fun BrowserScreen(
             onDownloadAll = { formats ->
                 onRequestNotifications()
                 viewModel.downloadAll(formats)
+            },
+            onOpenBrowser = {
+                viewModel.closeSheet()
+                webViewHolder[0]?.reload()
             },
         )
     }

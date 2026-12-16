@@ -17,6 +17,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,8 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -86,6 +90,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -411,32 +416,66 @@ fun PlayerScreen(
                     }
                 }
 
-                FilledIconButton(
-                    onClick = {
-                        when {
-                            ended -> {
-                                player.seekTo(0L)
-                                player.play()
-                                ended = false
-                            }
-                            isPlaying -> player.pause()
-                            else -> player.play()
-                        }
-                        controlsVisible = true
-                    },
-                    modifier = Modifier.align(Alignment.Center).size(80.dp),
-                    shapes = IconButtonDefaults.shapes(),
+                Row(
+                    modifier = Modifier.align(Alignment.Center),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    Icon(
-                        imageVector = when {
-                            ended -> Icons.Filled.Replay
-                            isPlaying -> Icons.Filled.Pause
-                            else -> Icons.Filled.PlayArrow
+                    // ±10 s with a normal tap; holding keeps stepping every 90 ms
+                    // so a long press rewinds or fast-forwards continuously.
+                    SeekStepButton(
+                        icon = Icons.Filled.Replay10,
+                        description = stringResource(R.string.player_rewind_10),
+                        stepMs = -10_000L,
+                        durationMs = durationMs,
+                        onStep = { delta ->
+                            val target = (player.currentPosition + delta).coerceIn(0L, durationMs.coerceAtLeast(0L))
+                            player.seekTo(target)
+                            positionMs = target
+                            ended = false
                         },
-                        contentDescription = stringResource(
-                            if (isPlaying) R.string.pause else R.string.play
-                        ),
-                        modifier = Modifier.size(42.dp),
+                    )
+
+                    FilledIconButton(
+                        onClick = {
+                            when {
+                                ended -> {
+                                    player.seekTo(0L)
+                                    player.play()
+                                    ended = false
+                                }
+                                isPlaying -> player.pause()
+                                else -> player.play()
+                            }
+                            controlsVisible = true
+                        },
+                        modifier = Modifier.size(80.dp),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                ended -> Icons.Filled.Replay
+                                isPlaying -> Icons.Filled.Pause
+                                else -> Icons.Filled.PlayArrow
+                            },
+                            contentDescription = stringResource(
+                                if (isPlaying) R.string.pause else R.string.play
+                            ),
+                            modifier = Modifier.size(42.dp),
+                        )
+                    }
+
+                    SeekStepButton(
+                        icon = Icons.Filled.Forward10,
+                        description = stringResource(R.string.player_forward_10),
+                        stepMs = 10_000L,
+                        durationMs = durationMs,
+                        onStep = { delta ->
+                            val target = (player.currentPosition + delta).coerceIn(0L, durationMs.coerceAtLeast(0L))
+                            player.seekTo(target)
+                            positionMs = target
+                            ended = false
+                        },
                     )
                 }
 
@@ -462,17 +501,10 @@ fun PlayerScreen(
                         } else {
                             positionMs
                         }
-                        val bufferedFraction = if (durationMs > 0L) {
-                            (bufferedMs.toFloat() / durationMs).coerceIn(0f, 1f)
-                        } else 0f
-                        // Buffered range uses the official determinate M3 indicator;
-                        // the slider remains responsible for actual playback scrubbing.
-                        LinearProgressIndicator(
-                            progress = { bufferedFraction },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                        )
+                        // No buffered rail above the slider: the requested bar
+                        // duplicated the slider track and made the control look
+                        // like two competing progress lines. The seek bar alone
+                        // reports playback position.
                         Slider(
                             value = sliderValue,
                             onValueChange = {
@@ -598,7 +630,6 @@ fun PlayerScreen(
                             player.prepare()
                             player.play()
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(
                             Icons.Filled.Replay,
@@ -618,6 +649,43 @@ fun PlayerScreen(
             player = player,
             tracks = currentTracks,
             onDismiss = { trackMenuOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun SeekStepButton(
+    icon: ImageVector,
+    description: String,
+    stepMs: Long,
+    durationMs: Long,
+    onStep: (Long) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    var longPressed by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) {
+        if (pressed) {
+            // Short hop first, then a steady stream while the finger stays down.
+            delay(420L)
+            longPressed = true
+            while (true) {
+                onStep(stepMs)
+                delay(90L)
+            }
+        } else {
+            longPressed = false
+        }
+    }
+    IconButton(
+        onClick = { if (!longPressed) onStep(stepMs) },
+        interactionSource = interaction,
+        modifier = Modifier.size(52.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(30.dp),
         )
     }
 }
@@ -739,6 +807,16 @@ private fun PlayerTrackDialog(
                                     if (group.type == C.TRACK_TYPE_VIDEO) {
                                         ResolutionBadge(trackFormat.width, trackFormat.height)
                                     }
+                                    val details = trackDetailLine(trackFormat, group.type)
+                                    if (details.isNotBlank()) {
+                                        Text(
+                                            text = com.karrar.downloadmanager.core.designsystem.bidiSafe(details),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -775,6 +853,90 @@ private fun trackLabel(group: Tracks.Group, index: Int): String {
         C.TRACK_TYPE_AUDIO -> if (format.bitrate > 0) parts += "${format.bitrate / 1000}kbps"
     }
     return parts.distinct().joinToString(" · ").ifBlank { "Track ${index + 1}" }
+}
+
+/**
+ * Full technical facts for one selectable track: quality tier + exact
+ * width×height, codec, frame rate, bitrate, HDR, language, channels and sample
+ * rate. Only values the player actually reported are printed.
+ */
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+private fun trackDetailLine(format: androidx.media3.common.Format, trackType: Int): String {
+    val parts = mutableListOf<String>()
+    val codec = when (format.sampleMimeType.orEmpty().lowercase()) {
+        "video/avc" -> "H.264"
+        "video/hevc" -> "H.265"
+        "video/av01" -> "AV1"
+        "video/vp9" -> "VP9"
+        "video/vp8" -> "VP8"
+        "audio/mp4a-latm" -> "AAC"
+        "audio/opus" -> "Opus"
+        "audio/vorbis" -> "Vorbis"
+        "audio/mpeg" -> "MP3"
+        "audio/flac" -> "FLAC"
+        "audio/ac3" -> "AC-3"
+        "audio/eac3" -> "E-AC-3"
+        else -> format.sampleMimeType?.substringAfter('/')?.substringBefore(';')
+            ?.takeIf { it.isNotBlank() }
+    }
+    when (trackType) {
+        C.TRACK_TYPE_VIDEO -> {
+            val h = format.height
+            if (h > 0) {
+                parts += when {
+                    h >= 4320 -> "8K"
+                    h >= 2160 -> "4K"
+                    h >= 1440 -> "1440p"
+                    h >= 1080 -> "1080p"
+                    h >= 720 -> "720p"
+                    h >= 480 -> "480p"
+                    h >= 360 -> "360p"
+                    else -> "${h}p"
+                }
+            }
+            if (format.width > 0 && h > 0) parts += "${format.width}×${h}"
+            codec?.uppercase()?.let(parts::add)
+            if (format.frameRate > 0f) {
+                val fps = if (format.frameRate % 1f < 0.05f) {
+                    format.frameRate.toInt().toString()
+                } else {
+                    String.format(java.util.Locale.US, "%.2f", format.frameRate)
+                }
+                parts += "$fps fps"
+            }
+            if (format.bitrate > 0) parts += "${format.bitrate / 1000} kbps"
+            hdrLabel(format)?.let(parts::add)
+            format.language?.takeIf { it.isNotBlank() && it != "und" }?.let { parts += "lang $it" }
+        }
+        C.TRACK_TYPE_AUDIO -> {
+            codec?.uppercase()?.let(parts::add)
+            if (format.bitrate > 0) parts += "${format.bitrate / 1000} kbps"
+            if (format.channelCount > 0) parts += "${format.channelCount}ch"
+            if (format.sampleRate > 0) parts += "${format.sampleRate / 1000} kHz"
+            hdrLabel(format)?.let(parts::add)
+            format.language?.takeIf { it.isNotBlank() && it != "und" }?.let { parts += "lang $it" }
+        }
+        else -> {
+            codec?.uppercase()?.let(parts::add)
+            format.language?.takeIf { it.isNotBlank() && it != "und" }?.let { parts += "lang $it" }
+            format.label?.takeIf { it.isNotBlank() }?.let(parts::add)
+        }
+    }
+    return parts.distinct().joinToString(" · ")
+}
+
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+private fun hdrLabel(format: androidx.media3.common.Format): String? {
+    val color = format.colorInfo ?: return null
+    return when (color.colorTransfer) {
+        C.COLOR_TRANSFER_ST2084 -> "HDR10"
+        C.COLOR_TRANSFER_HLG -> "HLG"
+        else -> when {
+            color.lumaBitdepth >= 10 -> "10-bit"
+            color.colorSpace == C.COLOR_SPACE_BT2020 -> "BT.2020"
+            else -> null
+        }
+    }
 }
 
 private fun Context.findActivity(): Activity? {

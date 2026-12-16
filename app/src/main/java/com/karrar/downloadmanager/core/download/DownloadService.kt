@@ -52,8 +52,23 @@ class DownloadService : Service() {
         private const val MIN_PROGRESS_UPDATE_MS = 900L
 
         private const val CHANNEL_ID = "downloads"
+        /**
+         * Separate channel for success / failure results. It is intentionally a
+         * different channel from live progress so the user can keep heads-up
+         * result cards while muting the progress rail, and so a result card is
+         * never swept away by the foreground summary.
+         */
+        private const val CHANNEL_RESULT_ID = "downloads_result"
         const val NOTIFICATION_ID = 1001
         private const val PROGRESS_ID_BASE = 20000
+        /**
+         * Result cards live in their own numeric range so a result can never
+         * land on a progress id. The modulo only wraps after 900k entries, far
+         * beyond the ~50 notifications Android keeps alive per app, so two live
+         * result cards cannot collide.
+         */
+        private const val RESULT_ID_BASE = 1_000_000
+        private const val ID_SPAN = 900_000L
 
         /** Android notification group: one per-download child + one summary. */
         const val GROUP_KEY = "com.karrar.downloadmanager.DOWNLOADS"
@@ -64,6 +79,9 @@ class DownloadService : Service() {
         const val ACTION_CANCEL = "com.karrar.downloadmanager.ACTION_CANCEL_DOWNLOAD"
         const val ACTION_STOP = "com.karrar.downloadmanager.ACTION_STOP_DOWNLOAD"
         const val ACTION_DISMISS = "com.karrar.downloadmanager.ACTION_DISMISS_DOWNLOAD"
+        /** Removes only the posted result notification; never touches the library. */
+        const val ACTION_DISMISS_NOTIFICATION =
+            "com.karrar.downloadmanager.ACTION_DISMISS_NOTIFICATION"
         const val ACTION_RETRY = "com.karrar.downloadmanager.ACTION_RETRY_DOWNLOAD"
         const val ACTION_PAUSE_ALL = "com.karrar.downloadmanager.ACTION_PAUSE_ALL"
         const val ACTION_RESUME_ALL = "com.karrar.downloadmanager.ACTION_RESUME_ALL"
@@ -73,6 +91,9 @@ class DownloadService : Service() {
 
         /** Extra understood by [MainActivity]: open the Downloads tab. */
         const val EXTRA_OPEN_DOWNLOADS = "com.karrar.downloadmanager.OPEN_DOWNLOADS"
+
+        /** Extra understood by [MainActivity]: open the Library tab. */
+        const val EXTRA_OPEN_LIBRARY = "com.karrar.downloadmanager.OPEN_LIBRARY"
 
         /**
          * The full-color app emblem for one-shot notifications and the header
@@ -127,7 +148,18 @@ class DownloadService : Service() {
                 setShowBadge(false)
                 enableVibration(false)
             }
+            // Result cards: heads-up, sound allowed, never auto-removed.
+            val resultChannel = NotificationChannel(
+                CHANNEL_RESULT_ID,
+                context.getString(R.string.notification_result_channel),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(R.string.notification_result_channel_desc)
+                setShowBadge(true)
+                enableVibration(true)
+            }
             runCatching { manager.createNotificationChannel(channel) }
+            runCatching { manager.createNotificationChannel(resultChannel) }
         }
 
         /** Foreground summary: how many transfers are running right now. */
@@ -310,36 +342,50 @@ class DownloadService : Service() {
             terminalNotifications.add(downloadId)
             lastProgressUpdateAt.remove(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            val id = progressId(downloadId)
+            // The live progress card and the result card are different
+            // notifications; retire the former so only one card remains.
+            runCatching { manager.cancel(progressId(downloadId)) }
             val name = fileName?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.notification_title)
             val message = contentText ?: context.getString(R.string.notification_complete_text, name)
-            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            val builder = NotificationCompat.Builder(context, CHANNEL_RESULT_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
                 .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(context.getString(R.string.notification_complete_title))
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-                .setContentIntent(openDownloadsIntent(context))
-                .setAutoCancel(true)
-                .setGroup(GROUP_KEY)
+                .setContentIntent(openLibraryIntent(context))
+                // Result cards stay until the user removes them, even after a
+                // hundred other downloads finish. Swiping or the action both
+                // remove only the card, never the downloaded file.
+                .setAutoCancel(false)
+                .setOngoing(false)
+                .setOnlyAlertOnce(false)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .addAction(
                     R.drawable.ic_notify_dismiss,
                     context.getString(R.string.notification_dismiss),
-                    actionPendingIntent(context, ACTION_DISMISS, downloadId, 4),
+                    actionPendingIntent(context, ACTION_DISMISS_NOTIFICATION, downloadId, 5),
                 )
-            runCatching { manager.notify(id, builder.build()) }
+            runCatching { manager.notify(resultId(downloadId), builder.build()) }
+            ResultOverlay.show(
+                context = context,
+                title = context.getString(R.string.notification_complete_title),
+                message = message,
+                success = true,
+                openLibrary = true,
+            )
         }
 
         fun notifyFailed(context: Context, downloadId: Long, fileName: String?, reason: String?) {
             terminalNotifications.add(downloadId)
             lastProgressUpdateAt.remove(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            val id = progressId(downloadId)
+            runCatching { manager.cancel(progressId(downloadId)) }
             val name = fileName?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.notification_title)
-            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            val builder = NotificationCompat.Builder(context, CHANNEL_RESULT_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
                 .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(context.getString(R.string.notification_failed_title))
@@ -350,24 +396,43 @@ class DownloadService : Service() {
                             ?: context.getString(R.string.notification_failed_text, name))
                 )
                 .setContentIntent(openDownloadsIntent(context))
-                .setAutoCancel(true)
-                .setGroup(GROUP_KEY)
+                .setAutoCancel(false)
+                .setOngoing(false)
+                .setOnlyAlertOnce(false)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
                 .addAction(
                     R.drawable.ic_notify_retry,
                     context.getString(R.string.retry),
-                    actionPendingIntent(context, ACTION_RETRY, downloadId, 1),
+                    actionPendingIntent(context, ACTION_RETRY, downloadId, 6),
                 )
                 .addAction(
                     R.drawable.ic_notify_dismiss,
                     context.getString(R.string.notification_dismiss),
-                    actionPendingIntent(context, ACTION_DISMISS, downloadId, 4),
+                    actionPendingIntent(context, ACTION_DISMISS_NOTIFICATION, downloadId, 7),
                 )
-            runCatching { manager.notify(id, builder.build()) }
+            runCatching { manager.notify(resultId(downloadId), builder.build()) }
+            ResultOverlay.show(
+                context = context,
+                title = context.getString(R.string.notification_failed_title),
+                message = reason?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.notification_failed_text, name),
+                success = false,
+                openLibrary = false,
+            )
+        }
+
+        /** Removes the result card for one download; the file and row are kept. */
+        fun cancelResult(context: Context, downloadId: Long) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            runCatching { manager.cancel(resultId(downloadId)) }
         }
 
         fun progressId(downloadId: Long): Int =
-            (downloadId % 10000L + PROGRESS_ID_BASE).toInt()
+            (PROGRESS_ID_BASE + (downloadId % ID_SPAN)).toInt()
+
+        fun resultId(downloadId: Long): Int =
+            (RESULT_ID_BASE + (downloadId % ID_SPAN)).toInt()
 
         private fun buildSummary(context: Context, activeCount: Int): Notification {
             val title = context.getString(R.string.notification_title)
@@ -437,6 +502,22 @@ class DownloadService : Service() {
             return PendingIntent.getActivity(
                 context,
                 1001,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        /** Success cards open the Library, where the finished file actually lives. */
+        private fun openLibraryIntent(context: Context): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_OPEN_LIBRARY, true)
+            }
+            return PendingIntent.getActivity(
+                context,
+                1002,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )

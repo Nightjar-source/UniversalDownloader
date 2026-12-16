@@ -43,6 +43,14 @@
     <string name="inspect_error">Could not inspect this link</string>
     <string name="no_formats">No downloadable format was found</string>
     <string name="choose_quality">Choose a format</string>
+    <string name="formats_open_in_browser">Open in in-app browser</string>
+    <string name="overlay_dismiss">Dismiss</string>
+    <string name="overlay_open_library">Open library</string>
+    <string name="overlay_open_downloads">Open downloads</string>
+    <string name="settings_overlay_title">Completion card over other apps</string>
+    <string name="settings_overlay_desc">Shows the SnapTube-style success/failure card above other apps. Needs the "Display over other apps" permission; notifications still work without it.</string>
+    <string name="settings_overlay_grant">Allow display over other apps</string>
+    <string name="settings_overlay_granted">Allowed ✓</string>
     <string name="download">Download</string>
     <string name="cancel">Cancel</string>
     <string name="retry">Retry</string>
@@ -53,7 +61,9 @@
     <string name="share">Share</string>
 
     <string name="downloads_title">Downloads</string>
-    <string name="downloads_empty">No downloads yet. Queued items appear here.</string>
+    <string name="downloads_empty">No active downloads right now.</string>
+    <string name="downloads_active_hint">Active, paused and failed only</string>
+    <string name="downloads_completed_in_library">Every finished download is waiting in your Library.</string>
     <string name="state_queued">Queued</string>
     <string name="state_resolving">Resolving</string>
     <string name="state_downloading">Downloading</string>
@@ -68,6 +78,13 @@
 
     <string name="library_title">Your library</string>
     <string name="library_empty">Downloaded media appears here and works offline.</string>
+    <string name="library_no_results">No matching results.</string>
+    <string name="size_unknown">Size unknown</string>
+    <string name="player_rewind_10">Rewind 10 seconds</string>
+    <string name="player_forward_10">Forward 10 seconds</string>
+    <string name="library_empty_videos">Downloaded videos appear here and play offline.</string>
+    <string name="library_empty_audio">Downloaded audio appears here and plays offline.</string>
+    <string name="library_empty_images">Downloaded photos appear here and open offline.</string>
     <string name="library_delete_confirm_title">Delete file?</string>
     <string name="library_delete_confirm_text">Do you want to delete %1$s?</string>
     <string name="library_delete_from_app">Remove from app</string>
@@ -141,6 +158,8 @@
 
     <string name="notification_channel">Downloads</string>
     <string name="notification_channel_desc">Live progress for every active download.</string>
+    <string name="notification_result_channel">Download results</string>
+    <string name="notification_result_channel_desc">Success and failure cards stay until you remove them.</string>
     <string name="notification_title">Downloading media</string>
     <string name="notification_pause">Pause</string>
     <string name="notification_resume">Resume</string>
@@ -156,6 +175,7 @@
     <string name="formats_source">Source: %1$s</string>
     <string name="download_complete_dialog_title">Download complete</string>
     <string name="download_complete_view_downloads">View downloads</string>
+    <string name="download_complete_open_library">View in Library</string>
     <string name="download_complete_open_app">Open app</string>
     <string name="not_now">Not now</string>
     <string name="notification_complete_title">Download complete</string>
@@ -226,6 +246,7 @@
 
     <!-- Browser history + privacy -->
     <string name="browser_history">Link history</string>
+    <string name="history_entries_count">%1$d links</string>
     <string name="browser_history_empty">No saved links yet. Pages you visit are recorded; nothing is removed automatically.</string>
     <string name="history_show_all">Show all</string>
     <string name="history_clear_one">Remove from history</string>

@@ -112,7 +112,7 @@ fun EngineAndSitesDialog(
                         )
                         TextButton(
                             onClick = { clipboard.setText(AnnotatedString(initError)) },
-                            shapes = ButtonDefaults.shapes(),
+    
                         ) {
                             Icon(
                                 Icons.Filled.ContentCopy,
@@ -162,7 +162,7 @@ fun EngineAndSitesDialog(
                             }
                         },
                         enabled = !loadingSites,
-                        shapes = ButtonDefaults.shapes(),
+
                     ) {
                         Icon(
                             Icons.Filled.Public,
@@ -179,7 +179,7 @@ fun EngineAndSitesDialog(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { confirmUpdate = true },
                         enabled = !updating,
-                        shapes = ButtonDefaults.shapes(),
+
                     ) {
                         Icon(
                             Icons.Filled.SystemUpdateAlt,
@@ -288,7 +288,7 @@ fun EngineAndSitesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+            TextButton(onClick = onDismiss) {
                 Icon(
                     Icons.Filled.Close,
                     contentDescription = null,
@@ -345,7 +345,6 @@ fun EngineAndSitesDialog(
                             updating = false
                         }
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(
                         Icons.Filled.SystemUpdateAlt,
@@ -356,7 +355,7 @@ fun EngineAndSitesDialog(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmUpdate = false }, shapes = ButtonDefaults.shapes()) {
+                TextButton(onClick = { confirmUpdate = false }) {
                     Icon(
                         Icons.Filled.Close,
                         contentDescription = null,

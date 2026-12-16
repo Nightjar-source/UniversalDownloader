@@ -4,7 +4,9 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -14,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
@@ -59,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,12 +71,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.formatBytes
@@ -114,18 +121,49 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
         viewModel.clearDeletionMessage()
     }
 
+    val gridState = rememberLazyGridState()
+    var headerExpanded by remember { mutableStateOf(true) }
+    LaunchedEffect(gridState) {
+        // Header collapses as soon as the grid scrolls away from its first
+        // pixels, and springs back at the top. No pixel polling per frame.
+        snapshotFlow {
+            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            headerExpanded = index == 0 && offset < 24
+        }
+    }
+    val showHeader = headerExpanded || query.isNotBlank() || selectedIds.isNotEmpty()
+    val topInset = listTopInset()
+    val gridTopPadding by animateDpAsState(
+        targetValue = if (showHeader) 12.dp else topInset + 8.dp,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
+        label = "library-grid-top",
+    )
+    val bottomInset = listBottomInset(withNavigationBar = true)
+    val emptyText = when {
+        query.isNotBlank() -> R.string.library_no_results
+        filter == MediaKind.VIDEO -> R.string.library_empty_videos
+        filter == MediaKind.AUDIO -> R.string.library_empty_audio
+        filter == MediaKind.IMAGE -> R.string.library_empty_images
+        else -> R.string.library_empty
+    }
+
     Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
             .imePadding()
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = listTopInset() + 8.dp,
-                bottom = listBottomInset(withNavigationBar = true),
-            )
     ) {
+        AnimatedVisibility(
+            visible = showHeader,
+            enter = LiquidMotion.accordionEnter(),
+            exit = LiquidMotion.accordionExit(),
+        ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = topInset + 8.dp),
+        ) {
         if (selectedIds.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -137,14 +175,13 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Row {
-                    TextButton(onClick = { viewModel.clearSelection() }, shapes = ButtonDefaults.shapes()) {
+                    TextButton(onClick = { viewModel.clearSelection() }) {
                         Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.cancel))
                     }
                     Button(
                         onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -180,19 +217,38 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
             kindChip(MediaKind.AUDIO, R.string.audio, Icons.Filled.MusicNote, filter, viewModel)
             kindChip(MediaKind.IMAGE, R.string.image, Icons.Filled.Image, filter, viewModel)
         }
+        }
+        }
 
         if (items.isEmpty()) {
-            Text(
-                stringResource(R.string.library_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 24.dp),
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(emptyText),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
+                )
+            }
         } else {
             // Adaptive collection: one column on a phone, two or more on a
-            // tablet, unfolded foldable or landscape window.
+            // tablet, unfolded foldable or landscape window. The grid itself is
+            // edge-to-edge: only content padding keeps the first and last cards
+            // clear of the floating chrome, so mid-scroll cards run underneath
+            // the status bar and the bottom navigation bar.
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 340.dp),
-                modifier = Modifier.fillMaxSize().padding(top = 12.dp),
+                state = gridState,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = gridTopPadding,
+                    bottom = bottomInset,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -256,7 +312,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    "${stringResource(kindLabel(item.kind))} · ${formatBytes(item.sizeBytes)}",
+                                    "${stringResource(kindLabel(item.kind))} · ${com.karrar.downloadmanager.core.designsystem.ltrIsolate(formatBytes(item.sizeBytes))}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
@@ -265,9 +321,6 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                     sourceUrl = item.sourceUrl,
                                     title = item.title,
                                     onRemoveFromApp = {
-                                        pendingDelete = PendingDelete(item = item, name = item.title)
-                                    },
-                                    onRemoveFromPhone = {
                                         pendingDelete = PendingDelete(item = item, name = item.title)
                                     },
                                 )
@@ -327,7 +380,6 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                     Button(
                         onClick = applyDeleteFromApp,
                         modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -336,7 +388,6 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                     Button(
                         onClick = applyDeleteFromPhone,
                         modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError,
@@ -345,15 +396,6 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                         Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.library_delete_from_phone))
-                    }
-                    OutlinedButton(
-                        onClick = closeDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.cancel))
                     }
                 }
             },

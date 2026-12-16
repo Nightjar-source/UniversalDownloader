@@ -2,6 +2,8 @@ package com.karrar.downloadmanager.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,14 +15,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ContentCopy
@@ -52,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -62,10 +68,12 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
-import com.karrar.downloadmanager.core.designsystem.FetchingSheet
+import com.karrar.downloadmanager.core.designsystem.FetchingPill
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
+import com.karrar.downloadmanager.core.designsystem.MotionTokens
 import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
+import com.karrar.downloadmanager.core.designsystem.luminousAura
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatBytes
@@ -79,6 +87,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onShowPlatforms: () -> Unit,
     onOpenBrowser: (String) -> Unit,
+    onOpenHistory: () -> Unit,
     onRequestNotifications: () -> Unit,
 ) {
     val input by viewModel.input.collectAsState()
@@ -88,7 +97,6 @@ fun HomeScreen(
     val notice by viewModel.notice.collectAsState()
     val sheetOpen by viewModel.sheetOpen.collectAsState()
     val history by viewModel.historyEntries.collectAsState(initial = emptyList())
-    var historyOpen by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val grouped = remember(media) { media?.let { FormatClassifier.group(it.formats) } }
 
@@ -154,7 +162,6 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { viewModel.onInput(clipboard.getText()?.text ?: "") },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         ButtonGlyph(Icons.Filled.ContentPaste)
                         Text(stringResource(R.string.home_paste), maxLines = 1, softWrap = false)
@@ -162,7 +169,6 @@ fun HomeScreen(
                     OutlinedButton(
                         onClick = viewModel::clearInput,
                         enabled = input.isNotEmpty(),
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         ButtonGlyph(Icons.Filled.Clear)
                         Text(stringResource(R.string.home_clear), maxLines = 1, softWrap = false)
@@ -182,7 +188,6 @@ fun HomeScreen(
                             viewModel.analyze()
                         },
                         enabled = !loading && input.isNotBlank(),
-                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) {
                         if (loading) {
@@ -263,63 +268,6 @@ fun HomeScreen(
                 }
             }
 
-            item(key = "recent-history") {
-                val recent = history.take(5)
-                if (recent.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                    ) {
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(R.string.home_recent_links),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(onClick = { historyOpen = true }) {
-                                    Text(stringResource(R.string.history_show_all))
-                                }
-                            }
-                            recent.forEach { entry ->
-                                val domain = runCatching { android.net.Uri.parse(entry.url).host }.getOrNull().orEmpty()
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onOpenBrowser(entry.url) }
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            entry.title.ifBlank { domain.ifBlank { entry.url } },
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (domain.isNotBlank()) {
-                                            Text(
-                                                domain,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             item(key = "media-result") {
                 // Result card rises like a sheet instead of appearing in one
                 // frame: same liquid spring family as the fetching sheet.
@@ -327,6 +275,14 @@ fun HomeScreen(
                     visible = media != null && grouped != null,
                     enter = LiquidMotion.popEnter(),
                     exit = LiquidMotion.popExit(),
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
+                        fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 480f),
+                        placementSpec = spring(
+                            dampingRatio = MotionTokens.PageDampingRatio,
+                            stiffness = MotionTokens.LiquidStiffness,
+                        ),
+                    ),
                 ) {
                     // Captured values, so the smart cast survives the lambda
                     // (nullable media/grouped would otherwise fail to compile).
@@ -386,12 +342,15 @@ fun HomeScreen(
                                 ?: shownGrouped.audios.firstOrNull()
                                 ?: shownGrouped.images.firstOrNull()
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val chooseShape = MaterialTheme.shapes.large
+                                val bestShape = MaterialTheme.shapes.large
                                 Button(
                                     onClick = {
                                         onRequestNotifications()
                                         viewModel.showFormats()
                                     },
-                                    shapes = ButtonDefaults.shapes(),
+                                    shape = chooseShape,
+                                    modifier = Modifier.luminousAura(chooseShape),
                                 ) {
                                     Icon(
                                         Icons.Filled.Tune,
@@ -407,7 +366,8 @@ fun HomeScreen(
                                             onRequestNotifications()
                                             viewModel.download(best)
                                         },
-                                        shapes = ButtonDefaults.shapes(),
+                                        shape = bestShape,
+                                        modifier = Modifier.luminousAura(bestShape),
                                     ) {
                                         Icon(
                                             Icons.Filled.Download,
@@ -438,11 +398,123 @@ fun HomeScreen(
                 }
             }
 
+            // Recent links always sit BELOW the freshly analyzed media card, so
+            // a new link appears above "آخر الروابط" and its entry slides into
+            // the history list with the same spring placement animation.
+            val recent = history.take(3)
+            if (recent.isNotEmpty()) {
+                item(key = "recent-history-header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(
+                                fadeInSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
+                                fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 480f),
+                                placementSpec = spring(
+                                    dampingRatio = MotionTokens.PageDampingRatio,
+                                    stiffness = MotionTokens.LiquidStiffness,
+                                ),
+                            )
+                            .padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.home_recent_links),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onOpenHistory) {
+                            Text(stringResource(R.string.history_show_all))
+                        }
+                    }
+                }
+                itemsIndexed(
+                    items = recent,
+                    key = { _, entry -> "recent-" + entry.url },
+                ) { index, entry ->
+                    val domain = runCatching { android.net.Uri.parse(entry.url).host }.getOrNull().orEmpty()
+                    val palette = recentHistoryPalette(index)
+                    val shape = RoundedCornerShape(20.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(
+                                fadeInSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
+                                fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 480f),
+                                placementSpec = spring(
+                                    dampingRatio = MotionTokens.PageDampingRatio,
+                                    stiffness = MotionTokens.LiquidStiffness,
+                                ),
+                            )
+                            .clip(shape)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                        palette.copy(alpha = 0.30f),
+                                    ),
+                                )
+                            )
+                            .clickable { onOpenBrowser(entry.url) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val thumbShape = RoundedCornerShape(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(thumbShape)
+                                .background(palette.copy(alpha = 0.35f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.dwonicon_logo_img),
+                                contentDescription = null,
+                                tint = androidx.compose.ui.graphics.Color.Unspecified,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            if (domain.isNotBlank()) {
+                                AsyncImage(
+                                    model = "https://www.google.com/s2/favicons?sz=128&domain=$domain",
+                                    contentDescription = null,
+                                    modifier = Modifier.size(44.dp),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                entry.title.ifBlank { domain.ifBlank { entry.url } },
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (domain.isNotBlank()) {
+                                Text(
+                                    domain,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             item {
                 Text(stringResource(R.string.home_supported_hint), style = MaterialTheme.typography.bodySmall)
                 TextButton(
                     onClick = onShowPlatforms,
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     ButtonGlyph(Icons.Filled.Language)
                     Text(
@@ -458,12 +530,12 @@ fun HomeScreen(
             visible = loading,
             enter = LiquidMotion.popEnter(),
             exit = LiquidMotion.popExit(),
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 108.dp),
         ) {
-            FetchingSheet(
-                title = stringResource(R.string.fetching_formats_title),
-                subtitle = stringResource(R.string.fetching_formats_subtitle),
-            )
+            FetchingPill(title = stringResource(R.string.fetching_formats_title))
         }
 
         FloatingTopBar(
@@ -483,17 +555,6 @@ fun HomeScreen(
             scrolled = topBarScrolled,
         )
 
-        if (historyOpen) {
-            com.karrar.downloadmanager.feature.browser.BrowserHistorySheet(
-                entries = history,
-                onOpen = { target ->
-                    historyOpen = false
-                    onOpenBrowser(target)
-                },
-                onRemove = viewModel::removeHistoryEntry,
-                onDismiss = { historyOpen = false },
-            )
-        }
     }
 
     if (sheetOpen && media != null) {
@@ -508,7 +569,26 @@ fun HomeScreen(
                 onRequestNotifications()
                 viewModel.downloadAll(formats)
             },
+            onOpenBrowser = {
+                val target = media?.sourceUrl ?: input.trim()
+                viewModel.hideFormats()
+                if (target.startsWith("http://") || target.startsWith("https://")) {
+                    onOpenBrowser(target)
+                }
+            },
         )
+    }
+}
+
+/** Subtle per-row accent so each recent-link mini-card feels individual. */
+@Composable
+private fun recentHistoryPalette(index: Int): androidx.compose.ui.graphics.Color {
+    val scheme = MaterialTheme.colorScheme
+    return when (index % 4) {
+        0 -> scheme.tertiaryContainer
+        1 -> scheme.secondaryContainer
+        2 -> scheme.primaryContainer
+        else -> scheme.surfaceContainerHighest
     }
 }
 

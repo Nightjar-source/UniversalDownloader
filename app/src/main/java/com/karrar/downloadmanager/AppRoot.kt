@@ -93,6 +93,7 @@ import com.karrar.downloadmanager.core.network.NetworkMonitor
 import com.karrar.downloadmanager.feature.browser.BrowserScreen
 import com.karrar.downloadmanager.feature.download.DownloadsScreen
 import com.karrar.downloadmanager.feature.home.HomeScreen
+import com.karrar.downloadmanager.feature.history.HistoryScreen
 import com.karrar.downloadmanager.feature.library.LibraryScreen
 import com.karrar.downloadmanager.feature.player.PlayerScreen
 import com.karrar.downloadmanager.feature.settings.SettingsScreen
@@ -146,7 +147,9 @@ fun AppRoot(
     // is >=600dp wide, so it now gets the rail instead of the bottom bar.
     val navigationMode = rememberNavigationMode()
     val usesRail = navigationMode != NavigationMode.BOTTOM_BAR
-    val isDetailRoute = currentRoute == Route.PLAYER || currentRoute == Route.BROWSER
+    val isDetailRoute = currentRoute == Route.PLAYER ||
+        currentRoute == Route.BROWSER ||
+        currentRoute == Route.HISTORY
     val imeVisible = WindowInsets.isImeVisible
     // Full-screen player keeps the whole window; the rail comes back when the
     // player leaves full-screen or the user returns to a tab.
@@ -164,13 +167,22 @@ fun AppRoot(
                 viewModel = container.homeViewModel,
                 onShowPlatforms = { container.mainViewModel.setShowPlatforms(true) },
                 onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
+                onOpenHistory = { container.mainViewModel.openHistory() },
                 onRequestNotifications = onRequestNotifications,
+            )
+        }
+        entry<AppNavKey.History> {
+            HistoryScreen(
+                viewModel = container.homeViewModel,
+                onOpen = { url -> container.mainViewModel.openBrowser(url) },
+                onBack = onBack,
             )
         }
         entry<AppNavKey.Downloads>(metadata = TAB_METADATA) {
             DownloadsScreen(
                 viewModel = container.downloadsViewModel,
                 onRequestNotifications = onRequestNotifications,
+                onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
             )
         }
         entry<AppNavKey.Library>(metadata = TAB_METADATA) {
@@ -360,6 +372,10 @@ fun AppRoot(
             completedNotice?.let { done ->
                 DownloadCompleteDialog(
                     title = done.title,
+                    onViewLibrary = {
+                        com.karrar.downloadmanager.core.download.DownloadCompletions.consume()
+                        container.mainViewModel.navigate(Route.LIBRARY)
+                    },
                     onViewDownloads = {
                         com.karrar.downloadmanager.core.download.DownloadCompletions.consume()
                         container.mainViewModel.navigate(Route.DOWNLOADS)
@@ -393,6 +409,7 @@ fun AppRoot(
 @Composable
 private fun DownloadCompleteDialog(
     title: String,
+    onViewLibrary: () -> Unit,
     onViewDownloads: () -> Unit,
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit,
@@ -440,17 +457,17 @@ private fun DownloadCompleteDialog(
                 )
                 Spacer(Modifier.height(20.dp))
                 androidx.compose.material3.Button(
+                    onClick = onViewLibrary,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.download_complete_open_library))
+                }
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.FilledTonalButton(
                     onClick = onViewDownloads,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.download_complete_view_downloads))
-                }
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.FilledTonalButton(
-                    onClick = onOpenApp,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.download_complete_open_app))
                 }
                 androidx.compose.material3.TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.not_now))

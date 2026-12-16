@@ -98,6 +98,44 @@ fun FetchingSheet(
     }
 }
 
+/**
+ * Compact in-app replacement for [FetchingSheet]: a small capsule with a spinner
+ * and one line of text. Used inside the app while formats are being fetched so
+ * no full-screen card ever blocks the screen; the big card is reserved for the
+ * external share flow, which has no app UI underneath it.
+ */
+@Composable
+fun FetchingPill(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 4.dp,
+        shadowElevation = 10.dp,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** The app mark inside a rotating luminous ring, filling its circle edge to edge. */
 @Composable
 fun AppMarkOrbit(

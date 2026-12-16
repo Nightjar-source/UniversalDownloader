@@ -75,6 +75,41 @@ object RequestIdentities {
             RequestIdentity(TIKTOK_APP, "en-US,en;q=0.9"),
         ),
         rule("threads\\.net|threads\\.com", RequestIdentity(THREADS_APP, "en-US,en;q=0.9")),
+        rule(
+            "sc-cdn\\.net|snapchat\\.com|snap\\.com",
+            RequestIdentity(
+                userAgent = CHROME_ANDROID,
+                acceptLanguage = "en-US,en;q=0.9",
+                extraHeaders = mapOf(
+                    "Referer" to "https://www.snapchat.com/",
+                    "Origin" to "https://www.snapchat.com",
+                ),
+            ),
+        ),
+        rule(
+            "twimg\\.com|x\\.com|twitter\\.com|t\\.co",
+            RequestIdentity(
+                userAgent = CHROME_ANDROID,
+                acceptLanguage = "en-US,en;q=0.9",
+                extraHeaders = mapOf("Referer" to "https://x.com/"),
+            ),
+        ),
+        rule(
+            "soundcloud\\.com|sndcdn\\.com|snd\\.sc",
+            RequestIdentity(
+                userAgent = CHROME_ANDROID,
+                acceptLanguage = "en-US,en;q=0.9",
+                extraHeaders = mapOf("Referer" to "https://soundcloud.com/"),
+            ),
+        ),
+        rule(
+            "bandcamp\\.com|bcbits\\.com",
+            RequestIdentity(
+                userAgent = CHROME_ANDROID,
+                acceptLanguage = "en-US,en;q=0.9",
+                extraHeaders = mapOf("Referer" to "https://bandcamp.com/"),
+            ),
+        ),
         rule("reddit\\.com|redd\\.it|redditmedia\\.com", RequestIdentity(REDDIT_APP, "en-US,en;q=0.9")),
         rule(
             "bilibili\\.com|bilivideo\\.com|hdslb\\.com|acgvideo\\.com|b23\\.tv",

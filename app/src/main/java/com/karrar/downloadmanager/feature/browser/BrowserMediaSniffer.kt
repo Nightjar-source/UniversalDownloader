@@ -63,6 +63,14 @@ object BrowserMediaSniffer {
         ) {
             return path.contains("/aweme/v1/play") || query.contains("video_id")
         }
+        // Extension-less CDN endpoints that declare their real MIME in the query
+        // (Snapchat/TikTok-style media stores) are whole media files, not pages.
+        if (query.contains("mime_type=video_mp4") || query.contains("mime_type=video_webm") ||
+            query.contains("mime_type=video_quicktime")
+        ) return true
+        if (h.endsWith("sc-cdn.net") &&
+            (query.contains("video") || path.contains("/mp4/"))
+        ) return true
         return false
     }
 
@@ -108,8 +116,16 @@ object BrowserMediaSniffer {
                 mime = declared
             }
             isExtensionlessMedia(url.host, path, query) -> {
-                container = "mp4"
-                mime = "video/mp4"
+                container = when {
+                    query.contains("mime_type=video_webm") -> "webm"
+                    query.contains("mime_type=audio_mp4") -> "m4a"
+                    else -> "mp4"
+                }
+                mime = when (container) {
+                    "webm" -> "video/webm"
+                    "m4a" -> "audio/mp4"
+                    else -> "video/mp4"
+                }
             }
             else -> return null
         }

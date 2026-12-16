@@ -571,9 +571,13 @@ class DownloadManager(
             .url(item.directUrl)
             .header("Accept", "*/*")
             .header("User-Agent", USER_AGENT)
-            // Public CDNs commonly require the page as referer; it is the URL the
-            // user already supplied, never a credential or a cookie.
-            .header("Referer", item.sourceUrl)
+        // Public CDNs commonly require the page as referer; it is the URL the
+        // user already supplied, never a credential or a cookie. A direct media
+        // link must never be used as its own referer: CDNs (Snapchat, images)
+        // reject that with 403, so host identity headers take over instead.
+        if (item.sourceUrl.isHttpUrl() && item.sourceUrl != item.directUrl) {
+            builder.header("Referer", item.sourceUrl)
+        }
         // Only public per-format headers were persisted; re-filter defensively
         // (older Room rows might contain a Cookie/Authorization value).
         sanitizedPersistedHeaders(item.requestHeaders).forEach { (name, value) -> builder.header(name, value) }

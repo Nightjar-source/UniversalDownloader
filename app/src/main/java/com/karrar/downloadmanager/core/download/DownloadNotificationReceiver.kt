@@ -16,6 +16,11 @@ class DownloadNotificationReceiver : BroadcastReceiver() {
             val manager = container.downloadsViewModel
             val id = intent.getLongExtra(DownloadService.EXTRA_DOWNLOAD_ID, -1L)
 
+            if (intent.action == DownloadService.ACTION_DISMISS_NOTIFICATION) {
+                if (id >= 0L) DownloadService.cancelResult(context, id)
+                return
+            }
+
             when (intent.action) {
                 DownloadService.ACTION_PAUSE -> if (id >= 0L) manager.pause(id)
                 DownloadService.ACTION_RESUME -> if (id >= 0L) manager.resume(id)

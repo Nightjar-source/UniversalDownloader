@@ -28,6 +28,7 @@ class HomeViewModel(
     private val manager: DownloadManager,
     private val scope: CoroutineScope,
     private val historyRepository: BrowserHistoryRepository,
+    private val sniffer: com.karrar.downloadmanager.core.download.WebViewMediaSniffer? = null,
 ) : ViewModel() {
     /** Permanent user link history; only the user deletes entries. */
     val historyEntries = historyRepository.history
@@ -119,13 +120,36 @@ class HomeViewModel(
 
                     val second = if (first.isFast) full.await() else fast.await()
                     publish(second)
+
+                    // Nothing playable yet (failed extractors or poster images
+                    // only): let an off-screen WebView observe what the page
+                    // itself loads. This is the same path the in-app browser
+                    // uses, so SoundCloud / X / login-wrapped pages resolve.
+                    val currentGrouped = _media.value?.let { FormatClassifier.group(it.formats) }
+                    val missingPlayable = _media.value == null ||
+                        (currentGrouped?.videos.isNullOrEmpty() && currentGrouped?.audios.isNullOrEmpty())
+                    if (missingPlayable && sniffer != null) {
+                        val sniffed = detectSniff(value)
+                        if (sniffed != null) {
+                            val sniffGrouped = FormatClassifier.group(sniffed.formats)
+                            if (sniffGrouped.videos.isNotEmpty() || sniffGrouped.audios.isNotEmpty() ||
+                                _media.value == null
+                            ) {
+                                if (publish(Outcome.Success(sniffed))) {
+                                    _error.value = null
+                                }
+                            }
+                        }
+                    }
                     if (_media.value == null && imageOnlyFast && publish(first.outcome)) {
                         _sheetOpen.value = true
                         _loading.value = false
                     }
 
                     if (_media.value == null) {
-                        val failure = listOfNotNull(first.outcome, second)
+                        val primary = if (first.isFast) second else first.outcome
+                        val fallback = if (first.isFast) first.outcome else second
+                        val failure = listOfNotNull(primary, fallback)
                             .filterIsInstance<Outcome.Failure>()
                             .firstOrNull()
                         if (failure != null) _error.value = failure.error
@@ -160,6 +184,15 @@ class HomeViewModel(
         Outcome.Failure(AppError.Engine(EngineErrorText.sanitize(t, "link analysis failed")))
     }
 
+    /** Bounded off-screen WebView sniff; any failure simply means "no result". */
+    private suspend fun detectSniff(url: String): MediaInfo? = try {
+        sniffer?.sniff(url)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        null
+    }
+
     /** Publishes the richer result; returns true when media is now available. */
     private fun publish(outcome: Outcome<MediaInfo>?): Boolean {
         if (outcome !is Outcome.Success) return _media.value != null
@@ -172,8 +205,12 @@ class HomeViewModel(
         // image post carries more items: the page reader sees og:image long
         // before the engine reaches the video, and the old count comparison
         // kept the poster images and hid the video.
+        val sniffPlayable = grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty()
+        val currentPlayable = !currentGrouped?.videos.isNullOrEmpty() || !currentGrouped?.audios.isNullOrEmpty()
         val better = when {
             current == null -> true
+            sniffPlayable && !currentPlayable -> true
+            !sniffPlayable && currentPlayable -> false
             grouped.videos.isNotEmpty() && currentGrouped?.videos.isNullOrEmpty() -> true
             grouped.videos.isEmpty() && !currentGrouped?.videos.isNullOrEmpty() -> false
             else -> grouped.mediaCount >= currentCount
@@ -192,7 +229,25 @@ class HomeViewModel(
             _media.value = null
             _sheetOpen.value = false
             try {
-                when (val result = analyzer.analyze(value)) {
+                val direct = analyzer.analyze(value)
+                val directGrouped = (direct as? Outcome.Success)?.value
+                    ?.let { FormatClassifier.group(it.formats) }
+                val directPlayable = directGrouped != null &&
+                    (directGrouped.videos.isNotEmpty() || directGrouped.audios.isNotEmpty())
+                val result = if (direct is Outcome.Success && directPlayable) {
+                    direct
+                } else {
+                    val sniffed = detectSniff(value)
+                    val sniffGrouped = sniffed?.let { FormatClassifier.group(it.formats) }
+                    val sniffPlayable = sniffGrouped != null &&
+                        (sniffGrouped.videos.isNotEmpty() || sniffGrouped.audios.isNotEmpty())
+                    when {
+                        sniffed != null && (sniffPlayable || direct !is Outcome.Success) ->
+                            Outcome.Success(sniffed)
+                        else -> direct
+                    }
+                }
+                when (result) {
                     is Outcome.Success -> {
                         _media.value = result.value
                         val formats = preferredDownloadFormats(result.value)

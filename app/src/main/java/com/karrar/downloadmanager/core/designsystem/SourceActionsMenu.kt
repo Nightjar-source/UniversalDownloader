@@ -108,24 +108,18 @@ fun SourceActionsMenu(
                     },
                 )
             }
-            if (onRemoveFromApp != null) {
+            // One destructive entry only. The old menu offered "remove from app"
+            // and "delete from phone" as two separate items that both opened the
+            // same confirmation dialog, which made the choice look like it had
+            // already been made. The dialog owns the two explicit outcomes.
+            val deleteAction = onRemoveFromApp ?: onRemoveFromPhone
+            if (deleteAction != null) {
                 ExpressiveMenuItem(
-                    text = stringResource(R.string.remove_from_app),
+                    text = stringResource(R.string.delete),
                     icon = Icons.Filled.Delete,
                     onClick = {
                         expanded = false
-                        onRemoveFromApp()
-                    },
-                    destructive = true,
-                )
-            }
-            if (onRemoveFromPhone != null) {
-                ExpressiveMenuItem(
-                    text = stringResource(R.string.library_delete_from_phone),
-                    icon = Icons.Filled.Delete,
-                    onClick = {
-                        expanded = false
-                        onRemoveFromPhone()
+                        deleteAction()
                     },
                     destructive = true,
                 )
