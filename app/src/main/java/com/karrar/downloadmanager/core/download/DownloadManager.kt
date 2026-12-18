@@ -803,6 +803,23 @@ class DownloadManager(
                 onProgress = engineProgress(item, onProgress),
             )
         }
+        // Some IG/FB/Threads formats need merge/ffmpeg and fail on devices without it.
+        // Fall back to the best ready-to-play progressive format instead of failing hard.
+        if (result is DownloadResult.Failure && item.formatId != "extract_mp3" && item.kind == MediaKind.VIDEO) {
+            withContext(Dispatchers.IO) { work.listFiles()?.forEach { it.delete() } }
+            result = engine.download(
+                request = DownloadRequest(
+                    id = item.id.toString(),
+                    url = item.sourceUrl,
+                    formatId = "best[ext=mp4][acodec!=none][vcodec!=none]/best[acodec!=none][vcodec!=none]/best",
+                    outputDir = work.absolutePath,
+                    audioOnly = false,
+                    needsAudioMerge = false,
+                    requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
+                ),
+                onProgress = engineProgress(item, onProgress),
+            )
+        }
         result = ensureAudioTrack(engine, item, work, result, onProgress)
 
         when (result) {
