@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -522,8 +523,9 @@ private fun DownloadActionsMenu(
                     onOpenBrowser(item.sourceUrl)
                 },
             )
+            val isArabic = LocalConfiguration.current.locales.let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
             ExpressiveMenuItem(
-                text = if (java.util.Locale.getDefault().language == "ar") "تفاصيل التنزيل" else "Download details",
+                text = if (isArabic) "تفاصيل التنزيل" else "Download details",
                 icon = Icons.Filled.Info,
                 onClick = {
                     expanded = false
@@ -636,7 +638,9 @@ private fun stateLabel(state: DownloadState): Int = when (state) {
 
 @Composable
 private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
-    val locale = java.util.Locale.getDefault()
+    val configuration = LocalConfiguration.current
+    val locale = configuration.locales.let { if (it.isEmpty) java.util.Locale.ENGLISH else it[0] }
+    val isArabic = locale.language == "ar"
     val dateText = java.text.DateFormat.getDateTimeInstance(
         java.text.DateFormat.FULL,
         java.text.DateFormat.MEDIUM,
@@ -646,21 +650,21 @@ private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
     val sizeText = when {
         total != null && total > 0L -> com.karrar.downloadmanager.core.designsystem.formatFileSize(total)
         item.bytesDownloaded > 0L -> com.karrar.downloadmanager.core.designsystem.formatFileSize(item.bytesDownloaded)
-        else -> if (locale.language == "ar") "غير معروف" else "Unknown"
+        else -> if (isArabic) "غير معروف" else "Unknown"
     }
     val status = item.state.name
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (locale.language == "ar") "تفاصيل التنزيل" else "Download details") },
+        title = { Text(if (isArabic) "تفاصيل التنزيل" else "Download details") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailLine(if (locale.language == "ar") "الاسم" else "Name", item.title)
-                DetailLine(if (locale.language == "ar") "الرابط" else "URL", item.sourceUrl)
-                DetailLine(if (locale.language == "ar") "المسار" else "Path", item.filePath?.ifBlank { "-" } ?: "-")
-                DetailLine(if (locale.language == "ar") "النوع" else "Type", item.mimeType)
-                DetailLine(if (locale.language == "ar") "الحجم" else "Size", sizeText)
-                DetailLine(if (locale.language == "ar") "التاريخ والوقت" else "Date & time", dateText)
-                DetailLine(if (locale.language == "ar") "الحالة" else "Status", status)
+                DetailLine(if (isArabic) "الاسم" else "Name", item.title)
+                DetailLine(if (isArabic) "الرابط" else "URL", item.sourceUrl)
+                DetailLine(if (isArabic) "المسار" else "Path", item.filePath?.ifBlank { "-" } ?: "-")
+                DetailLine(if (isArabic) "النوع" else "Type", item.mimeType)
+                DetailLine(if (isArabic) "الحجم" else "Size", sizeText)
+                DetailLine(if (isArabic) "التاريخ والوقت" else "Date & time", dateText)
+                DetailLine(if (isArabic) "الحالة" else "Status", status)
             }
         },
         confirmButton = {

@@ -494,6 +494,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (selectable && formats.size > 1) {
                         val selected = formats.filter { selectedIds.contains(it.id) }
+                        val isArabic = androidx.compose.ui.platform.LocalConfiguration.current.locales
+                            .let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -505,26 +507,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(
-                                    if (java.util.Locale.getDefault().language == "ar")
+                                    if (isArabic)
                                         "تنزيل المحدد (${selected.size})"
                                     else "Download selected (${selected.size})"
                                 )
                             }
                             if (onDownloadAll != null) {
                                 TextButton(onClick = { onDownloadAll(formats) }) {
-                                    Text(
-                                        if (java.util.Locale.getDefault().language == "ar") "تنزيل الكل"
-                                        else "Download all"
-                                    )
+                                    Text(if (isArabic) "تنزيل الكل" else "Download all")
                                 }
                             }
                         }
                     } else if (onDownloadAll != null && formats.size > 1) {
+                        val isArabic = androidx.compose.ui.platform.LocalConfiguration.current.locales
+                            .let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
                         TextButton(onClick = { onDownloadAll(formats) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                if (java.util.Locale.getDefault().language == "ar") "تنزيل الكل (${formats.size})"
-                                else "Download all (${formats.size})"
-                            )
+                            Text(if (isArabic) "تنزيل الكل (${formats.size})" else "Download all (${formats.size})")
                         }
                     }
                     formats.forEach { format ->
