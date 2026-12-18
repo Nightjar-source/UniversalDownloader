@@ -18,20 +18,17 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Luminous sweep gradient around a key action.
+ * Luminous glow around a key action, following the button shape (not a rotating
+ * circular sweep).
  *
- * Google's Material 3 Expressive guidance ("luminous gradients give
- * intelligence a calm visual pulse") uses slowly moving, soft-spectrum light
- * behind and around primary actions instead of a hard static fill. This
- * modifier paints that same idea with one rotating sweep gradient: a faint
- * interior wash, a soft halo and a crisp luminous rim. Everything is computed
- * once in [drawWithCache] and only the rotation angle changes per frame, so it
- * never triggers relayout or recomposition of its children.
+ * A soft multi-color gradient slides along the shape's outline and a faint
+ * interior wash pulses gently. The outline/path are cached; only the animated
+ * gradient offset and pulse alpha change per frame, so there is no relayout or
+ * recomposition.
  */
 private val LUMINOUS_PALETTE = listOf(
     Color(0xFFB9A7FF),
@@ -40,6 +37,7 @@ private val LUMINOUS_PALETTE = listOf(
     Color(0xFFFFD27A),
     Color(0xFFFFB7DE),
     Color(0xFFB9A7FF),
+    Color(0xFF8AD8FF),
 )
 
 @Composable
@@ -51,19 +49,19 @@ fun Modifier.luminousAura(
 ): Modifier {
     if (!active) return this
     val transition = rememberInfiniteTransition(label = "luminous-aura")
-    val angle by transition.animateFloat(
+    val shift by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6400, easing = LinearEasing),
-        ),
-        label = "luminous-angle",
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 0.58f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+        ),
+        label = "luminous-shift",
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "luminous-pulse",
@@ -78,21 +76,21 @@ fun Modifier.luminousAura(
                     is Outline.Generic -> addPath(outline.path)
                 }
             }
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val brush = Brush.sweepGradient(LUMINOUS_PALETTE, center)
             val softStroke = Stroke(width = glowWidth.toPx())
             val rimStroke = Stroke(width = borderWidth.toPx())
             onDrawBehind {
-                // Calm interior light, a soft halo and the crisp luminous rim.
-                rotate(angle, center) {
-                    drawPath(path, brush = brush, alpha = 0.12f * pulse)
-                }
-                rotate(angle + 35f, center) {
-                    drawPath(path, brush = brush, alpha = 0.26f * pulse, style = softStroke)
-                }
-                rotate(angle + 35f, center) {
-                    drawPath(path, brush = brush, alpha = 0.95f, style = rimStroke)
-                }
+                // Slide a linear gradient across the shape bounds; the stroke/fill is
+                // clipped to the button path so the color follows the shape itself.
+                val travel = (size.width + size.height).coerceAtLeast(1f)
+                val startX = -travel + (travel * 2f * shift)
+                val brush = Brush.linearGradient(
+                    colors = LUMINOUS_PALETTE,
+                    start = Offset(startX, 0f),
+                    end = Offset(startX + travel, size.height),
+                )
+                drawPath(path, brush = brush, alpha = 0.10f * pulse)
+                drawPath(path, brush = brush, alpha = 0.22f * pulse, style = softStroke)
+                drawPath(path, brush = brush, alpha = 0.92f, style = rimStroke)
             }
         },
     )

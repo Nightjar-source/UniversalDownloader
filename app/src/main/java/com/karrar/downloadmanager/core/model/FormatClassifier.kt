@@ -80,7 +80,8 @@ object FormatClassifier {
 
     private fun rankVideos(source: List<MediaFormat>): List<MediaFormat> {
         val sorted = source.sortedWith(
-            compareByDescending<MediaFormat> { qualityHeight(it) }
+            compareByDescending<MediaFormat> { isDirectProgressive(it) }
+                .thenByDescending { qualityHeight(it) }
                 .thenByDescending { it.hasAudio }
                 .thenByDescending { it.fps ?: 0 }
                 .thenByDescending { it.bitrateKbps ?: 0 }
@@ -114,6 +115,19 @@ object FormatClassifier {
         val width = format.width ?: 0
         val height = format.height ?: 0
         return if (width > 0 && height > 0) minOf(width, height) else height
+    }
+
+    private fun isDirectProgressive(format: MediaFormat): Boolean {
+        val url = format.directUrl.lowercase()
+        val container = (format.container ?: "").lowercase()
+        val isHttp = url.startsWith("http://") || url.startsWith("https://")
+        val manifest = container in STREAM_CONTAINERS || url.contains(".m3u8") || url.contains(".mpd")
+        val hasPlayableAudio = format.hasAudio || format.audioOnly
+        val hasPlayableVideo = format.hasVideo
+        // "Progressive" means a single direct file the app can download and play
+        // without merging: video+audio together, or an audio-only track.
+        val complete = (hasPlayableVideo && hasPlayableAudio) || (format.audioOnly && hasPlayableAudio)
+        return isHttp && !manifest && complete
     }
 
     private fun rankAudios(source: List<MediaFormat>): List<MediaFormat> {

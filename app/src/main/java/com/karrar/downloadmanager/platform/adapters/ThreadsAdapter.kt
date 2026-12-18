@@ -91,8 +91,13 @@ object ThreadsParser {
                 "twitter:player:stream" -> addMedia(videos, content, preferVideo = true)
                 "og:image", "og:image:url", "og:image:secure_url",
                 "twitter:image", "twitter:image:src" -> {
-                    addMedia(images, content, preferVideo = false)
-                    if (thumbnail == null) thumbnail = cleanUrl(content)
+                    val clean = cleanUrl(content)
+                    if (thumbnail == null && clean != null) thumbnail = clean
+                    // Only keep og:image as a downloadable image when it looks like real
+                    // post media; profile/preview assets are common and must not flood the picker.
+                    if (clean != null && looksLikePostImage(clean)) {
+                        addMedia(images, content, preferVideo = false, fromMeta = true)
+                    }
                 }
             }
         }
@@ -101,8 +106,8 @@ object ThreadsParser {
             title = TITLE_TAG.find(decoded)?.groupValues?.getOrNull(1)?.let(::decodeEntities)
         }
 
-        // Every media URL in the JSON blob; the `_n.jpg` / `_n.mp4` shape of
-        // Threads' CDN keeps the extension, which is what we key the MIME on.
+        // Scan embedded JSON/HTML for real media CDN URLs. This is filtered hard so
+        // app icons, profile photos, sprites and UI assets never appear as downloads.
         ABSOLUTE_URL.findAll(decoded).forEach { match ->
             if (videos.size + images.size >= MAX_CANDIDATES) return@forEach
             val raw = match.value.trimEnd(',', ')', ']', '}', ';')
@@ -127,6 +132,7 @@ object ThreadsParser {
         target: MutableMap<String, ThreadsMedia>,
         raw: String,
         preferVideo: Boolean,
+        fromMeta: Boolean = false,
     ) {
         if (target.size >= MAX_CANDIDATES) return
         val url = cleanUrl(raw) ?: return
@@ -135,7 +141,39 @@ object ThreadsParser {
         val isVideo = extension in VIDEO_EXTENSIONS
         // Keep the two buckets honest even when a page mentions both.
         if (preferVideo != isVideo) return
+        val allowed = if (isVideo) looksLikePostVideo(url) else (fromMeta || looksLikePostImage(url))
+        if (!allowed) return
         target.putIfAbsent(url, ThreadsMedia(url = url, mimeType = mime))
+    }
+
+    private fun looksLikePostVideo(url: String): Boolean {
+        val u = url.lowercase()
+        if (!isMetaCdn(u)) return false
+        val blocked = listOf("profile_pic", "avatar", "sprite", "emoji", "static", "rsrc.php", "favicon", "icon")
+        return blocked.none { u.contains(it) }
+    }
+
+    private fun looksLikePostImage(url: String): Boolean {
+        val u = url.lowercase()
+        if (!isMetaCdn(u)) return false
+        val blocked = listOf(
+            "profile_pic", "avatar", "sprite", "emoji", "static", "rsrc.php",
+            "favicon", "icon", "logo", "badge", "button", "sticker",
+            "s150x150", "s320x320", "p150x150", "p320x320",
+        )
+        if (blocked.any { u.contains(it) }) return false
+        // Real post photos on Instagram/Threads CDNs are usually under /t51.* media paths
+        // or carry explicit media-ish names; exclude tiny UI assets.
+        val mediaPath = u.contains("/t51.") || u.contains("/v/t51.") || u.contains("dst-jpg") ||
+            u.contains("dst-png") || u.contains("dst-webp") || u.contains("stp=")
+        val obviousUi = u.contains("/rsrc") || u.contains("static.cdninstagram.com/rsrc")
+        return mediaPath && !obviousUi
+    }
+
+    private fun isMetaCdn(url: String): Boolean {
+        val host = runCatching { java.net.URI(url).host?.lowercase().orEmpty() }.getOrDefault("")
+        return host.contains("fbcdn.net") || host.contains("cdninstagram.com") ||
+            host.contains("scontent") || host.contains("instagram.com")
     }
 
     private fun extensionOf(url: String): String? {

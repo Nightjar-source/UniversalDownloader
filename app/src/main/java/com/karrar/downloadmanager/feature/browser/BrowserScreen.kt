@@ -82,6 +82,7 @@ fun BrowserScreen(
     url: String,
     viewModel: BrowserViewModel,
     onBack: () -> Unit,
+    onOpenHistory: () -> Unit,
     onRequestNotifications: () -> Unit,
 ) {
     val media by viewModel.media.collectAsState()
@@ -102,8 +103,6 @@ fun BrowserScreen(
     var rendererRecovery by remember { mutableIntStateOf(0) }
     var recoverUrl by remember { mutableStateOf<String?>(null) }
     var menuNotice by remember { mutableStateOf<String?>(null) }
-    var historyOpen by remember { mutableStateOf(false) }
-    val history by viewModel.historyEntries.collectAsState(initial = emptyList())
     val linkCopiedText = stringResource(R.string.link_copied)
     // The address bar is 56dp tall with a tight 3dp air gap above and below it
     // (62dp total). Reserve exactly that plus the device's real status-bar
@@ -387,7 +386,7 @@ fun BrowserScreen(
                     currentUrl = currentUrl,
                     title = sniff.pageTitle ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
                     onReload = { webViewHolder[0]?.reload() },
-                    onOpenHistory = { historyOpen = true },
+                    onOpenHistory = onOpenHistory,
                     onNotice = { menuNotice = it },
                     linkCopiedText = linkCopiedText,
                 )
@@ -443,20 +442,6 @@ fun BrowserScreen(
         }
     }
 
-    if (historyOpen) {
-        BrowserHistorySheet(
-            entries = history,
-            onOpen = { target ->
-                historyOpen = false
-                currentUrl = target
-                sniff.pageUrl = target
-                webViewHolder[0]?.loadUrl(target)
-            },
-            onRemove = { target -> viewModel.removeHistoryEntry(target) },
-            onDismiss = { historyOpen = false },
-        )
-    }
-
     if (sheetOpen && media != null) {
         FormatPickerSheet(
             info = media!!,
@@ -473,6 +458,8 @@ fun BrowserScreen(
                 viewModel.closeSheet()
                 webViewHolder[0]?.reload()
             },
+            notice = notice?.let { resources.getString(it) },
+            onDismissNotice = viewModel::consumeNotice,
         )
     }
 }

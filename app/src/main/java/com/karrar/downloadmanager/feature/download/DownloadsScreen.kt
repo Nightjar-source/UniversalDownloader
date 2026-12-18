@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -172,6 +173,7 @@ fun DownloadsScreen(
                         onCancel = { pendingAction = DownloadAction.Cancel(item) },
                         onRemove = { pendingAction = DownloadAction.Remove(item) },
                         onNotice = noticeFromResource,
+                        onOpenBrowser = { url -> onOpenBrowser(url) },
                         // Cards glide into their new place when one is deleted or
                         // added; no instant jump or flash.
                         modifier = Modifier.animateItem(
@@ -301,6 +303,7 @@ private fun DownloadRow(
     onRemove: () -> Unit,
     onNotice: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenBrowser: (String) -> Unit = {},
 ) {
     Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp)) {
@@ -317,6 +320,7 @@ private fun DownloadRow(
                     viewModel = viewModel,
                     onRemove = onRemove,
                     onNotice = onNotice,
+                    onOpenBrowser = onOpenBrowser,
                 )
             }
 
@@ -491,9 +495,15 @@ private fun DownloadActionsMenu(
     viewModel: DownloadsViewModel,
     onRemove: () -> Unit,
     onNotice: (Int) -> Unit,
+    onOpenBrowser: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
+    var showDetails by remember { mutableStateOf(false) }
+
+    if (showDetails) {
+        DownloadDetailsDialog(item = item, onDismiss = { showDetails = false })
+    }
 
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -503,6 +513,23 @@ private fun DownloadActionsMenu(
             )
         }
         ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ExpressiveMenuItem(
+                text = stringResource(R.string.home_open_browser),
+                icon = Icons.AutoMirrored.Filled.OpenInNew,
+                onClick = {
+                    expanded = false
+                    if (!hasSource(item.sourceUrl, onNotice)) return@ExpressiveMenuItem
+                    onOpenBrowser(item.sourceUrl)
+                },
+            )
+            ExpressiveMenuItem(
+                text = if (java.util.Locale.getDefault().language == "ar") "تفاصيل التنزيل" else "Download details",
+                icon = Icons.Filled.Info,
+                onClick = {
+                    expanded = false
+                    showDetails = true
+                },
+            )
             ExpressiveMenuItem(
                 text = stringResource(R.string.open_source_link),
                 icon = Icons.AutoMirrored.Filled.OpenInNew,
@@ -605,4 +632,47 @@ private fun stateLabel(state: DownloadState): Int = when (state) {
     DownloadState.FAILED -> R.string.state_failed
     DownloadState.PAUSED -> R.string.state_paused
     DownloadState.CANCELLED -> R.string.state_cancelled
+}
+
+@Composable
+private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
+    val locale = java.util.Locale.getDefault()
+    val dateText = java.text.DateFormat.getDateTimeInstance(
+        java.text.DateFormat.FULL,
+        java.text.DateFormat.MEDIUM,
+        locale,
+    ).format(java.util.Date(item.createdAt))
+    val total = item.totalBytes
+    val sizeText = when {
+        total != null && total > 0L -> com.karrar.downloadmanager.core.designsystem.formatFileSize(total)
+        item.bytesDownloaded > 0L -> com.karrar.downloadmanager.core.designsystem.formatFileSize(item.bytesDownloaded)
+        else -> if (locale.language == "ar") "غير معروف" else "Unknown"
+    }
+    val status = item.state.name
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (locale.language == "ar") "تفاصيل التنزيل" else "Download details") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailLine(if (locale.language == "ar") "الاسم" else "Name", item.title)
+                DetailLine(if (locale.language == "ar") "الرابط" else "URL", item.sourceUrl)
+                DetailLine(if (locale.language == "ar") "المسار" else "Path", item.filePath?.ifBlank { "-" } ?: "-")
+                DetailLine(if (locale.language == "ar") "النوع" else "Type", item.mimeType)
+                DetailLine(if (locale.language == "ar") "الحجم" else "Size", sizeText)
+                DetailLine(if (locale.language == "ar") "التاريخ والوقت" else "Date & time", dateText)
+                DetailLine(if (locale.language == "ar") "الحالة" else "Status", status)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
+        },
+    )
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(value, style = MaterialTheme.typography.bodySmall)
+    }
 }

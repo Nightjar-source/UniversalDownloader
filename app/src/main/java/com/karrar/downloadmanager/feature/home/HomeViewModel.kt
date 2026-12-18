@@ -330,6 +330,10 @@ class HomeViewModel(
         _notice.value = null
     }
 
+    fun clearError() {
+        _error.value = null
+    }
+
     private companion object {
         /** The dependency-free public-page adapter id (`HtmlMediaAdapter`). */
         const val FAST_ADAPTER_ID = "page"

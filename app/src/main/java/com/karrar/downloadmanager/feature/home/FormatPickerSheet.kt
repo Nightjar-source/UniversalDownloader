@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.NoBreakMixedDirectionText
 import com.karrar.downloadmanager.core.designsystem.MotionTokens
@@ -101,6 +102,9 @@ fun FormatPickerSheet(
     onDownloadAll: (List<MediaFormat>) -> Unit,
     /** Opens the current link in the in-app browser to try another quality. */
     onOpenBrowser: (() -> Unit)? = null,
+    notice: String? = null,
+    noticeKind: com.karrar.downloadmanager.core.designsystem.NoticeKind = com.karrar.downloadmanager.core.designsystem.NoticeKind.INFO,
+    onDismissNotice: () -> Unit = {},
 ) {
     val grouped = remember(info) { FormatClassifier.group(info.formats) }
     // Distinct items of a multi-post; the picker numbers them so two videos from
@@ -140,6 +144,8 @@ fun FormatPickerSheet(
     var videoExpanded by rememberSaveable(info.sourceUrl) { mutableStateOf(true) }
     var audioExpanded by rememberSaveable(info.sourceUrl) { mutableStateOf(false) }
     var imagesExpanded by rememberSaveable(info.sourceUrl) { mutableStateOf(false) }
+    var selectedImageIds by remember(info.sourceUrl) { mutableStateOf(setOf<String>()) }
+    var selectedVideoIds by remember(info.sourceUrl) { mutableStateOf(setOf<String>()) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -294,6 +300,15 @@ fun FormatPickerSheet(
                 itemKeys = itemKeys,
                 onToggle = { videoExpanded = !videoExpanded },
                 onDownload = onDownload,
+                selectable = grouped.videos.size > 1,
+                selectedIds = selectedVideoIds,
+                onToggleSelect = { f ->
+                    selectedVideoIds = selectedVideoIds.toMutableSet().apply {
+                        if (!add(f.id)) remove(f.id)
+                    }
+                },
+                onDownloadSelected = { selected -> if (selected.isNotEmpty()) onDownloadAll(selected) },
+                onDownloadAll = if (grouped.videos.size > 1) ({ list -> onDownloadAll(list) }) else null,
             )
             section(
                 titleRes = R.string.formats_audio,
@@ -316,6 +331,15 @@ fun FormatPickerSheet(
                 itemKeys = itemKeys,
                 onToggle = { imagesExpanded = !imagesExpanded },
                 onDownload = onDownload,
+                selectable = grouped.images.size > 1,
+                selectedIds = selectedImageIds,
+                onToggleSelect = { f ->
+                    selectedImageIds = selectedImageIds.toMutableSet().apply {
+                        if (!add(f.id)) remove(f.id)
+                    }
+                },
+                onDownloadSelected = { selected -> if (selected.isNotEmpty()) onDownloadAll(selected) },
+                onDownloadAll = if (grouped.images.size > 1) ({ list -> onDownloadAll(list) }) else null,
             )
             if (grouped.others.isNotEmpty()) {
                 item {
@@ -338,6 +362,16 @@ fun FormatPickerSheet(
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(top = 8.dp),
+            )
+            AppNoticeBar(
+                message = notice,
+                onDismiss = onDismissNotice,
+                kind = noticeKind,
+                embedded = true,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 10.dp, start = 16.dp, end = 16.dp),
             )
         }
     }
@@ -372,6 +406,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
     itemKeys: List<String>,
     onToggle: () -> Unit,
     onDownload: (MediaFormat) -> Unit,
+    selectable: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    onToggleSelect: (MediaFormat) -> Unit = {},
+    onDownloadSelected: (List<MediaFormat>) -> Unit = {},
+    onDownloadAll: ((List<MediaFormat>) -> Unit)? = null,
 ) {
     if (formats.isEmpty()) return
     item(key = "header-$titleRes") {
@@ -453,18 +492,67 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             exit = LiquidMotion.accordionExit(),
         ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (selectable && formats.size > 1) {
+                        val selected = formats.filter { selectedIds.contains(it.id) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedButton(
+                                onClick = { onDownloadSelected(selected) },
+                                enabled = selected.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    if (java.util.Locale.getDefault().language == "ar")
+                                        "تنزيل المحدد (${selected.size})"
+                                    else "Download selected (${selected.size})"
+                                )
+                            }
+                            if (onDownloadAll != null) {
+                                TextButton(onClick = { onDownloadAll(formats) }) {
+                                    Text(
+                                        if (java.util.Locale.getDefault().language == "ar") "تنزيل الكل"
+                                        else "Download all"
+                                    )
+                                }
+                            }
+                        }
+                    } else if (onDownloadAll != null && formats.size > 1) {
+                        TextButton(onClick = { onDownloadAll(formats) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                if (java.util.Locale.getDefault().language == "ar") "تنزيل الكل (${formats.size})"
+                                else "Download all (${formats.size})"
+                            )
+                        }
+                    }
                     formats.forEach { format ->
-                        FormatRow(
-                            format = format,
-                            isBest = format.id == bestId,
-                            thumbnailUrl = thumbnailUrl,
-                            itemNumber = if (itemKeys.size > 1) {
-                                itemKeys.indexOf(format.itemKey).takeIf { it >= 0 }?.plus(1)
-                            } else {
-                                null
-                            },
-                            onDownload = { onDownload(format) },
-                        )
+                        val isSelected = selectedIds.contains(format.id)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (selectable) {
+                                androidx.compose.material3.Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { onToggleSelect(format) },
+                                )
+                            }
+                            Box(Modifier.weight(1f)) {
+                                FormatRow(
+                                    format = format,
+                                    isBest = format.id == bestId,
+                                    thumbnailUrl = thumbnailUrl,
+                                    itemNumber = if (itemKeys.size > 1) {
+                                        itemKeys.indexOf(format.itemKey).takeIf { it >= 0 }?.plus(1)
+                                    } else {
+                                        null
+                                    },
+                                    onDownload = { onDownload(format) },
+                                )
+                            }
+                        }
                     }
                 }
             }

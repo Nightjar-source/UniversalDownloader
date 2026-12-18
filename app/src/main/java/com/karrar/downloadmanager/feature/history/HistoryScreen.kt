@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.history
+﻿package com.karrar.downloadmanager.feature.history
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -6,33 +6,40 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,14 +49,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
+import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
+import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
@@ -58,14 +72,6 @@ import com.karrar.downloadmanager.feature.home.HomeViewModel
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * Full, standalone link history. It is a real destination in the navigation
- * graph, not a bottom sheet: it owns the whole screen, keeps the adaptive grid
- * that Library uses, and every row can be opened, copied, shared or deleted.
- *
- * Deleting a row removes it from the encrypted history store only; the page
- * itself, the cookies and the downloaded files are untouched.
- */
 @Composable
 fun HistoryScreen(
     viewModel: HomeViewModel,
@@ -75,6 +81,7 @@ fun HistoryScreen(
     val entries by viewModel.historyEntries.collectAsState(initial = emptyList())
     val context = LocalContext.current
     var notice by remember { mutableStateOf<String?>(null) }
+    var detailsEntry by remember { mutableStateOf<BrowserHistoryEntry?>(null) }
     val copied = stringResource(R.string.link_copied)
 
     Box(Modifier.fillMaxSize()) {
@@ -112,9 +119,10 @@ fun HistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(entries, key = { it.url }) { entry ->
+                itemsIndexed(entries, key = { _, item -> item.url }) { index, entry ->
                     HistoryCard(
                         entry = entry,
+                        index = index,
                         onOpen = { onOpen(entry.url) },
                         onCopy = {
                             copyLink(context, entry.url)
@@ -122,10 +130,11 @@ fun HistoryScreen(
                         },
                         onShare = { shareLink(context, entry.url, entry.title) },
                         onDelete = { viewModel.removeHistoryEntry(entry.url) },
+                        onDetails = { detailsEntry = entry },
                         modifier = Modifier.animateItem(
                             fadeInSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
                             fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 480f),
-                            placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                            placementSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
                         ),
                     )
                 }
@@ -148,101 +157,155 @@ fun HistoryScreen(
 
         AppNoticeBar(message = notice, onDismiss = { notice = null })
     }
+
+    val detail = detailsEntry
+    if (detail != null) {
+        val domain = remember(detail.url) {
+            runCatching { android.net.Uri.parse(detail.url).host }.getOrNull().orEmpty()
+        }
+        val visited = remember(detail.visitedAt) {
+            DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.MEDIUM).format(Date(detail.visitedAt))
+        }
+        AlertDialog(
+            onDismissRequest = { detailsEntry = null },
+            title = { Text(stringResource(R.string.browser_history)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(detail.title.ifBlank { domain }, style = MaterialTheme.typography.titleSmall)
+                    Text(detail.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (domain.isNotBlank()) {
+                        Text(domain, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(visited, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detailsEntry = null }) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun HistoryCard(
     entry: BrowserHistoryEntry,
+    index: Int,
     onOpen: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
+    onDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val domain = remember(entry.url) {
         runCatching { android.net.Uri.parse(entry.url).host }.getOrNull().orEmpty()
     }
-    val initial = domain.firstOrNull()?.uppercase() ?: "?"
     val visited = remember(entry.visitedAt) {
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-            .format(Date(entry.visitedAt))
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.visitedAt))
     }
+    val palette = recentPalette(index)
+    val shape = MaterialTheme.shapes.large
+    var menuOpen by remember { mutableStateOf(false) }
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.largeIncreased,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            palette.copy(alpha = 0.40f),
+                            MaterialTheme.colorScheme.surfaceContainerLow,
+                        )
+                    )
+                )
+                .clickable(onClick = onOpen)
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Site chip instead of a remote favicon request: no extra network,
-            // no tracker, and it still gives each link a recognisable anchor.
+            val thumbShape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .size(58.dp)
+                    .clip(thumbShape)
+                    .background(palette.copy(alpha = 0.35f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = initial,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                Icon(
+                    painter = painterResource(R.drawable.dwonicon_logo_img),
+                    contentDescription = null,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(22.dp),
                 )
+                if (domain.isNotBlank()) {
+                    AsyncImage(
+                        model = "https://www.google.com/s2/favicons?sz=128&domain=$domain",
+                        contentDescription = null,
+                        modifier = Modifier.size(58.dp),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             }
-            Column(Modifier.weight(1f)) {
+
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BidiText(
                     text = entry.title.ifBlank { domain.ifBlank { entry.url } },
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (domain.isNotBlank()) {
-                    Text(
-                        text = domain,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = domain.ifBlank { entry.url },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = visited,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
-            IconButton(onClick = onOpen) {
-                Icon(
-                    Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = stringResource(R.string.open_source_link),
-                )
-            }
-            IconButton(onClick = onCopy) {
-                Icon(
-                    Icons.Filled.ContentCopy,
-                    contentDescription = stringResource(R.string.copy_link),
-                )
-            }
-            IconButton(onClick = onShare) {
-                Icon(
-                    Icons.Filled.Share,
-                    contentDescription = stringResource(R.string.share_link),
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.history_clear_one),
-                    tint = MaterialTheme.colorScheme.error,
-                )
+
+            Column(horizontalAlignment = Alignment.End) {
+                Row {
+                    IconButton(onClick = onOpen, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.open_source_link), modifier = Modifier.size(18.dp))
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.download_actions), modifier = Modifier.size(18.dp))
+                        }
+                        ExpressiveMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            ExpressiveMenuItem(text = stringResource(R.string.copy_link), icon = Icons.Filled.ContentCopy, onClick = { menuOpen = false; onCopy() })
+                            ExpressiveMenuItem(text = stringResource(R.string.share_link), icon = Icons.Filled.Share, onClick = { menuOpen = false; onShare() })
+                            ExpressiveMenuItem(text = if (java.util.Locale.getDefault().language == "ar") "تفاصيل التصفح" else "Visit details", icon = Icons.Filled.Info, onClick = { menuOpen = false; onDetails() })
+                            ExpressiveMenuItem(text = stringResource(R.string.history_clear_one), icon = Icons.Filled.Delete, destructive = true, onClick = { menuOpen = false; onDelete() })
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun recentPalette(index: Int): Color {
+    val scheme = MaterialTheme.colorScheme
+    return when (index % 4) {
+        0 -> scheme.tertiaryContainer
+        1 -> scheme.secondaryContainer
+        2 -> scheme.primaryContainer
+        else -> scheme.surfaceContainerHighest
     }
 }
 

@@ -206,6 +206,7 @@ fun AppRoot(
                 url = key.url,
                 viewModel = container.browserViewModel,
                 onBack = onBack,
+                onOpenHistory = { container.mainViewModel.openHistory() },
                 onRequestNotifications = onRequestNotifications,
             )
         }
@@ -247,38 +248,27 @@ fun AppRoot(
                             onBack = onBack,
                             entryProvider = entryProvider,
                             transitionSpec = {
-                                val fromTab = initialState.metadata[TRANSITION_KIND] == TRANSITION_TAB
-                                val toTab = targetState.metadata[TRANSITION_KIND] == TRANSITION_TAB
                                 val toPlayer = targetState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
-                                if (fromTab && toTab) {
-                                    // Switching bottom-navigation tabs is a lateral move:
-                                    // a short liquid cross-fade, never a push animation.
-                                    fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f)) togetherWith
-                                        fadeOut(spring(dampingRatio = 0.92f, stiffness = 420f))
-                                } else if (toPlayer) {
-                                    // Opening the player grows out of the tapped card:
-                                    // a soft scale-up with a cross-fade, never a slide.
+                                if (toPlayer) {
+                                    // Opening the player grows out of the tapped card.
                                     (scaleIn(
                                         spring(dampingRatio = 0.9f, stiffness = 360f),
                                         initialScale = 0.92f,
                                     ) + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
                                         fadeOut(spring(dampingRatio = 0.92f, stiffness = 440f))
                                 } else {
-                                    // Pushing a detail screen (browser) uses a fluid
-                                    // shared-axis X motion with gentle springs.
+                                    // Slide navigation (tabs and detail screens) for a fluid feel.
                                     (slideInHorizontally(
                                         spring(dampingRatio = 0.88f, stiffness = 340f)
-                                    ) { it * navDirection / 10 } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 360f))) togetherWith
+                                    ) { (it * 0.28f * navDirection).toInt() } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 360f))) togetherWith
                                         (slideOutHorizontally(
                                             spring(dampingRatio = 0.92f, stiffness = 420f)
-                                        ) { -it * navDirection / 14 } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 460f)))
+                                        ) { (-it * 0.18f * navDirection).toInt() } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 460f)))
                                 }
                             },
                             popTransitionSpec = {
                                 val fromPlayer = initialState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (fromPlayer) {
-                                    // Closing the player settles back into the card:
-                                    // the surface shrinks softly while the tab fades in.
                                     fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f)) togetherWith
                                         (scaleOut(
                                             spring(dampingRatio = 0.92f, stiffness = 440f),
@@ -287,10 +277,10 @@ fun AppRoot(
                                 } else {
                                     (slideInHorizontally(
                                         spring(dampingRatio = 0.9f, stiffness = 360f)
-                                    ) { -it * navDirection / 10 } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
+                                    ) { (-it * 0.18f * navDirection).toInt() } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
                                         (slideOutHorizontally(
                                             spring(dampingRatio = 0.92f, stiffness = 440f)
-                                        ) { it * navDirection / 10 } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 480f)))
+                                        ) { (it * 0.28f * navDirection).toInt() } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 480f)))
                                 }
                             },
                         )
@@ -305,13 +295,13 @@ fun AppRoot(
                         .padding(top = 76.dp, start = 24.dp, end = 24.dp)
                 )
             }
-            if (!usesRail && showNavigation) {
+            if (!usesRail) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
                 ) {
-                    AnimatedHideOnIme(visible = !imeVisible) {
+                    AnimatedHideOnIme(visible = showNavigation && !imeVisible) {
                         BottomBarNavigator(targets, currentRoute, container.mainViewModel)
                     }
                 }
@@ -487,10 +477,10 @@ private fun DownloadCompleteDialog(
 private fun AnimatedHideOnIme(visible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(spring(dampingRatio = 0.9f, stiffness = 420f)) +
-            slideInVertically(spring(dampingRatio = 0.9f, stiffness = 420f)) { it / 6 },
-        exit = fadeOut(spring(dampingRatio = 0.92f, stiffness = 520f)) +
-            slideOutVertically(spring(dampingRatio = 0.92f, stiffness = 520f)) { it / 6 },
+        enter = fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f)) +
+            slideInVertically(spring(dampingRatio = 0.86f, stiffness = 320f)) { it },
+        exit = fadeOut(spring(dampingRatio = 0.92f, stiffness = 460f)) +
+            slideOutVertically(spring(dampingRatio = 0.9f, stiffness = 380f)) { it },
     ) { content() }
 }
 

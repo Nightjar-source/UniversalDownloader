@@ -139,7 +139,18 @@ class DownloadManager(
         val duplicate = repository.findDuplicate(duplicateKey, persistedFormatId)
         if (duplicate != null && duplicate.state != DownloadState.FAILED &&
             duplicate.state != DownloadState.CANCELLED
-        ) return Outcome.Failure(AppError.Duplicate)
+        ) {
+            // A completed record whose file was deleted by the user/device is not a
+            // real duplicate: clear the stale row and allow a fresh download.
+            val staleLocal = duplicate.filePath
+            val missingFile = duplicate.state == DownloadState.COMPLETED &&
+                (staleLocal.isNullOrBlank() || !java.io.File(staleLocal).exists())
+            if (missingFile) {
+                repository.delete(duplicate.id)
+            } else {
+                return Outcome.Failure(AppError.Duplicate)
+            }
+        }
 
         // What may persist in Room: only public per-format request headers.
         // Session cookies are NOT stored. `Cookie`, `Authorization`,
@@ -775,6 +786,23 @@ class DownloadManager(
             ),
             onProgress = engineProgress(item, onProgress),
         )
+        // MP3 conversion needs FFmpeg; when it fails, fall back to the original
+        // best audio stream (usually m4a/webm) so the user still gets the audio.
+        if (result is DownloadResult.Failure && item.formatId == "extract_mp3") {
+            withContext(Dispatchers.IO) { work.listFiles()?.forEach { it.delete() } }
+            result = engine.download(
+                request = DownloadRequest(
+                    id = item.id.toString(),
+                    url = item.sourceUrl,
+                    formatId = "bestaudio/best",
+                    outputDir = work.absolutePath,
+                    audioOnly = true,
+                    needsAudioMerge = false,
+                    requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
+                ),
+                onProgress = engineProgress(item, onProgress),
+            )
+        }
         result = ensureAudioTrack(engine, item, work, result, onProgress)
 
         when (result) {

@@ -102,10 +102,15 @@ fun HomeScreen(
 
     // Notices are drawn as the app's own floating bar (above the sheet, swipe
     // to dismiss) instead of a system toast that appears under it.
-    AppNoticeBar(
-        message = notice?.let { stringResource(it) },
-        onDismiss = viewModel::consumeNotice,
-    )
+    val errorText = error?.let { errorLabel(it) }
+    if (!sheetOpen) {
+        AppNoticeBar(
+            message = notice?.let { stringResource(it) } ?: errorText,
+            onDismiss = {
+                if (notice != null) viewModel.consumeNotice() else viewModel.clearError()
+            },
+        )
+    }
 
     val listState = rememberLazyListState()
     val topBarScrolled by remember {
@@ -576,6 +581,8 @@ fun HomeScreen(
                     onOpenBrowser(target)
                 }
             },
+            notice = notice?.let { stringResource(it) },
+            onDismissNotice = viewModel::consumeNotice,
         )
     }
 }

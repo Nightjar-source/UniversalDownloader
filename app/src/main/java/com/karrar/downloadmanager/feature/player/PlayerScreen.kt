@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -505,23 +506,47 @@ fun PlayerScreen(
                         // duplicated the slider track and made the control look
                         // like two competing progress lines. The seek bar alone
                         // reports playback position.
-                        Slider(
-                            value = sliderValue,
-                            onValueChange = {
-                                scrubbing = true
-                                scrubValue = it.coerceIn(0f, 1f)
-                            },
-                            onValueChangeFinished = {
-                                if (durationMs > 0L) {
-                                    val target = (scrubValue * durationMs).toLong()
-                                        .coerceIn(0L, durationMs)
-                                    player.seekTo(target)
-                                    positionMs = target
-                                }
-                                scrubbing = false
-                            },
-                            enabled = durationMs > 0L,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Slider(
+                                value = sliderValue,
+                                onValueChange = {
+                                    scrubbing = true
+                                    scrubValue = it.coerceIn(0f, 1f)
+                                },
+                                onValueChangeFinished = {
+                                    if (durationMs > 0L) {
+                                        val target = (scrubValue * durationMs).toLong()
+                                            .coerceIn(0L, durationMs)
+                                        player.seekTo(target)
+                                        positionMs = target
+                                    }
+                                    scrubbing = false
+                                },
+                                enabled = durationMs > 0L,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    player.seekTo(0L)
+                                    player.pause()
+                                    isPlaying = false
+                                    ended = false
+                                    positionMs = 0L
+                                    scrubbing = false
+                                    scrubValue = 0f
+                                },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Stop,
+                                    contentDescription = "Stop",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
