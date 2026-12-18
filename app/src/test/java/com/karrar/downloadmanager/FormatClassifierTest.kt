@@ -60,7 +60,9 @@ class FormatClassifierTest {
                 format("720p-merged", height = 720, hasAudio = true),
             )
         )
-        assertEquals(listOf("1080p-video", "720p-merged", "360p-video"), grouped.videos.map { it.id })
+        // A direct progressive (video+audio) file is preferred because it plays/downloads
+        // without merge; among the rest, higher resolution wins.
+        assertEquals(listOf("720p-merged", "1080p-video", "360p-video"), grouped.videos.map { it.id })
     }
 
     @Test

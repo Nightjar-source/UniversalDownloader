@@ -41,8 +41,8 @@ class ThreadsParserTest {
     @Test
     fun `deduplicates the same media url`() {
         val duplicated = """
-            <meta property="og:video" content="https://cdn.example.com/a.mp4" />
-            <script>{"url":"https:\/\/cdn.example.com\/a.mp4"}</script>
+            <meta property="og:video" content="https://video.fbcdn.net/v/t51.2885-15/a.mp4?_nc_cat=1" />
+            <script>{"url":"https:\/\/video.fbcdn.net\/v\/t51.2885-15\/a.mp4?_nc_cat=1"}</script>
         """.trimIndent()
 
         assertEquals(1, ThreadsParser.parse(duplicated).videos.size)
