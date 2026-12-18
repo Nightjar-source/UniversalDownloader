@@ -185,8 +185,7 @@ fun BrowserScreen(
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding()
-                .padding(top = browserTopInset),
+                .imePadding(),
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
@@ -340,22 +339,8 @@ fun BrowserScreen(
         )
         } // key(rendererRecovery)
 
-        // Site-tinted band from the very top through the address bar, exactly
-        // the height the status bar plus the bar itself. One animated colour
-        // with soft One UI rounded bottom corners; the app never invents a
-        // colour: a page without a solid colour leaves the app theme in charge.
-        if (tintActive) {
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(statusBarsTop() + browserBarHeight)
-                    .background(
-                        statusTint,
-                        RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp),
-                    ),
-            )
-        }
+        // The bar itself takes the site tint (soft One UI pill). No extra colour
+        // block under it — the page scrolls edge-to-edge behind the floating bar.
 
         if (pageProgress in 1..99) {
             LinearWavyProgressIndicator(
@@ -382,6 +367,12 @@ fun BrowserScreen(
                 }
             },
             actions = {
+                IconButton(onClick = { webViewHolder[0]?.reload() }) {
+                    Icon(
+                        androidx.compose.material.icons.Icons.Filled.Refresh,
+                        contentDescription = "Refresh",
+                    )
+                }
                 BrowserActionsMenu(
                     currentUrl = currentUrl,
                     title = sniff.pageTitle ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
@@ -392,9 +383,9 @@ fun BrowserScreen(
                 )
             },
             modifier = Modifier.align(Alignment.TopCenter),
-            containerColor = if (tintActive) Color.Transparent else null,
+            containerColor = if (tintActive) statusTint.copy(alpha = 0.96f) else null,
             onContainerColor = if (tintActive) siteOnBar else null,
-            seamlessTint = tintActive,
+            seamlessTint = false,
         )
 
         // "Media found" is shown in the shared top bar (AppNoticeBar) so it sits

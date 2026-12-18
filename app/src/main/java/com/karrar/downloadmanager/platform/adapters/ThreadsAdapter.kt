@@ -309,6 +309,11 @@ class ThreadsAdapter : PlatformAdapter {
                                 )
                             )
                         }
+                    }.mapIndexed { index, format ->
+                        // Real size from server when available (no guessing).
+                        if (index < 8 && format.contentLength == null) {
+                            format.copy(contentLength = headContentLength(client, format.directUrl))
+                        } else format
                     }
 
                     Outcome.Success(
@@ -334,6 +339,21 @@ class ThreadsAdapter : PlatformAdapter {
     private fun extensionLabel(url: String): String =
         url.substringBefore('?').substringAfterLast('.', "").lowercase()
             .ifBlank { "media" }
+
+    private fun headContentLength(client: OkHttpClient, url: String): Long? {
+        return try {
+            val req = Request.Builder()
+                .url(url)
+                .head()
+                .header("User-Agent", USER_AGENT)
+                .build()
+            client.newCall(req).execute().use { resp ->
+                resp.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
 
     private companion object {
         const val MAX_HTML_CHARS = 3 * 1024 * 1024

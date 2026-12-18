@@ -234,6 +234,8 @@ class ShareOverlayActivity : ComponentActivity() {
     private fun extractSharedUrl(intent: Intent?): String? {
         val text = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ?: intent?.getStringExtra(Intent.EXTRA_TEXT)
+            ?: intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            ?: intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT_READONLY)?.toString()
         val url = HTTP_URL.find(text.orEmpty())?.value
             ?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
         return url?.takeIf { it.startsWith("http", ignoreCase = true) }

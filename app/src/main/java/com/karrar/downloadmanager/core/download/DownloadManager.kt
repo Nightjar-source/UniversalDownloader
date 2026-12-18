@@ -810,7 +810,17 @@ class DownloadManager(
                 val produced = File(result.path)
                 val finalFile = try {
                     withContext(Dispatchers.IO) {
-                        val target = uniqueFile(destDir(), SafeFileNames.sanitize(produced.name))
+                        val ext = produced.extension.ifBlank {
+                            android.webkit.MimeTypeMap.getSingleton()
+                                .getExtensionFromMimeType(item.mimeType)
+                                ?: "bin"
+                        }
+                        val preferred = when {
+                            item.title.isNotBlank() && item.title != produced.nameWithoutExtension ->
+                                SafeFileNames.withExtension(item.title, ext)
+                            else -> SafeFileNames.sanitize(produced.name)
+                        }
+                        val target = uniqueFile(destDir(), preferred)
                         atomicMove(produced, target)
                         work.deleteRecursively()
                         target
