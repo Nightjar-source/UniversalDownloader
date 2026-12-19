@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager
+﻿package com.karrar.downloadmanager
 
 import com.karrar.downloadmanager.core.model.FormatClassifier
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -74,5 +74,29 @@ class FormatClassifierInvariantsTest {
     fun qualityHeight_usesShortSideSoPortraitIsNotInflated() {
         val portrait = format(id = "p", width = 1080, height = 1920)
         assertEquals(1080, FormatClassifier.qualityHeight(portrait))
+    }
+
+    @Test
+    fun group_prefersDirectProgressiveOverHigherResVideoOnly() {
+        val grouped = FormatClassifier.group(
+            listOf(
+                format(id = "1080-video-only", width = 1920, height = 1080, hasAudio = false),
+                format(id = "720-progressive", width = 1280, height = 720, hasAudio = true, hasVideo = true),
+            )
+        )
+        assertEquals("720-progressive", grouped.videos.first().id)
+    }
+
+    @Test
+    fun group_doesNotTreatVideoOnlyAsProgressive() {
+        val grouped = FormatClassifier.group(
+            listOf(
+                format(id = "1080-video-only", width = 1920, height = 1080, hasAudio = false, hasVideo = true),
+                format(id = "audio", mime = "audio/mp4", container = "m4a", hasAudio = true, hasVideo = false),
+            )
+        )
+        // video-only should still be listed (not dropped), but it must not be promoted as progressive-best
+        assertEquals("1080-video-only", grouped.videos.first().id)
+        assertEquals(1, grouped.audios.size)
     }
 }

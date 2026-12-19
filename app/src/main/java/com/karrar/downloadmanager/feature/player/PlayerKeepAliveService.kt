@@ -31,18 +31,30 @@ class PlayerKeepAliveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.notification_title)
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_notify)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(title)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .build()
-        startForeground(NOTIFICATION_ID, notification)
+        try {
+            val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.notification_title)
+            val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(title)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+                .build()
+            startForeground(NOTIFICATION_ID, notification)
+        } catch (_: Throwable) {
+            // Never leave a started foreground service without startForeground().
+            val fallback = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.notification_title))
+                .setOngoing(true)
+                .setSilent(true)
+                .build()
+            try { startForeground(NOTIFICATION_ID, fallback) } catch (_: Throwable) {}
+        }
         return START_NOT_STICKY
     }
 

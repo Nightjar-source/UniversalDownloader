@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager
+﻿package com.karrar.downloadmanager
 
 import com.karrar.downloadmanager.platform.adapters.ThreadsParser
 import org.junit.Assert.assertEquals
@@ -52,5 +52,22 @@ class ThreadsParserTest {
     fun `login wall exposes no media instead of a fake format`() {
         val post = ThreadsParser.parse("<html><body>Log in to see this post</body></html>")
         assertTrue(post.isEmpty)
+    }
+
+    @Test
+    fun `ignores profile icons and static assets`() {
+        val html = """
+            <html><body>
+            <meta property="og:image" content="https://scontent.cdninstagram.com/v/t51.2885-19/s150x150/profile_pic.jpg" />
+            <img src="https://static.cdninstagram.com/rsrc.php/v4/yx/r/icon.png" />
+            <img src="https://scontent.cdninstagram.com/v/t51.2885-15/real_post.jpg?_nc_cat=2&stp=dst-jpg_e35" />
+            <video src="https://video.fbcdn.net/v/t51.2885-15/real_video.mp4?_nc_cat=1"></video>
+            </body></html>
+        """.trimIndent()
+        val post = ThreadsParser.parse(html)
+        assertEquals(1, post.videos.size)
+        assertTrue(post.videos.single().url.contains("real_video.mp4"))
+        assertTrue(post.images.none { it.url.contains("profile_pic") || it.url.contains("rsrc.php") || it.url.contains("icon.png") })
+        assertTrue(post.images.any { it.url.contains("real_post.jpg") })
     }
 }

@@ -207,8 +207,9 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             } else {
                 // Prefer progressive or merge video+audio to avoid failures on video-only format ids.
                 val f = when {
-                    request.forceCombinedAudio -> "bestvideo*+bestaudio/best"
-                    formatId.isBlank() || formatId == "best" -> "bestvideo*+bestaudio/best"
+                    request.forceCombinedAudio -> "bestvideo*+bestaudio/best[ext=mp4]/best"
+                    formatId.isBlank() || formatId == "best" ->
+                        "best[ext=mp4][acodec!=none][vcodec!=none]/bestvideo*+bestaudio/best"
                     formatId.contains('+') -> formatId
                     formatId == "bestaudio" -> "bestaudio/best"
                     // A video-only id must always be paired with an audio stream;
@@ -217,8 +218,8 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                     // extractors that call the audio stream differently, and the
                     // bare id is kept as a last resort so a merge never blocks the
                     // download the user picked.
-                    request.needsAudioMerge -> "$formatId+bestaudio/$formatId+ba*/$formatId/best"
-                    else -> "$formatId/best"
+                    request.needsAudioMerge -> "$formatId+bestaudio/$formatId+ba*/$formatId[ext=mp4]/best"
+                    else -> "$formatId[ext=mp4]/$formatId/best"
                 }
                 ytRequest.addOption("-f", f)
                 ytRequest.addOption("--merge-output-format", "mp4")

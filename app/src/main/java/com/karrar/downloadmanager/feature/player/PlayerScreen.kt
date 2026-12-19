@@ -252,7 +252,16 @@ fun PlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                playerError = error.message ?: error.javaClass.simpleName
+                isPlaying = false
+                val msg = when (error.errorCode) {
+                    PlaybackException.ERROR_CODE_DECODING_FAILED,
+                    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                    PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED -> "هذا الملف غير مدعوم أو تالف على هذا الجهاز."
+                    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+                    PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> "تعذر الوصول إلى الملف."
+                    else -> "لا يمكن تشغيل هذا الملف."
+                }
+                playerError = msg
             }
 
             override fun onTracksChanged(tracks: Tracks) {
