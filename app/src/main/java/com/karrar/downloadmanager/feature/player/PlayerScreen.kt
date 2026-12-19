@@ -47,7 +47,7 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -111,6 +111,7 @@ import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
+import com.karrar.downloadmanager.core.designsystem.TooltipIconButton
 import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
@@ -396,7 +397,10 @@ fun PlayerScreen(
                         modifier = Modifier.fillMaxWidth().padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onBack) {
+                        TooltipIconButton(
+                            tooltip = stringResource(R.string.close),
+                            onClick = onBack,
+                        ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.close),
@@ -422,6 +426,7 @@ fun PlayerScreen(
                         SourceActionsMenu(
                             sourceUrl = item.sourceUrl,
                             title = item.title,
+                            filePath = item.filePath,
                         )
                     }
                 }
@@ -539,19 +544,22 @@ fun PlayerScreen(
                             )
                             IconButton(
                                 onClick = {
-                                    player.seekTo(0L)
-                                    player.pause()
-                                    isPlaying = false
-                                    ended = false
-                                    positionMs = 0L
-                                    scrubbing = false
-                                    scrubValue = 0f
+                                    when {
+                                        ended -> {
+                                            player.seekTo(0)
+                                            player.play()
+                                        }
+                                        isPlaying -> player.pause()
+                                        else -> player.play()
+                                    }
                                 },
                                 modifier = Modifier.size(36.dp),
                             ) {
                                 Icon(
-                                    Icons.Filled.Stop,
-                                    contentDescription = "Stop",
+                                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(
+                                        if (isPlaying) R.string.pause else R.string.resume,
+                                    ),
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -599,33 +607,34 @@ fun PlayerScreen(
                                 )
                             }
                             Spacer(Modifier.size(4.dp))
-                            IconButton(onClick = { trackMenuOpen = true }) {
-                                Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.player_tracks))
+                            TooltipIconButton(
+                                tooltip = stringResource(R.string.player_details),
+                                onClick = { trackMenuOpen = true },
+                            ) {
+                                Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.player_details))
                             }
-                            IconButton(
+                            TooltipIconButton(
+                                tooltip = stringResource(if (muted) R.string.player_unmute else R.string.player_mute),
                                 onClick = {
                                     muted = !muted
                                     player.volume = if (muted) 0f else 1f
                                 },
                             ) {
                                 Icon(
-                                    imageVector = if (muted) {
-                                        Icons.Filled.VolumeOff
-                                    } else {
-                                        Icons.Filled.VolumeUp
-                                    },
-                                    contentDescription = stringResource(
-                                        if (muted) R.string.player_unmute else R.string.player_mute
-                                    ),
+                                    imageVector = if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
+                                    contentDescription = stringResource(if (muted) R.string.player_unmute else R.string.player_mute),
                                 )
                             }
-                            IconButton(onClick = { fillScreen = !fillScreen }) {
-                                Icon(
-                                    Icons.Filled.Crop,
-                                    contentDescription = stringResource(R.string.player_fill_fit),
-                                )
+                            TooltipIconButton(
+                                tooltip = stringResource(R.string.player_fill_fit),
+                                onClick = { fillScreen = !fillScreen },
+                            ) {
+                                Icon(Icons.Filled.Crop, contentDescription = stringResource(R.string.player_fill_fit))
                             }
-                            IconButton(onClick = { fullscreen = !fullscreen }) {
+                            TooltipIconButton(
+                                tooltip = stringResource(R.string.player_fullscreen),
+                                onClick = { fullscreen = !fullscreen },
+                            ) {
                                 Icon(
                                     if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
                                     contentDescription = stringResource(R.string.player_fullscreen),
@@ -682,6 +691,7 @@ fun PlayerScreen(
         PlayerTrackDialog(
             player = player,
             tracks = currentTracks,
+            item = item,
             onDismiss = { trackMenuOpen = false },
         )
     }
@@ -773,6 +783,7 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
                 SourceActionsMenu(
                     sourceUrl = item.sourceUrl,
                     title = item.title,
+                    filePath = item.filePath,
                 )
             }
         }
@@ -784,6 +795,7 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
 private fun PlayerTrackDialog(
     player: Player,
     tracks: Tracks,
+    item: com.karrar.downloadmanager.core.model.LibraryItem,
     onDismiss: () -> Unit,
 ) {
     val supportedGroups = tracks.groups.mapNotNull { group ->
@@ -795,11 +807,33 @@ private fun PlayerTrackDialog(
         if (supportedIndices.isEmpty()) null else group to supportedIndices
     }
 
+    val isRemoteSource = !item.sourceUrl.isNullOrBlank() && item.sourceUrl.startsWith("http")
+    val sourceLabel = if (isRemoteSource) {
+        runCatching { android.net.Uri.parse(item.sourceUrl).host?.removePrefix("www.") }.getOrNull()
+            ?: stringResource(R.string.detail_original_link)
+    } else {
+        stringResource(R.string.detail_local_file)
+    }
+    val dateText = remember(item.addedAt) {
+        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(item.addedAt))
+    }
+    val file = remember(item.filePath) { java.io.File(item.filePath) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sizeText = remember(item.sizeBytes, item.filePath) {
+        val bytes = when {
+            item.sizeBytes > 0L -> item.sizeBytes
+            file.exists() -> file.length()
+            else -> 0L
+        }
+        if (bytes > 0L) android.text.format.Formatter.formatShortFileSize(context, bytes) else ""
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = stringResource(R.string.player_tracks),
+                text = stringResource(R.string.player_details),
                 style = MaterialTheme.typography.headlineSmall.centered(),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -807,11 +841,23 @@ private fun PlayerTrackDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (supportedGroups.isEmpty()) {
-                    Text(stringResource(R.string.player_no_tracks))
-                } else {
+                DetailLine(stringResource(R.string.detail_source), sourceLabel)
+                if (isRemoteSource) {
+                    DetailLine(stringResource(R.string.detail_original_link), item.sourceUrl.orEmpty())
+                }
+                DetailLine(stringResource(R.string.detail_file_path), item.filePath)
+                DetailLine(stringResource(R.string.detail_date_time), dateText)
+                if (sizeText.isNotBlank()) DetailLine(stringResource(R.string.detail_size), sizeText)
+                DetailLine(stringResource(R.string.detail_type), item.mimeType)
+
+                if (supportedGroups.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.player_tracks),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                     supportedGroups.forEach { (group, supportedIndices) ->
                         val section = when (group.type) {
                             C.TRACK_TYPE_VIDEO -> R.string.player_tracks_video
@@ -821,7 +867,8 @@ private fun PlayerTrackDialog(
                         Text(
                             stringResource(section),
                             style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(top = 8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                         supportedIndices.forEach { index ->
                             val selected = group.isTrackSelected(index)
@@ -833,16 +880,11 @@ private fun PlayerTrackDialog(
                                     .build()
                                 onDismiss()
                             }) {
-                                Column {
-                                    Text(
-                                        if (selected) "✓ ${trackLabel(group, index)}"
-                                        else trackLabel(group, index)
-                                    )
-                                    if (group.type == C.TRACK_TYPE_VIDEO) {
-                                        ResolutionBadge(trackFormat.width, trackFormat.height)
-                                    }
-                                    val details = trackDetailLine(trackFormat, group.type)
-                                    if (details.isNotBlank()) {
+                                val details = trackDetailLine(trackFormat, group.type)
+                                val label = trackDisplayName(group, index)
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (selected) "✓ $label" else label)
+                                    if (details.isNotBlank() && details != label) {
                                         Text(
                                             text = com.karrar.downloadmanager.core.designsystem.bidiSafe(details),
                                             style = MaterialTheme.typography.bodySmall,
@@ -861,30 +903,36 @@ private fun PlayerTrackDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
             }
         },
         shape = MaterialTheme.shapes.extraLarge,
     )
 }
 
+@Composable
+private fun DetailLine(label: String, value: String) {
+    if (value.isBlank()) return
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(
+            text = com.karrar.downloadmanager.core.designsystem.bidiSafe(value),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
-private fun trackLabel(group: Tracks.Group, index: Int): String {
+private fun trackDisplayName(group: Tracks.Group, index: Int): String {
     val format = group.getTrackFormat(index)
     val parts = mutableListOf<String>()
     format.label?.takeIf { it.isNotBlank() }?.let(parts::add)
     format.language?.takeIf { it.isNotBlank() && it != "und" }?.let(parts::add)
-    when (group.type) {
-        C.TRACK_TYPE_VIDEO -> {
-            if (format.width > 0 && format.height > 0) parts += "${format.width}×${format.height}"
-            if (format.bitrate > 0) parts += "${format.bitrate / 1000}kbps"
+    if (parts.isEmpty()) {
+        when (group.type) {
+            C.TRACK_TYPE_VIDEO -> if (format.height > 0) parts += "${format.height}p"
+            C.TRACK_TYPE_AUDIO -> format.codecs?.takeIf { it.isNotBlank() }?.let(parts::add)
         }
-        C.TRACK_TYPE_AUDIO -> if (format.bitrate > 0) parts += "${format.bitrate / 1000}kbps"
     }
     return parts.distinct().joinToString(" · ").ifBlank { "Track ${index + 1}" }
 }

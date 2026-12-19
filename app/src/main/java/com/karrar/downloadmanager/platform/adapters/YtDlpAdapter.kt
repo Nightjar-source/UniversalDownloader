@@ -343,9 +343,16 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
             val status = YoutubeDL.updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
             Outcome.Success(status?.name ?: YoutubeDL.UpdateStatus.DONE.name)
         } catch (t: Throwable) {
-            Outcome.Failure(
-                AppError.Engine(EngineErrorText.sanitize(t, "engine update failed"))
-            )
+            val msg = when {
+                t is java.net.SocketTimeoutException ||
+                    t.cause is java.net.SocketTimeoutException ||
+                    t.message?.contains("SocketTimeoutException", ignoreCase = true) == true ->
+                    "تعذر الاتصال بخادم تحديث المحرك (GitHub). تحقق من الشبكة أو جرّب لاحقاً."
+                t is java.net.UnknownHostException || t.cause is java.net.UnknownHostException ->
+                    "تعذر الوصول إلى خادم تحديث المحرك. تحقق من الاتصال."
+                else -> EngineErrorText.sanitize(t, "engine update failed")
+            }
+            Outcome.Failure(AppError.Engine(msg))
         }
     }
 

@@ -44,10 +44,32 @@ class LibraryViewModel(
 
     val items: StateFlow<List<LibraryItem>> = combine(all, _query, _filter) { list, q, kind ->
         list.filter { item ->
-            (kind == null || item.kind == kind) &&
+            val exists = !isLocalMissing(item.filePath)
+            exists && (kind == null || item.kind == kind) &&
                 (q.isBlank() || item.title.contains(q, ignoreCase = true))
         }
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        scope.launch {
+            all.collect { list ->
+                val missing = list.filter { isLocalMissing(it.filePath) }
+                if (missing.isNotEmpty()) {
+                    missing.forEach { repository.delete(it.id) }
+                }
+            }
+        }
+    }
+
+    private fun isLocalMissing(path: String): Boolean {
+        if (path.isBlank()) return false
+        val local = when {
+            path.startsWith("file:") -> path.removePrefix("file:")
+            path.startsWith("/") -> path
+            else -> return false
+        }
+        return !java.io.File(local).exists()
+    }
 
     fun onQuery(value: String) { _query.value = value }
     fun onFilter(kind: MediaKind?) { _filter.value = kind }

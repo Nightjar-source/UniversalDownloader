@@ -39,6 +39,7 @@ import com.karrar.downloadmanager.R
 fun SourceActionsMenu(
     sourceUrl: String?,
     title: String,
+    filePath: String? = null,
     onChangeFormat: (() -> Unit)? = null,
     onRemoveFromApp: (() -> Unit)? = null,
     onRemoveFromPhone: (() -> Unit)? = null,
@@ -46,14 +47,16 @@ fun SourceActionsMenu(
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
-    val hasSource = !sourceUrl.isNullOrBlank()
+    val hasSource = !sourceUrl.isNullOrBlank() && sourceUrl.startsWith("http")
+    val hasPath = !filePath.isNullOrBlank()
     val linkCopiedText = stringResource(R.string.link_copied)
+    val pathCopiedText = stringResource(R.string.path_copied)
     val noSourceText = stringResource(R.string.no_source_link)
 
     Box {
-        IconButton(
+        TooltipIconButton(
+            tooltip = stringResource(R.string.download_actions),
             onClick = { expanded = true },
-            shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
                 Icons.Filled.MoreVert,
@@ -105,6 +108,18 @@ fun SourceActionsMenu(
                     onClick = {
                         expanded = false
                         onChangeFormat()
+                    },
+                )
+            }
+            if (hasPath) {
+                val path = filePath.orEmpty()
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.copy_path),
+                    icon = Icons.Filled.ContentCopy,
+                    onClick = {
+                        expanded = false
+                        copySource(context, path)
+                        notice = pathCopiedText
                     },
                 )
             }

@@ -218,13 +218,28 @@
     <string name="browser_reload">Reload page</string>
     <string name="browser_detecting">Looking for downloadable media…</string>
     <string name="browser_media_found">Media detected on this page</string>
+    <string name="browser_download_video">Download this video</string>
+    <string name="browser_download_audio">Download this audio</string>
+    <string name="browser_download_image">Download this image</string>
+    <string name="browser_download_images">Download these images (%1$d)</string>
+    <string name="browser_download_videos">Download videos (%1$d)</string>
     <string name="browser_download_this_page">Download from this page</string>
 
     <string name="player_audio">Audio</string>
     <string name="player_video">Video</string>
     <string name="player_mute">Mute</string>
     <string name="player_unmute">Unmute</string>
-    <string name="player_tracks">Tracks</string>
+    <string name="player_tracks">Details</string>
+    <string name="player_details">Details</string>
+    <string name="detail_source">Source</string>
+    <string name="detail_file_path">File path</string>
+    <string name="detail_original_link">Original link</string>
+    <string name="detail_date_time">Date &amp; time</string>
+    <string name="detail_type">Type</string>
+    <string name="detail_size">Size</string>
+    <string name="detail_local_file">Local file</string>
+    <string name="copy_path">Copy path</string>
+    <string name="path_copied">Path copied</string>
     <string name="player_tracks_video">Video quality</string>
     <string name="player_tracks_audio">Audio</string>
     <string name="player_tracks_subtitles">Subtitles</string>
@@ -262,3 +277,4 @@
     <string name="clear_browser_data_done">Browser history and all logins were cleared.</string>
     <string name="download_failed_notice">Download failed</string>
 </resources>
+

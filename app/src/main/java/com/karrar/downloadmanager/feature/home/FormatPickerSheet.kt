@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.home
+﻿package com.karrar.downloadmanager.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,6 +30,10 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
@@ -152,15 +156,8 @@ fun FormatPickerSheet(
         sheetState = sheetState,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        // Edge-to-edge sheet: the surface reaches under the status bar, the first
-        // item starts below it, and scrolling content passes underneath it. The
-        // drag handle keeps its own status-bar padding so it stays reachable.
         scrimColor = androidx.compose.ui.graphics.Color.Transparent,
-        contentWindowInsets = { WindowInsets(0) },
-        // The handle is an overlay, not a row above the list: the list itself
-        // reaches the top of the sheet, so scrolling formats pass *under* the
-        // status bar instead of disappearing beneath an opaque handle block.
-        dragHandle = null,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Box(Modifier.fillMaxWidth()) {
             LazyColumn(
@@ -170,11 +167,20 @@ fun FormatPickerSheet(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = statusBarsTop() + 56.dp,
+                    top = 4.dp,
                     bottom = 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+            item(key = "sheet_notice") {
+                AppNoticeBar(
+                    message = notice,
+                    onDismiss = onDismissNotice,
+                    kind = noticeKind,
+                    embedded = true,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                )
+            }
             item {
                 Text(
                     text = stringResource(R.string.choose_quality),
@@ -357,22 +363,6 @@ fun FormatPickerSheet(
                 }
             }
         }
-            BottomSheetDefaults.DragHandle(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 8.dp),
-            )
-            AppNoticeBar(
-                message = notice,
-                onDismiss = onDismissNotice,
-                kind = noticeKind,
-                embedded = true,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 10.dp, start = 16.dp, end = 16.dp),
-            )
         }
     }
 
@@ -529,13 +519,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                         val isSelected = selectedIds.contains(format.id)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (selectable) {
-                                androidx.compose.material3.Checkbox(
+                                FilledTonalIconToggleButton(
                                     checked = isSelected,
                                     onCheckedChange = { onToggleSelect(format) },
-                                )
+                                    shapes = IconButtonDefaults.toggleableShapes(),
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                    )
+                                }
                             }
                             Box(Modifier.weight(1f)) {
                                 FormatRow(
@@ -871,3 +867,4 @@ private fun OtherFormatsDialog(
         },
     )
 }
+

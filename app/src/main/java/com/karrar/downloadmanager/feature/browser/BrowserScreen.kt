@@ -109,6 +109,14 @@ fun BrowserScreen(
     // inset, so the first page pixels sit directly beneath the bar.
     val browserBarHeight = 62.dp
     val browserTopInset = statusBarsTop() + browserBarHeight
+    var pageScrollY by remember { mutableIntStateOf(0) }
+    var lastScrollY by remember { mutableIntStateOf(0) }
+    var topInsetCollapsed by remember { mutableStateOf(false) }
+    val dynamicTopInset by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (topInsetCollapsed) 0.dp else browserTopInset,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 320f),
+        label = "browserTopInset",
+    )
 
     // "Media found" is a real toast: it appears for two seconds and disappears.
     // It sits under the title bar, so it can never cover the download button.
@@ -185,6 +193,7 @@ fun BrowserScreen(
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(top = dynamicTopInset)
                 .imePadding(),
             factory = { ctx ->
                 WebView(ctx).apply {
@@ -214,6 +223,9 @@ fun BrowserScreen(
                     settings.userAgentString = browserUserAgent
                     sniff.userAgent = browserUserAgent
                     viewModel.browserUserAgent = browserUserAgent
+                    setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                        topInsetCollapsed = scrollY > 24
+                    }
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             pageProgress = 0
@@ -367,12 +379,6 @@ fun BrowserScreen(
                 }
             },
             actions = {
-                IconButton(onClick = { webViewHolder[0]?.reload() }) {
-                    Icon(
-                        androidx.compose.material.icons.Icons.Filled.Refresh,
-                        contentDescription = "Refresh",
-                    )
-                }
                 BrowserActionsMenu(
                     currentUrl = currentUrl,
                     title = sniff.pageTitle ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
@@ -404,9 +410,7 @@ fun BrowserScreen(
         }
 
         AnimatedVisibility(
-            // Keep a download button on screen even before media is detected:
-            // one tap runs a fresh detection of the video currently showing.
-            visible = media != null || !detecting,
+            visible = !detecting || media != null,
             enter = LiquidMotion.popEnter(),
             exit = LiquidMotion.popExit(),
             modifier = Modifier
@@ -414,6 +418,25 @@ fun BrowserScreen(
                 .navigationBarsPadding()
                 .padding(16.dp),
         ) {
+            val m = media
+            val downloadLabel = when {
+                m == null -> stringResource(R.string.browser_download_this_page)
+                else -> {
+                    val videos = m.formats.count { it.kind == com.karrar.downloadmanager.core.model.MediaKind.VIDEO }
+                    val images = m.formats.count { it.kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE }
+                    val audios = m.formats.count { it.kind == com.karrar.downloadmanager.core.model.MediaKind.AUDIO }
+                    when {
+                        images > 0 && videos == 0 && audios == 0 && images > 1 -> stringResource(R.string.browser_download_images, images)
+                        images > 0 && videos == 0 && audios == 0 -> stringResource(R.string.browser_download_image)
+                        audios > 0 && videos == 0 && images == 0 -> stringResource(R.string.browser_download_audio)
+                        videos > 1 -> stringResource(R.string.browser_download_videos, videos)
+                        videos > 0 -> stringResource(R.string.browser_download_video)
+                        images > 1 -> stringResource(R.string.browser_download_images, images)
+                        images == 1 -> stringResource(R.string.browser_download_image)
+                        else -> stringResource(R.string.browser_download_this_page)
+                    }
+                }
+            }
             ExtendedFloatingActionButton(
                 onClick = {
                     onRequestNotifications()
@@ -422,7 +445,7 @@ fun BrowserScreen(
                 icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                 text = {
                     Text(
-                        text = stringResource(R.string.browser_download_this_page),
+                        text = downloadLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -474,7 +497,10 @@ private fun BrowserActionsMenu(
     val hasSource = currentUrl.isNotBlank() && currentUrl.startsWith("http")
 
     androidx.compose.foundation.layout.Box {
-        IconButton(onClick = { expanded = true }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
+        com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
+            tooltip = stringResource(R.string.download_actions),
+            onClick = { expanded = true },
+        ) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.download_actions))
         }
         ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

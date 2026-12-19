@@ -295,10 +295,15 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                             if (selectedIds.isNotEmpty() || isSelected) {
                                 Checkbox(checked = isSelected, onCheckedChange = { viewModel.toggleSelection(item.id) })
                             }
-                            val thumb = item.thumbnailUrl
+                            val thumb = when {
+                                item.kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE && item.filePath.isNotBlank() -> item.filePath
+                                !item.thumbnailUrl.isNullOrBlank() -> item.thumbnailUrl
+                                item.filePath.isNotBlank() -> item.filePath
+                                else -> null
+                            }
                             if (!thumb.isNullOrBlank()) {
                                 AsyncImage(
-                                    model = thumb,
+                                    model = if (thumb.startsWith("/")) java.io.File(thumb) else thumb,
                                     contentDescription = null,
                                     modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop,
@@ -320,6 +325,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 SourceActionsMenu(
                                     sourceUrl = item.sourceUrl,
                                     title = item.title,
+                                    filePath = item.filePath,
                                     onRemoveFromApp = {
                                         pendingDelete = PendingDelete(item = item, name = item.title)
                                     },
