@@ -109,6 +109,7 @@ abstract class MetaHtmlAdapter(
                                 height = item.height,
                                 itemKey = item.url,
                                 sourceUrl = finalUrl,
+                                thumbnailUrl = item.thumbnailUrl ?: item.url,
                             )
                         } else {
                             val extension = extensionOf(item.url)
@@ -124,6 +125,7 @@ abstract class MetaHtmlAdapter(
                                 height = item.height,
                                 itemKey = item.url,
                                 sourceUrl = finalUrl,
+                                thumbnailUrl = item.thumbnailUrl ?: item.url,
                             )
                         }
                     }
@@ -225,7 +227,7 @@ abstract class MetaHtmlAdapter(
             "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
 
         private const val MAX_HTML_CHARS = 3 * 1024 * 1024
-        private const val MAX_SIZE_PROBES = 12
-        private const val SIZE_PROBE_TIMEOUT_MS = 6_000L
+        private const val MAX_SIZE_PROBES = 40
+        private const val SIZE_PROBE_TIMEOUT_MS = 4_000L
     }
 }

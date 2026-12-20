@@ -6,6 +6,8 @@ data class MetaMediaItem(
     val url: String,
     val width: Int? = null,
     val height: Int? = null,
+    /** This item's own preview: the image itself, or a video's first frame. */
+    val thumbnailUrl: String? = null,
 )
 
 data class MetaPost(
@@ -79,6 +81,7 @@ object MetaMediaParser {
                             url = video.url,
                             width = video.width ?: originalWidth,
                             height = video.height ?: originalHeight,
+                            thumbnailUrl = bestImageUrl(node),
                         ),
                     )
                 } else {
@@ -90,6 +93,7 @@ object MetaMediaParser {
                                 url = imageUrl,
                                 width = originalWidth,
                                 height = originalHeight,
+                                thumbnailUrl = imageUrl,
                             ),
                         )
                     }
@@ -132,6 +136,7 @@ object MetaMediaParser {
                     url = video.url,
                     width = video.width ?: originalWidth,
                     height = video.height ?: originalHeight,
+                    thumbnailUrl = bestImageUrl(window),
                 )
             } else {
                 val imageIndex = window.indexOf("\"image_versions2\":{")
@@ -144,6 +149,7 @@ object MetaMediaParser {
                             url = imageUrl,
                             width = originalWidth,
                             height = originalHeight,
+                            thumbnailUrl = imageUrl,
                         )
                     }
                 }

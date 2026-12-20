@@ -281,6 +281,15 @@ class BrowserViewModel(
         val current = _media.value
         val currentGrouped = current?.let { FormatClassifier.group(it.formats) }
         val currentCount = currentGrouped?.mediaCount ?: -1
+        // A real platform extractor (Instagram, Threads, the engine) knows the
+        // post's own media list. The generic page reader only sees whatever URLs
+        // sit in the HTML, which includes profile pictures and UI assets, so it
+        // must never outrank a platform result just by having more rows.
+        val newId = outcome.value.extractor ?: outcome.value.platformId
+        val currentId = current?.extractor ?: current?.platformId
+        val newSpecific = newId.isNotBlank() && newId != FAST_ADAPTER_ID
+        val currentSpecific = currentId != null && currentId.isNotBlank() &&
+            currentId != FAST_ADAPTER_ID
         // Video outranks an image-only fast pass even with fewer items: the page
         // reader publishes og:image first, and a count-only comparison kept the
         // poster images while the extracted video waited.
@@ -288,6 +297,8 @@ class BrowserViewModel(
         val currentPlayable = !currentGrouped?.videos.isNullOrEmpty() || !currentGrouped?.audios.isNullOrEmpty()
         val better = when {
             current == null -> true
+            newSpecific && !currentSpecific -> true
+            !newSpecific && currentSpecific -> false
             newPlayable && !currentPlayable -> true
             !newPlayable && currentPlayable -> false
             grouped.videos.isNotEmpty() && currentGrouped?.videos.isNullOrEmpty() -> true

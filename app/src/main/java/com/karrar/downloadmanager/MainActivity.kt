@@ -148,12 +148,20 @@ class MainActivity : ComponentActivity() {
         }
 
         // EXTRA_TEXT is a CharSequence; styled shares arrive as SpannableString, not String.
-        val shared = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        // ACTION_PROCESS_TEXT (text selected in another app and sent through the
+        // system text-selection menu) delivers the text in EXTRA_PROCESS_TEXT.
+        val isProcessText = action == Intent.ACTION_PROCESS_TEXT
+        val processText = if (isProcessText) {
+            intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+        } else {
+            null
+        }
+        val shared = processText ?: intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
         val candidate = extractHttpUrl(shared) ?: extractHttpUrl(dataUri?.toString())
         if (!candidate.isNullOrBlank()) {
             container.homeViewModel.onInput(candidate)
             container.mainViewModel.navigate(Route.HOME)
-            if (action == Intent.ACTION_SEND) {
+            if (action == Intent.ACTION_SEND || isProcessText) {
                 requestNotifications()
                 if (container.networkMonitor.isOnlineNow()) {
                     container.homeViewModel.analyzeAndDownloadPreferred()
@@ -165,6 +173,14 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+        // Return the selected text unchanged so the calling editor keeps its state.
+        if (isProcessText) {
+            setResult(
+                RESULT_OK,
+                Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, processText.orEmpty()),
+            )
+            finish()
         }
     }
 

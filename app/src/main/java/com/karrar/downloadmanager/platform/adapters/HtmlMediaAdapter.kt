@@ -9,10 +9,15 @@ import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.network.RequestIdentities
 import com.karrar.downloadmanager.core.security.EngineErrorText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /** One media URL found in a public page's HTML. */
 data class PageMedia(
@@ -347,19 +352,10 @@ class HtmlMediaAdapter : PlatformAdapter {
                                 ?: url.host,
                             sourceUrl = url.toString(),
                             thumbnailUrl = page.thumbnailUrl,
-                            formats = page.media.mapIndexed { index, media ->
-                                MediaFormat(
-                                    id = "page-$index",
-                                    label = media.label,
-                                    mimeType = media.mimeType,
-                                    directUrl = media.url,
-                                    audioOnly = media.mimeType.startsWith("audio/"),
-                                    container = media.label.lowercase().ifBlank { null },
-                                    hasVideo = media.mimeType.startsWith("video/"),
-                                    hasAudio = media.mimeType.startsWith("audio/"),
-                                    itemKey = "page-$index",
-                                )
-                            },
+                            formats = withRealSizes(
+                                client = client,
+                                media = page.media,
+                            ),
                             status = SupportStatus.EXPERIMENTAL,
                             limitation = "Public page metadata result; not individually verified.",
                         )
@@ -369,6 +365,56 @@ class HtmlMediaAdapter : PlatformAdapter {
                 Outcome.Failure(
                     AppError.Engine(EngineErrorText.sanitize(t, "page extraction failed"))
                 )
+            }
+        }
+
+    /**
+     * Fills real byte sizes for a page's formats with parallel range requests.
+     * A CDN that refuses range requests or times out leaves the size unknown
+     * instead of guessing one; the picker opens as soon as all probes settle.
+     */
+    private suspend fun withRealSizes(
+        client: OkHttpClient,
+        media: List<PageMedia>,
+    ): List<MediaFormat> = coroutineScope {
+        media.mapIndexed { index, entry ->
+            async {
+                val size = if (index < MAX_SIZE_PROBES) probeSize(client, entry.url) else null
+                MediaFormat(
+                    id = "page-$index",
+                    label = entry.label,
+                    mimeType = entry.mimeType,
+                    directUrl = entry.url,
+                    audioOnly = entry.mimeType.startsWith("audio/"),
+                    container = entry.label.lowercase().ifBlank { null },
+                    hasVideo = entry.mimeType.startsWith("video/"),
+                    hasAudio = entry.mimeType.startsWith("audio/"),
+                    itemKey = "page-$index",
+                    contentLength = size,
+                    thumbnailUrl = if (entry.mimeType.startsWith("image/")) entry.url else null,
+                )
+            }
+        }.awaitAll()
+    }
+
+    private suspend fun probeSize(client: OkHttpClient, url: String): Long? =
+        withTimeoutOrNull(SIZE_PROBE_TIMEOUT_MS + 500L) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val request = Request.Builder()
+                        .url(url)
+                        .header("Range", "bytes=0-0")
+                        .build()
+                    client.newCall(request).also {
+                        it.timeout().timeout(SIZE_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    }.execute().use { response ->
+                        response.header("Content-Range")
+                            ?.substringAfterLast('/')
+                            ?.toLongOrNull()
+                            ?.takeIf { it > 0L }
+                            ?: response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+                    }
+                }.getOrNull()
             }
         }
 
@@ -411,6 +457,8 @@ class HtmlMediaAdapter : PlatformAdapter {
 
     private companion object {
         const val MAX_HTML_CHARS = 2 * 1024 * 1024
+        private const val MAX_SIZE_PROBES = 24
+        private const val SIZE_PROBE_TIMEOUT_MS = 3_500L
 
         val EXTENSION_MIME = mapOf(
             "mp4" to "video/mp4",

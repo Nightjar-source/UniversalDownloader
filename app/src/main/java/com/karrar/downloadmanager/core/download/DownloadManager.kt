@@ -170,7 +170,7 @@ class DownloadManager(
             kind = kind,
             state = DownloadState.QUEUED,
             totalBytes = format.contentLength,
-            thumbnailUrl = info.thumbnailUrl,
+            thumbnailUrl = format.thumbnailUrl ?: info.thumbnailUrl,
             requestHeaders = requestHeaders,
             needsAudioMerge = format.hasVideo && !format.hasAudio,
             width = format.width,

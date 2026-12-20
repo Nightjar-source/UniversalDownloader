@@ -39,6 +39,11 @@ data class MediaFormat(
     val itemKey: String? = null,
     /** Per-item source page/media URL for one item inside a mixed or multi-item post. */
     val sourceUrl: String? = null,
+    /**
+     * Per-item preview (the item's own image or video poster). Without this a
+     * carousel would reuse the post thumbnail for every downloaded item.
+     */
+    val thumbnailUrl: String? = null,
 ) {
     val kind: MediaKind
         get() = when {

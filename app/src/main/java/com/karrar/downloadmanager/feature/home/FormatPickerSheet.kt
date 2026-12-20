@@ -621,7 +621,6 @@ private fun FormatRow(
     }
     val sizeText = format.contentLength?.takeIf { it > 0L }
         ?.let { ltrIsolate(formatFileSize(it)) }
-        ?: stringResource(R.string.size_unknown)
     val bitrateText = format.bitrateKbps?.takeIf { it > 0 }?.let { ltrIsolate("$it kbps") }
     val fpsText = format.fps?.takeIf { it > 0 }?.let { ltrIsolate("$it fps") }
     val containerText = format.container?.uppercase()?.takeIf { it.isNotBlank() }
