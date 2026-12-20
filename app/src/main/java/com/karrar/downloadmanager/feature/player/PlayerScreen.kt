@@ -249,6 +249,8 @@ fun PlayerScreen(
         context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
     }
     val positionKey = remember(item.filePath) { "pos_${item.filePath.hashCode()}" }
+    val audioLabel = stringResource(R.string.player_audio)
+    val videoLabel = stringResource(R.string.player_video)
 
     LaunchedEffect(controller, uri) {
         // Re-binding the same file (for example after a configuration change)
@@ -258,13 +260,7 @@ fun PlayerScreen(
         if (current == uri) return@LaunchedEffect
         val metadata = MediaMetadata.Builder()
             .setTitle(item.title)
-            .setArtist(
-                if (item.kind == MediaKind.AUDIO) {
-                    context.getString(R.string.player_audio)
-                } else {
-                    context.getString(R.string.player_video)
-                }
-            )
+            .setArtist(if (item.kind == MediaKind.AUDIO) audioLabel else videoLabel)
             .apply {
                 item.thumbnailUrl
                     ?.takeIf { it.startsWith("http") }
