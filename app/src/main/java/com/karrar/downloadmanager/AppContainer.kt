@@ -41,12 +41,16 @@ class AppContainer(context: Context) {
     // Threads share links are not a yt-dlp extractor, so yt-dlp answered
     // "Unsupported URL". This public-HTML adapter runs before it.
     val threadsAdapter = com.karrar.downloadmanager.platform.adapters.ThreadsAdapter()
+    // Instagram exposes its full carousel payload in the public HTML; the
+    // yt-dlp engine took minutes here, so the fast parser runs first.
+    val instagramAdapter = com.karrar.downloadmanager.platform.adapters.InstagramAdapter()
     // Public pages that expose their real audio in HTML/JSON. They run before
     // the generic page reader so a track page never degrades to poster images.
     val bandcampAdapter = com.karrar.downloadmanager.platform.adapters.BandcampAdapter()
     val soundCloudAdapter = com.karrar.downloadmanager.platform.adapters.SoundCloudAdapter()
     val registry = AdapterRegistry(
         douyinAdapter = douyinAdapter,
+        instagramAdapter = instagramAdapter,
         threadsAdapter = threadsAdapter,
         bandcampAdapter = bandcampAdapter,
         soundCloudAdapter = soundCloudAdapter,

@@ -2,6 +2,7 @@ package com.karrar.downloadmanager
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -85,6 +86,28 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIncomingIntent(intent, (application as KarrarDownloadApp).container)
+    }
+
+    /**
+     * Picture-in-picture: the player marks when floating makes sense (a video
+     * or an image is on screen). From Android 12 the system auto-enters on
+     * Home/swipe-up via `setAutoEnterEnabled`; older versions are entered here.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S &&
+            com.karrar.downloadmanager.feature.player.PipController.autoEnterEnabled
+        ) {
+            com.karrar.downloadmanager.feature.player.PipController.enter(this)
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        com.karrar.downloadmanager.feature.player.PipController.inPip = isInPictureInPictureMode
     }
 
     private fun handleIncomingIntent(intent: Intent?, container: AppContainer) {

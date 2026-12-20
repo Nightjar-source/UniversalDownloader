@@ -44,6 +44,7 @@ class AdapterRegistry(
     directAdapter: DirectMediaAdapter = DirectMediaAdapter(),
     private val definitions: List<PlatformDefinition> = PlatformCatalog.definitions,
     private val douyinAdapter: PlatformAdapter? = null,
+    private val instagramAdapter: PlatformAdapter? = null,
     private val threadsAdapter: PlatformAdapter? = null,
     private val bandcampAdapter: PlatformAdapter? = null,
     private val soundCloudAdapter: PlatformAdapter? = null,
@@ -56,6 +57,7 @@ class AdapterRegistry(
     private val extractors: List<PlatformAdapter> =
         listOfNotNull(
             douyinAdapter,
+            instagramAdapter,
             threadsAdapter,
             bandcampAdapter,
             soundCloudAdapter,

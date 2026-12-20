@@ -33,9 +33,47 @@ class ThreadsParserTest {
         assertEquals("video/mp4", post.videos.single().mimeType)
         assertTrue(post.videos.single().url.startsWith("https://scontent.cdninstagram.com/"))
         assertTrue(post.videos.single().url.endsWith(".mp4?_nc_cat=1&oe=ABC"))
-        assertEquals(2, post.images.size)
-        assertEquals("image/jpeg", post.images.first().mimeType)
+        // The image_versions2 of a video post is its poster frame, not a second
+        // downloadable file: it is surfaced as the thumbnail only.
+        assertEquals(0, post.images.size)
         assertEquals("https://scontent.cdninstagram.com/v/t51.2885-15/photo_n.jpg?_nc_cat=2", post.thumbnailUrl)
+    }
+
+    @Test
+    fun `carousel returns every real item in order with true sizes`() {
+        val carousel = """
+            <meta property="og:title" content="Mixed post" />
+            <meta property="og:image" content="https://scontent.cdninstagram.com/v/t51.82787-15/poster.jpg" />
+            <script type="application/json">
+            {"profile_pic_url":"https:\/\/scontent.cdninstagram.com\/v\/t51.2885-19\/s150x150\/avatar.jpg",
+             "carousel_media":[
+              {"__typename":"XIGPolarisImageMedia","original_width":720,"original_height":856,
+               "image_versions2":{"candidates":[{"url":"https:\/\/scontent.cdninstagram.com\/v\/t51.82787-15\/a_n.jpg?stp=dst-jpg_e35"}]}},
+              {"__typename":"XIGPolarisVideoMedia","original_width":1280,"original_height":720,
+               "video_versions":[{"type":101,"url":"https:\/\/video.fbcdn.net\/v\/t16\/b.mp4?_nc_cat=1"}],
+               "image_versions2":{"candidates":[{"url":"https:\/\/scontent.cdninstagram.com\/v\/t51.82787-15\/b_poster.jpg"}]}},
+              {"__typename":"XIGPolarisImageMedia","original_width":1080,"original_height":1080,
+               "image_versions2":{"candidates":[{"url":"https:\/\/scontent.cdninstagram.com\/v\/t51.82787-15\/c_n.jpg"}]}}
+             ]}
+            </script>
+        """.trimIndent()
+
+        val post = ThreadsParser.parse(carousel)
+
+        assertEquals("Mixed post", post.title)
+        assertEquals(1, post.videos.size)
+        assertEquals(2, post.images.size)
+        assertTrue(post.videos.single().url.contains("b.mp4"))
+        assertEquals(1280, post.videos.single().width)
+        assertEquals(720, post.videos.single().height)
+        assertTrue(post.images[0].url.contains("a_n.jpg"))
+        assertEquals(720, post.images[0].width)
+        assertEquals(856, post.images[0].height)
+        assertTrue(post.images[1].url.contains("c_n.jpg"))
+        // Profile avatars never become downloads.
+        assertTrue(post.images.none { it.url.contains("avatar") })
+        // The poster of the video item is not duplicated as an extra image.
+        assertTrue(post.images.none { it.url.contains("b_poster") })
     }
 
     @Test

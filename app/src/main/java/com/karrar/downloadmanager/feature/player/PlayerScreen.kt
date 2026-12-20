@@ -1,6 +1,7 @@
 package com.karrar.downloadmanager.feature.player
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
@@ -53,6 +55,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -93,16 +96,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -116,6 +120,8 @@ import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -158,23 +164,21 @@ fun PlayerScreen(
         else Uri.parse(item.filePath)
     }
     val context = LocalContext.current
-    val player = remember(uri) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(uri))
-            prepare()
-            playWhenReady = true
-            setHandleAudioBecomingNoisy(true)
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .build(),
-                /* handleAudioFocus = */ true,
-            )
+    val controller = rememberMediaController(context)
+    if (controller == null) {
+        // The session binds in milliseconds; a plain black surface avoids a
+        // visible player rebuild and keeps the entrance animation honest.
+        Box(
+            Modifier.fillMaxSize().background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         }
+        return
     }
+    val player: Player = controller
 
-    var isPlaying by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
     var ended by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -216,29 +220,67 @@ fun PlayerScreen(
         }
     }
 
-    // Let audio/video continue when the app goes to the background. The
-    // foreground notification is shown only while playback is actually active.
-    val appContext = context.applicationContext
-    val keepAliveIntent = remember(appContext, item.title) {
-        PlayerKeepAliveService.intent(appContext, item.title)
+    // Picture-in-picture: offered only while a video is actually playing and
+    // sized from the real decoded video. The floating window hides the Compose
+    // controls so it shows the picture alone. Audio-only items never float:
+    // they keep playing in the background through the media session instead.
+    val canFloat = PipController.isSupported && item.kind != MediaKind.AUDIO
+    val inPip = PipController.inPip
+    LaunchedEffect(activity, canFloat, isPlaying, videoWidth, videoHeight) {
+        val host = activity ?: return@LaunchedEffect
+        if (videoWidth > 0 && videoHeight > 0) {
+            PipController.setAspect(videoWidth, videoHeight)
+        }
+        PipController.autoEnterEnabled = canFloat && isPlaying
+        if (canFloat) PipController.sync(host) else PipController.clear(host)
     }
-    LaunchedEffect(isPlaying, keepAliveIntent) {
-        if (isPlaying) {
-            ContextCompat.startForegroundService(appContext, keepAliveIntent)
-        } else {
-            appContext.stopService(keepAliveIntent)
+    DisposableEffect(activity) {
+        onDispose {
+            PipController.autoEnterEnabled = false
+            activity?.let { PipController.clear(it) }
         }
     }
-    DisposableEffect(appContext, keepAliveIntent) {
-        onDispose { appContext.stopService(keepAliveIntent) }
-    }
+    LaunchedEffect(inPip) { if (!inPip) controlsVisible = true }
 
+    // The media session owns playback; the screen only asks it to load this
+    // file. The metadata below is exactly what the system notification, lock
+    // screen and Android 13+ media controls display.
     val prefs = remember {
         context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
     }
     val positionKey = remember(item.filePath) { "pos_${item.filePath.hashCode()}" }
 
-    DisposableEffect(player) {
+    LaunchedEffect(controller, uri) {
+        // Re-binding the same file (for example after a configuration change)
+        // must not restart playback: the session already owns it at the right
+        // position, so only a different file is loaded.
+        val current = controller.currentMediaItem?.localConfiguration?.uri
+        if (current == uri) return@LaunchedEffect
+        val metadata = MediaMetadata.Builder()
+            .setTitle(item.title)
+            .setArtist(
+                if (item.kind == MediaKind.AUDIO) {
+                    context.getString(R.string.player_audio)
+                } else {
+                    context.getString(R.string.player_video)
+                }
+            )
+            .apply {
+                item.thumbnailUrl
+                    ?.takeIf { it.startsWith("http") }
+                    ?.let { setArtworkUri(Uri.parse(it)) }
+            }
+            .build()
+        controller.setMediaItem(
+            MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build()
+        )
+        val saved = prefs.getLong(positionKey, 0L)
+        if (saved > 5_000L) controller.seekTo(saved)
+        controller.prepare()
+        controller.playWhenReady = true
+    }
+
+    DisposableEffect(controller) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -274,21 +316,34 @@ fun PlayerScreen(
                 videoHeight = videoSize.height
             }
         }
-        player.addListener(listener)
-        val saved = prefs.getLong(positionKey, 0L)
-        if (saved > 5_000L) player.seekTo(saved)
+        controller.addListener(listener)
         onDispose {
-            runCatching { prefs.edit().putLong(positionKey, player.currentPosition).apply() }
-            player.removeListener(listener)
-            player.release()
+            controller.removeListener(listener)
+            // Leaving the player stops the session player; background/PiP
+            // playback keeps the screen composed, so it is never disposed.
+            runCatching { controller.stop() }
+            runCatching { controller.clearMediaItems() }
         }
     }
 
     LaunchedEffect(player) {
+        var ticks = 0
         while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val duration = player.duration.coerceAtLeast(0L)
+            val buffered = player.bufferedPosition.coerceAtLeast(0L)
+            positionMs = position
+            durationMs = duration
+            bufferedMs = buffered
+            // Keep the UI in sync even if a state change happened before the
+            // listener attached (e.g. re-binding to a session still playing).
+            isPlaying = player.isPlaying
+            ended = player.playbackState == Player.STATE_ENDED
+            // Persist regularly while a real position exists. A zero read
+            // before the item is prepared must never clobber the saved spot.
+            if (++ticks % 2 == 0 && (position > 0L || duration > 0L)) {
+                runCatching { prefs.edit().putLong(positionKey, position).apply() }
+            }
             delay(300)
         }
     }
@@ -377,7 +432,7 @@ fun PlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = controlsVisible && !inPip,
             modifier = Modifier.fillMaxSize(),
             enter = fadeIn(),
             exit = fadeOut(),
@@ -640,6 +695,17 @@ fun PlayerScreen(
                                     contentDescription = stringResource(R.string.player_fullscreen),
                                 )
                             }
+                            if (canFloat) {
+                                TooltipIconButton(
+                                    tooltip = stringResource(R.string.player_pip),
+                                    onClick = { activity?.let { PipController.enter(it) } },
+                                ) {
+                                    Icon(
+                                        Icons.Filled.PictureInPictureAlt,
+                                        contentDescription = stringResource(R.string.player_pip),
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(2.dp))
                     }
@@ -736,10 +802,30 @@ private fun SeekStepButton(
 
 @Composable
 private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
+    val context = LocalContext.current
     val model = remember(item.filePath) {
         if (item.filePath.startsWith("/")) Uri.fromFile(File(item.filePath))
         else Uri.parse(item.filePath)
     }
+    val activity = remember(context) { context.findActivity() }
+    val inPip = PipController.inPip
+
+    // Images float in PiP exactly like videos: the window keeps the real image
+    // aspect ratio (read from the file header, no full decode).
+    LaunchedEffect(activity, model) {
+        val host = activity ?: return@LaunchedEffect
+        val (width, height) = withContext(Dispatchers.IO) { imageSize(context, model) }
+        if (width > 0 && height > 0) PipController.setAspect(width, height)
+        PipController.autoEnterEnabled = true
+        PipController.sync(host)
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            PipController.autoEnterEnabled = false
+            activity?.let { PipController.sync(it) }
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -753,41 +839,74 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
                 contentScale = ContentScale.Fit,
             )
         }
-        Surface(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(12.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-            tonalElevation = 4.dp,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        if (!inPip) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(12.dp),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                tonalElevation = 4.dp,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.close),
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TooltipIconButton(
+                        tooltip = stringResource(R.string.close),
+                        onClick = onBack,
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.close),
+                        )
+                    }
+                    BidiText(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                    )
+                    if (PipController.isSupported) {
+                        TooltipIconButton(
+                            tooltip = stringResource(R.string.player_pip),
+                            onClick = { activity?.let { PipController.enter(it) } },
+                        ) {
+                            Icon(
+                                Icons.Filled.PictureInPictureAlt,
+                                contentDescription = stringResource(R.string.player_pip),
+                            )
+                        }
+                    }
+                    SourceActionsMenu(
+                        sourceUrl = item.sourceUrl,
+                        title = item.title,
+                        filePath = item.filePath,
                     )
                 }
-                BidiText(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                )
-                SourceActionsMenu(
-                    sourceUrl = item.sourceUrl,
-                    title = item.title,
-                    filePath = item.filePath,
-                )
             }
         }
     }
+}
+
+/**
+ * Real pixel size of a local/content image, read from the header only. Used for
+ * the PiP aspect ratio so a portrait photo is not shown in a 16:9 window.
+ */
+private fun imageSize(context: Context, uri: Uri): Pair<Int, Int> {
+    val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching {
+        when (uri.scheme?.lowercase()) {
+            "file" -> android.graphics.BitmapFactory.decodeFile(uri.path, options)
+            else -> context.contentResolver.openInputStream(uri)?.use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream, null, options)
+            }
+        }
+    }
+    return options.outWidth to options.outHeight
 }
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
@@ -1019,6 +1138,33 @@ private fun hdrLabel(format: androidx.media3.common.Format): String? {
             else -> null
         }
     }
+}
+
+/**
+ * Connects to [PlaybackService]'s MediaSession. The returned controller is the
+ * same player the system notification, lock screen, headset buttons and Android
+ * 13+ media controls drive, so the in-app UI and the system surface can never
+ * drift apart.
+ */
+@Composable
+private fun rememberMediaController(context: Context): MediaController? {
+    var controller by remember(context) { mutableStateOf<MediaController?>(null) }
+    DisposableEffect(context) {
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener(
+            { controller = runCatching { future.get() }.getOrNull() },
+            ContextCompat.getMainExecutor(context),
+        )
+        onDispose {
+            // Stop the session player when the player screen itself leaves the
+            // composition (back navigation). Background/PiP keeps the screen
+            // composed, so playback continues there. Position persistence is
+            // owned by the player tick loop, not by disposal order.
+            runCatching { MediaController.releaseFuture(future) }
+        }
+    }
+    return controller
 }
 
 private fun Context.findActivity(): Activity? {
