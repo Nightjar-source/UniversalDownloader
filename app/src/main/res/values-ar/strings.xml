@@ -151,6 +151,7 @@
     <string name="error_file">خطأ في الملف</string>
     <string name="error_low_storage">مساحة التخزين غير كافية</string>
     <string name="error_duplicate">موجود بالفعل في التنزيلات</string>
+    <string name="error_duplicate_format">تم تنزيل %1$s مسبقاً</string>
     <string name="error_oversize">الملف كبير جدًا لهذا الجهاز</string>
     <string name="error_unknown">حدث خطأ ما</string>
     <string name="error_engine">تعذّر على المستخرج قراءة هذا الرابط</string>

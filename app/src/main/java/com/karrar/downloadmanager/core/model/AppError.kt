@@ -12,7 +12,8 @@ sealed interface AppError {
     data object Timeout : AppError
     data object FileError : AppError
     data object LowStorage : AppError
-    data object Duplicate : AppError
+    /** [label] names the format that already exists (e.g. 720p, JPG) when known. */
+    data class Duplicate(val label: String? = null) : AppError
     data object Oversize : AppError
     data object Interrupted : AppError
     data object Unknown : AppError

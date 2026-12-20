@@ -212,7 +212,9 @@ class ShareOverlayActivity : ComponentActivity() {
 
     /** Plain-text resource lookup outside composition, for the Toast only. */
     private fun errorText(error: AppError): String = when (error) {
-        AppError.Duplicate -> getString(R.string.error_duplicate)
+        is AppError.Duplicate -> error.label?.takeIf { it.isNotBlank() }
+            ?.let { getString(R.string.error_duplicate_format, it) }
+            ?: getString(R.string.error_duplicate)
         AppError.Network -> getString(R.string.error_network)
         AppError.UnsupportedScheme -> getString(R.string.error_unsupported_scheme)
         AppError.InvalidHost -> getString(R.string.error_invalid_host)

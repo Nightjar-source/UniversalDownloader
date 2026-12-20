@@ -18,7 +18,9 @@ fun errorLabel(error: AppError?): String = when (error) {
     AppError.Timeout -> stringResource(R.string.error_timeout)
     AppError.FileError -> stringResource(R.string.error_file)
     AppError.LowStorage -> stringResource(R.string.error_low_storage)
-    AppError.Duplicate -> stringResource(R.string.error_duplicate)
+    is AppError.Duplicate -> error.label?.takeIf { it.isNotBlank() }
+        ?.let { stringResource(R.string.error_duplicate_format, it) }
+        ?: stringResource(R.string.error_duplicate)
     AppError.Oversize -> stringResource(R.string.error_oversize)
     AppError.Interrupted -> stringResource(R.string.state_failed)
     AppError.Unknown -> stringResource(R.string.error_unknown)

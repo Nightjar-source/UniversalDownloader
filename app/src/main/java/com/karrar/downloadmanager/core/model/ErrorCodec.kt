@@ -14,7 +14,7 @@ object ErrorCodec {
         AppError.Timeout -> "timeout"
         AppError.FileError -> "file"
         AppError.LowStorage -> "low_storage"
-        AppError.Duplicate -> "duplicate"
+        is AppError.Duplicate -> "duplicate"
         AppError.Oversize -> "oversize"
         AppError.Interrupted -> "interrupted"
         AppError.Unknown -> "unknown"
@@ -35,7 +35,7 @@ object ErrorCodec {
             "timeout" -> AppError.Timeout
             "file" -> AppError.FileError
             "low_storage" -> AppError.LowStorage
-            "duplicate" -> AppError.Duplicate
+            "duplicate" -> AppError.Duplicate()
             "oversize" -> AppError.Oversize
             "interrupted" -> AppError.Interrupted
             "wifi_required" -> AppError.WifiRequired

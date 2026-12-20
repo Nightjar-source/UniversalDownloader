@@ -148,7 +148,10 @@ class DownloadManager(
             if (missingFile) {
                 repository.delete(duplicate.id)
             } else {
-                return Outcome.Failure(AppError.Duplicate)
+                val dupLabel = format.label.substringBefore(" · ").trim().ifBlank {
+                    format.container?.uppercase().orEmpty()
+                }.ifBlank { null }
+                return Outcome.Failure(AppError.Duplicate(dupLabel))
             }
         }
 
@@ -203,7 +206,7 @@ class DownloadManager(
             }
         }
         return if (added.isEmpty()) {
-            Outcome.Failure(lastFailure ?: AppError.Duplicate)
+            Outcome.Failure(lastFailure ?: AppError.Duplicate())
         } else {
             Outcome.Success(added)
         }

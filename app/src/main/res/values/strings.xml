@@ -151,6 +151,7 @@
     <string name="error_file">File error</string>
     <string name="error_low_storage">Not enough free storage</string>
     <string name="error_duplicate">Already in your downloads</string>
+    <string name="error_duplicate_format">%1$s is already downloaded</string>
     <string name="error_oversize">File is too large for this device</string>
     <string name="error_unknown">Something went wrong</string>
     <string name="error_engine">The extractor could not read this link</string>
