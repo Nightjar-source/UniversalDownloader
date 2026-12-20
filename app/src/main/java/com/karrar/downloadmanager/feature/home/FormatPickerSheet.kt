@@ -1,4 +1,4 @@
-﻿package com.karrar.downloadmanager.feature.home
+package com.karrar.downloadmanager.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -866,4 +866,5 @@ private fun OtherFormatsDialog(
         },
     )
 }
+
 

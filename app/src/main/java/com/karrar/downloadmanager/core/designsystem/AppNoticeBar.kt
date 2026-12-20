@@ -1,12 +1,22 @@
-package com.karrar.downloadmanager.core.designsystem
+﻿package com.karrar.downloadmanager.core.designsystem
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,25 +31,30 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Which icon and tint a notice carries. */
 enum class NoticeKind {
@@ -50,14 +65,17 @@ enum class NoticeKind {
     DOWNLOAD,
 }
 
+/** Where the island enters from. */
+enum class NoticePosition { TOP, BOTTOM }
+
+private enum class DismissDir { LEFT, RIGHT, DOWN, UP, AUTO }
+
 /**
- * A floating, pill-shaped notice shown above every surface (including sheets).
- *
- * It has no close button: it disappears on its own after five seconds or when
- * swiped away, so the pill stays a pure status surface and never grows a tap
- * target that competes with the sheet underneath. The width follows the text
- * instead of stretching to the screen, which is what makes it read as a
- * dynamic-island style capsule rather than a banner.
+ * Dynamic-island notice: floats above app content (and above the format sheet
+ * when embedded inside it). It enters with a springy "liquid" drop, hugs the
+ * text width, and is dismissed by dragging it sideways or down - the capsule
+ * flies off the actual screen edge it was heading toward (not fading in place).
+ * It also auto-dismisses after [durationMs].
  */
 @Composable
 fun AppNoticeBar(
@@ -66,129 +84,201 @@ fun AppNoticeBar(
     modifier: Modifier = Modifier,
     kind: NoticeKind = NoticeKind.INFO,
     durationMs: Long = 5_000L,
+    position: NoticePosition = NoticePosition.TOP,
     /**
-     * Renders in place instead of a [Popup]. A Popup always sits under the
+     * Renders in place instead of a [Popup]. A Popup sits under the
      * `ModalBottomSheet` window, so a sheet that needs its own notice passes
-     * `embedded = true` and hosts the pill inside its own layout.
+     * `embedded = true` and hosts the island inside its own layout (overlaying
+     * the sheet content, not inside the scroll list).
      */
     embedded: Boolean = false,
 ) {
     var lastText by remember { mutableStateOf<String?>(null) }
-    var dismissedToEnd by remember { mutableStateOf<Boolean?>(null) }
+    var dismissedTo by remember { mutableStateOf(DismissDir.AUTO) }
     LaunchedEffect(message) {
         if (message != null) {
             lastText = message
-            dismissedToEnd = null
+            dismissedTo = DismissDir.AUTO
             delay(durationMs)
             onDismiss()
         } else {
             delay(420L)
             lastText = null
-            dismissedToEnd = null
+            dismissedTo = DismissDir.AUTO
         }
     }
 
     val visible = message != null
     val shown = (message ?: lastText) ?: return
     val resolvedKind = if (kind == NoticeKind.INFO) inferNoticeKind(shown) else kind
-    val exit = when (dismissedToEnd) {
-        true -> slideOutHorizontally(animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f)) { it * 2 }
-        false -> slideOutHorizontally(animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f)) { -it * 2 }
-        null -> LiquidMotion.noticeExit()
+    val exit = when (dismissedTo) {
+        DismissDir.LEFT -> slideOutHorizontally(animationSpec = spring(dampingRatio = 0.96f, stiffness = 320f)) { -it * 2 } + fadeOut(animationSpec = spring(stiffness = 500f))
+        DismissDir.RIGHT -> slideOutHorizontally(animationSpec = spring(dampingRatio = 0.96f, stiffness = 320f)) { it * 2 } + fadeOut(animationSpec = spring(stiffness = 500f))
+        DismissDir.DOWN -> slideOutVertically(animationSpec = spring(dampingRatio = 0.96f, stiffness = 320f)) { it * 2 } + fadeOut(animationSpec = spring(stiffness = 500f))
+        DismissDir.UP -> slideOutVertically(animationSpec = spring(dampingRatio = 0.96f, stiffness = 320f)) { -it * 2 } + fadeOut(animationSpec = spring(stiffness = 500f))
+        DismissDir.AUTO -> noticeExit(position)
     }
+    val enter = noticeEnter(position)
 
-    if (embedded) {
-        Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = LiquidMotion.noticeEnter(),
-                exit = exit,
-            ) {
-                NoticeSurface(
-                    text = shown,
-                    kind = resolvedKind,
-                    onDismissed = { toEnd ->
-                        dismissedToEnd = toEnd
-                        onDismiss()
-                    },
-                )
-            }
-        }
-        return
-    }
-
-    Popup(
-        alignment = Alignment.TopCenter,
-        properties = PopupProperties(focusable = false),
-    ) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = LiquidMotion.noticeEnter(),
-            exit = exit,
-            modifier = modifier
-                .statusBarsPadding()
-                .padding(top = 72.dp, start = 16.dp, end = 16.dp, bottom = 8.dp),
-        ) {
+    val content: @Composable () -> Unit = {
+        AnimatedVisibility(visible = visible, enter = enter, exit = exit) {
             NoticeSurface(
                 text = shown,
                 kind = resolvedKind,
-                onDismissed = { toEnd ->
-                    dismissedToEnd = toEnd
+                position = position,
+                onDismissed = { dir ->
+                    dismissedTo = dir
                     onDismiss()
                 },
             )
         }
     }
+
+    if (embedded) {
+        Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            content()
+        }
+        return
+    }
+
+    Popup(
+        alignment = if (position == NoticePosition.TOP) Alignment.TopCenter else Alignment.BottomCenter,
+        properties = PopupProperties(focusable = false),
+    ) {
+        Box(
+            modifier = modifier
+                .let {
+                    if (position == NoticePosition.TOP) {
+                        it.statusBarsPadding().padding(top = 72.dp, start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    } else {
+                        it.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 72.dp)
+                    }
+                },
+        ) {
+            content()
+        }
+    }
 }
 
 @Composable
-private fun NoticeSurface(text: String, kind: NoticeKind, onDismissed: (toEnd: Boolean) -> Unit) {
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            val dismissed = value != SwipeToDismissBoxValue.Settled
-            if (dismissed) {
-                onDismissed(value == SwipeToDismissBoxValue.StartToEnd)
+private fun NoticeSurface(
+    text: String,
+    kind: NoticeKind,
+    position: NoticePosition,
+    onDismissed: (DismissDir) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val offsetX = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    val threshold = with(density) { 72.dp.toPx() }
+    val edge = with(density) { 900.dp.toPx() }
+
+    Surface(
+        modifier = Modifier
+            .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = {
+                        val x = offsetX.value
+                        val y = offsetY.value
+                        val dir = when {
+                            abs(x) > abs(y) && x > threshold -> DismissDir.RIGHT
+                            abs(x) > abs(y) && x < -threshold -> DismissDir.LEFT
+                            y > threshold -> DismissDir.DOWN
+                            y < -threshold && position == NoticePosition.BOTTOM -> DismissDir.UP
+                            else -> null
+                        }
+                        if (dir != null) {
+                            scope.launch {
+                                when (dir) {
+                                    DismissDir.RIGHT -> offsetX.animateTo(edge, spring(stiffness = 420f))
+                                    DismissDir.LEFT -> offsetX.animateTo(-edge, spring(stiffness = 420f))
+                                    DismissDir.DOWN -> offsetY.animateTo(edge, spring(stiffness = 420f))
+                                    DismissDir.UP -> offsetY.animateTo(-edge, spring(stiffness = 420f))
+                                    DismissDir.AUTO -> Unit
+                                }
+                                onDismissed(dir)
+                            }
+                        } else {
+                            scope.launch {
+                                launch { offsetX.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 520f)) }
+                                launch { offsetY.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 520f)) }
+                            }
+                        }
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        scope.launch {
+                            offsetX.snapTo(offsetX.value + dragAmount.x)
+                            // allow downward drag naturally; slight upward resistance for top notices
+                            val nextY = offsetY.value + dragAmount.y
+                            val limited = if (position == NoticePosition.TOP) nextY.coerceAtLeast(-24f) else nextY
+                            offsetY.snapTo(limited)
+                        }
+                    },
+                )
             }
-            dismissed
-        },
-    )
-    SwipeToDismissBox(
-        state = dismissState,
-        backgroundContent = {},
-        enableDismissFromStartToEnd = true,
-        enableDismissFromEndToStart = true,
+            .widthIn(min = 160.dp, max = 520.dp)
+            .graphicsLayer {
+                // Subtle 3D depth: slight scale response to drag.
+                val drag = (abs(offsetX.value) + abs(offsetY.value)) / (edge / 2f)
+                val s = (1f - (drag * 0.03f)).coerceIn(0.96f, 1f)
+                scaleX = s
+                scaleY = s
+            },
+        shape = RoundedCornerShape(50),
+        color = kind.containerColor(),
+        contentColor = kind.contentColor(),
+        shadowElevation = 22.dp,
+        tonalElevation = 10.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            kind.tint().copy(alpha = 0.28f),
+        ),
     ) {
-        Surface(
-            // Adaptive capsule: hugs short text, caps long text, never a full
-            // width banner.
-            modifier = Modifier.widthIn(min = 160.dp, max = 520.dp),
-            shape = RoundedCornerShape(50),
-            color = kind.containerColor(),
-            contentColor = kind.contentColor(),
-            shadowElevation = 18.dp,
-            tonalElevation = 8.dp,
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 18.dp, top = 11.dp, bottom = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = kind.icon(),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = kind.tint(),
-                )
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium.centered(),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 360.dp),
-                )
-            }
+            Icon(
+                imageVector = kind.icon(),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = kind.tint(),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium.centered(),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 360.dp),
+            )
         }
     }
+}
+
+private fun noticeEnter(position: NoticePosition): androidx.compose.animation.EnterTransition {
+    val vertical = if (position == NoticePosition.TOP) {
+        slideInVertically(animationSpec = spring(dampingRatio = 0.78f, stiffness = 320f)) { -it }
+    } else {
+        slideInVertically(animationSpec = spring(dampingRatio = 0.78f, stiffness = 320f)) { it }
+    }
+    return fadeIn(animationSpec = spring(stiffness = 360f)) +
+        vertical +
+        scaleIn(animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f), initialScale = 0.88f)
+}
+
+private fun noticeExit(position: NoticePosition): androidx.compose.animation.ExitTransition {
+    val vertical = if (position == NoticePosition.TOP) {
+        slideOutVertically(animationSpec = spring(dampingRatio = 0.96f, stiffness = 420f)) { -it / 2 }
+    } else {
+        slideOutVertically(animationSpec = spring(dampingRatio = 0.96f, stiffness = 420f)) { it / 2 }
+    }
+    return fadeOut(animationSpec = spring(stiffness = 600f)) +
+        vertical +
+        scaleOut(animationSpec = spring(dampingRatio = 0.96f, stiffness = 420f), targetScale = 0.94f)
 }
 
 private fun NoticeKind.icon(): ImageVector = when (this) {
@@ -202,17 +292,17 @@ private fun NoticeKind.icon(): ImageVector = when (this) {
 @Composable
 private fun NoticeKind.tint(): Color = when (this) {
     NoticeKind.INFO -> MaterialTheme.colorScheme.primary
-    NoticeKind.SUCCESS -> Color(0xFF2E9B5F)
-    NoticeKind.ERROR -> Color(0xFFD64545)
-    NoticeKind.WARNING -> Color(0xFFE39A2D)
+    NoticeKind.SUCCESS -> Color(0xFF4ADE80)
+    NoticeKind.ERROR -> Color(0xFFFF5449)
+    NoticeKind.WARNING -> Color(0xFFFFB454)
     NoticeKind.DOWNLOAD -> MaterialTheme.colorScheme.primary
 }
 
 @Composable
 private fun NoticeKind.containerColor(): Color = when (this) {
     NoticeKind.INFO -> MaterialTheme.colorScheme.surfaceContainerHigh
-    NoticeKind.SUCCESS -> Color(0xFF1F3A2A)
-    NoticeKind.ERROR -> Color(0xFF3D1F22)
+    NoticeKind.SUCCESS -> Color(0xFF1B3A2A)
+    NoticeKind.ERROR -> Color(0xFF4A1C1F)
     NoticeKind.WARNING -> Color(0xFF3A2E16)
     NoticeKind.DOWNLOAD -> MaterialTheme.colorScheme.surfaceContainerHigh
 }
@@ -221,7 +311,7 @@ private fun NoticeKind.containerColor(): Color = when (this) {
 private fun NoticeKind.contentColor(): Color = when (this) {
     NoticeKind.INFO -> MaterialTheme.colorScheme.onSurface
     NoticeKind.SUCCESS -> Color(0xFFEAF7EF)
-    NoticeKind.ERROR -> Color(0xFFFBEAEA)
+    NoticeKind.ERROR -> Color(0xFFFDEAEA)
     NoticeKind.WARNING -> Color(0xFFFFF6DF)
     NoticeKind.DOWNLOAD -> MaterialTheme.colorScheme.onSurface
 }
