@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
@@ -48,10 +49,14 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -220,7 +225,7 @@ fun FormatPickerSheet(
                 }
                 if (grouped.images.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = { showImageSlideshow = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -352,7 +357,7 @@ fun FormatPickerSheet(
             if (grouped.others.isNotEmpty()) {
                 item {
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    TextButton(
+                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = { showOther = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -388,6 +393,7 @@ fun FormatPickerSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.section(
     titleRes: Int,
     icon: ImageVector,
@@ -493,7 +499,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedButton(
+                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                                 onClick = { onDownloadSelected(selected) },
                                 enabled = selected.isNotEmpty(),
                                 modifier = Modifier.weight(1f),
@@ -505,7 +511,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                                 )
                             }
                             if (onDownloadAll != null) {
-                                TextButton(onClick = { onDownloadAll(formats) }) {
+                                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onDownloadAll(formats) }) {
                                     Text(if (isArabic) "تنزيل الكل" else "Download all")
                                 }
                             }
@@ -513,7 +519,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                     } else if (onDownloadAll != null && formats.size > 1) {
                         val isArabic = androidx.compose.ui.platform.LocalConfiguration.current.locales
                             .let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
-                        TextButton(onClick = { onDownloadAll(formats) }, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onDownloadAll(formats) }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (isArabic) "تنزيل الكل (${formats.size})" else "Download all (${formats.size})")
                         }
                     }
@@ -524,15 +530,24 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (selectable) {
-                                FilledTonalIconToggleButton(
-                                    checked = isSelected,
-                                    onCheckedChange = { onToggleSelect(format) },
-                                    shapes = IconButtonDefaults.toggleableShapes(),
+                                val selectLabel = stringResource(R.string.format_select_item)
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                    tooltip = {
+                                        PlainTooltip(shape = CircleShape) { Text(selectLabel) }
+                                    },
+                                    state = rememberTooltipState(),
                                 ) {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                                        contentDescription = null,
-                                    )
+                                    FilledTonalIconToggleButton(
+                                        checked = isSelected,
+                                        onCheckedChange = { onToggleSelect(format) },
+                                        shapes = IconButtonDefaults.toggleableShapes(),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                            contentDescription = selectLabel,
+                                        )
+                                    }
                                 }
                             }
                             Box(Modifier.weight(1f)) {
@@ -781,14 +796,14 @@ private fun ImageSlideshowDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDownloadAllImages) {
+            Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDownloadAllImages) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.download_all_images), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) {
                 Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
             }
@@ -846,7 +861,7 @@ private fun OtherFormatsDialog(
                                 )
                             }
                         }
-                        TextButton(
+                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                             onClick = { onDownload(format) },
                         ) {
                             Icon(
@@ -861,7 +876,7 @@ private fun OtherFormatsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) {
                 Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
             }

@@ -58,6 +58,8 @@
     <string name="resume">استئناف</string>
     <string name="delete">حذف</string>
     <string name="play">تشغيل</string>
+    <string name="replay">إعادة التشغيل</string>
+    <string name="format_select_item">تحديد الصيغة</string>
     <string name="share">مشاركة</string>
 
     <string name="downloads_title">التنزيلات</string>

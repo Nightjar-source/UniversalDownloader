@@ -425,7 +425,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     Spacer(Modifier.height(16.dp))
                     // Deleting the links alone keeps every session signed in, so
                     // it is a separate choice instead of a side effect of "all".
-                    androidx.compose.material3.FilledTonalButton(
+                    androidx.compose.material3.FilledTonalButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = {
                             viewModel.clearBrowserHistoryOnly()
                             showClearBrowserConfirm = false
@@ -458,7 +458,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 ) { Text(stringResource(R.string.clear_browser_data_confirm)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showClearBrowserConfirm = false }) {
+                androidx.compose.material3.TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { showClearBrowserConfirm = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.download
+﻿package com.karrar.downloadmanager.feature.download
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -47,8 +47,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -79,6 +77,7 @@ import com.karrar.downloadmanager.core.designsystem.FetchingPill
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
+import com.karrar.downloadmanager.core.designsystem.TooltipIconButton
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.formatEta
@@ -265,7 +264,7 @@ fun DownloadsScreen(
                 )
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(
+                androidx.compose.material3.TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                     onClick = {
                         pendingAction = null
                         when (action) {
@@ -282,7 +281,7 @@ fun DownloadsScreen(
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingAction = null }) {
+                androidx.compose.material3.TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { pendingAction = null }) {
                     Text(stringResource(R.string.keep_download))
                 }
             },
@@ -446,33 +445,33 @@ private fun DownloadRow(
                 ) {
                     when (state) {
                         DownloadState.DOWNLOADING, DownloadState.RESOLVING -> {
-                            OutlinedButton(
+                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                                 onClick = { viewModel.pause(item.id) },
                             ) {
                                 ActionLabel(Icons.Filled.Pause, stringResource(R.string.pause))
                             }
-                            OutlinedButton(onClick = onCancel) {
+                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onCancel) {
                                 ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
                             }
                         }
                         DownloadState.QUEUED, DownloadState.MERGING -> {
-                            OutlinedButton(onClick = onCancel) {
+                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onCancel) {
                                 ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
                             }
                         }
                         DownloadState.PAUSED -> {
-                            Button(onClick = { viewModel.resume(item.id) }) {
+                            Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.resume(item.id) }) {
                                 ActionLabel(Icons.Filled.PlayArrow, stringResource(R.string.resume))
                             }
-                            OutlinedButton(onClick = onCancel) {
+                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onCancel) {
                                 ActionLabel(Icons.Filled.Close, stringResource(R.string.cancel_download))
                             }
                         }
                         DownloadState.FAILED, DownloadState.CANCELLED -> {
-                            Button(onClick = { viewModel.retry(item.id) }) {
+                            Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.retry(item.id) }) {
                                 ActionLabel(Icons.Filled.Replay, stringResource(R.string.retry))
                             }
-                            OutlinedButton(onClick = onRemove) {
+                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onRemove) {
                                 ActionLabel(Icons.Filled.Delete, stringResource(R.string.delete_download))
                             }
                         }
@@ -507,7 +506,10 @@ private fun DownloadActionsMenu(
     }
 
     Box {
-        IconButton(onClick = { expanded = true }) {
+        TooltipIconButton(
+            tooltip = stringResource(R.string.download_actions),
+            onClick = { expanded = true },
+        ) {
             Icon(
                 Icons.Filled.MoreVert,
                 contentDescription = stringResource(R.string.download_actions),
@@ -676,7 +678,7 @@ private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
+            androidx.compose.material3.TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
         },
     )
 }

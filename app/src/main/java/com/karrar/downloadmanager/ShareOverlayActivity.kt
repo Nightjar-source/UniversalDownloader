@@ -333,7 +333,7 @@ private fun ShareOverlayCard(
                         }
                         if (phase == SharePhase.FAILED || phase == SharePhase.NO_LINK) {
                             Spacer(Modifier.height(4.dp))
-                            TextButton(
+                            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                                 onClick = onClose,
                                 modifier = Modifier.align(Alignment.End),
                             ) {

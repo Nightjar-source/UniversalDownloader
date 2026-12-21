@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager
+﻿package com.karrar.downloadmanager
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -45,7 +45,6 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -488,20 +487,20 @@ private fun DownloadCompleteDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(20.dp))
-                androidx.compose.material3.Button(
+                androidx.compose.material3.Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                     onClick = onViewLibrary,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.download_complete_open_library))
                 }
                 Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.FilledTonalButton(
+                androidx.compose.material3.FilledTonalButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                     onClick = onViewDownloads,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.download_complete_view_downloads))
                 }
-                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                androidx.compose.material3.TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) {
                     Text(stringResource(R.string.not_now))
                 }
             }
@@ -676,7 +675,10 @@ private fun WideRailNavigator(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
-                IconButton(onClick = { scope.launch { railState.toggle() } }) {
+                com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
+                    tooltip = stringResource(R.string.nav_menu),
+                    onClick = { scope.launch { railState.toggle() } },
+                ) {
                     Icon(
                         Icons.Filled.Menu,
                         contentDescription = stringResource(R.string.nav_menu),

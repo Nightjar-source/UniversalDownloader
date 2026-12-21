@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.player
+﻿package com.karrar.downloadmanager.feature.player
 
 import android.app.Activity
 import android.content.ComponentName
@@ -56,11 +56,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -144,7 +142,11 @@ fun PlayerScreen(
 ) {
     if (item == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            FilledIconButton(onClick = onBack) {
+            TooltipIconButton(
+                tooltip = stringResource(R.string.close),
+                onClick = onBack,
+                colors = IconButtonDefaults.filledIconButtonColors(),
+            ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.close),
@@ -505,7 +507,14 @@ fun PlayerScreen(
                         },
                     )
 
-                    FilledIconButton(
+                    TooltipIconButton(
+                        tooltip = stringResource(
+                            when {
+                                ended -> R.string.replay
+                                isPlaying -> R.string.pause
+                                else -> R.string.play
+                            }
+                        ),
                         onClick = {
                             when {
                                 ended -> {
@@ -519,7 +528,7 @@ fun PlayerScreen(
                             controlsVisible = true
                         },
                         modifier = Modifier.size(80.dp),
-                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledIconButtonColors(),
                     ) {
                         Icon(
                             imageVector = when {
@@ -596,7 +605,10 @@ fun PlayerScreen(
                                 enabled = durationMs > 0L,
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(
+                            TooltipIconButton(
+                                tooltip = stringResource(
+                                    if (isPlaying) R.string.pause else R.string.resume,
+                                ),
                                 onClick = {
                                     when {
                                         ended -> {
@@ -732,7 +744,7 @@ fun PlayerScreen(
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Button(
+                    Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = {
                             playerError = null
                             player.prepare()
@@ -786,7 +798,8 @@ private fun SeekStepButton(
             longPressed = false
         }
     }
-    IconButton(
+    TooltipIconButton(
+        tooltip = description,
         onClick = { if (!longPressed) onStep(stepMs) },
         interactionSource = interaction,
         modifier = Modifier.size(52.dp),
@@ -993,7 +1006,7 @@ private fun PlayerTrackDialog(
                         supportedIndices.forEach { index ->
                             val selected = group.isTrackSelected(index)
                             val trackFormat = group.getTrackFormat(index)
-                            TextButton(onClick = {
+                            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = {
                                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                     .setTrackTypeDisabled(group.type, false)
                                     .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(index)))
@@ -1022,7 +1035,7 @@ private fun PlayerTrackDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) {
                 Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
             }
         },

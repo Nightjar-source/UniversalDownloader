@@ -36,7 +36,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -145,7 +144,10 @@ fun HistoryScreen(
             title = stringResource(R.string.browser_history),
             subtitle = stringResource(R.string.history_entries_count, entries.size),
             navigationIcon = {
-                IconButton(onClick = onBack) {
+                com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
+                    tooltip = stringResource(R.string.close),
+                    onClick = onBack,
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.close),
@@ -180,7 +182,7 @@ fun HistoryScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { detailsEntry = null }) {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { detailsEntry = null }) {
                     Text(stringResource(R.string.close))
                 }
             },
@@ -278,11 +280,19 @@ private fun HistoryCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Row {
-                    IconButton(onClick = onOpen, modifier = Modifier.size(36.dp)) {
+                    com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
+                        tooltip = stringResource(R.string.open_source_link),
+                        onClick = onOpen,
+                        modifier = Modifier.size(36.dp),
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.open_source_link), modifier = Modifier.size(18.dp))
                     }
                     Box {
-                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
+                        com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
+                            tooltip = stringResource(R.string.download_actions),
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.download_actions), modifier = Modifier.size(18.dp))
                         }
                         ExpressiveMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

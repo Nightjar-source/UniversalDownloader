@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.browser
+﻿package com.karrar.downloadmanager.feature.browser
 
 import android.content.Context
 import android.content.Intent
@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -407,7 +406,10 @@ fun BrowserScreen(
             subtitle = currentUrl,
             pill = true,
             navigationIcon = {
-                IconButton(onClick = onBack) {
+                com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
+                    tooltip = stringResource(R.string.close),
+                    onClick = onBack,
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.close),

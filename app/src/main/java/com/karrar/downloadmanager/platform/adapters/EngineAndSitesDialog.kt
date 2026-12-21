@@ -110,7 +110,7 @@ fun EngineAndSitesDialog(
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(
+                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                             onClick = { clipboard.setText(AnnotatedString(initError)) },
     
                         ) {
@@ -144,7 +144,7 @@ fun EngineAndSitesDialog(
                 // Stacked full-width actions: two Arabic labels side by side used
                 // to squeeze into unreadable stumps inside a dialog.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             if (engine == null) {
@@ -175,7 +175,7 @@ fun EngineAndSitesDialog(
                             softWrap = false,
                         )
                     }
-                    OutlinedButton(
+                    OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { confirmUpdate = true },
                         enabled = !updating,
@@ -288,7 +288,7 @@ fun EngineAndSitesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onDismiss) {
                 Icon(
                     Icons.Filled.Close,
                     contentDescription = null,
@@ -317,7 +317,7 @@ fun EngineAndSitesDialog(
                 )
             },
             confirmButton = {
-                TextButton(
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                     onClick = {
                         confirmUpdate = false
                         if (engine == null) return@TextButton
@@ -355,7 +355,7 @@ fun EngineAndSitesDialog(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmUpdate = false }) {
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { confirmUpdate = false }) {
                     Icon(
                         Icons.Filled.Close,
                         contentDescription = null,

@@ -177,12 +177,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Row {
-                    TextButton(onClick = { viewModel.clearSelection() }) {
+                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.clearSelection() }) {
                         Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.cancel))
                     }
-                    Button(
+                    Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
                     ) {
                         Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -388,7 +388,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(
+                    Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = applyDeleteFromApp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -396,7 +396,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.library_delete_from_app))
                     }
-                    Button(
+                    Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = applyDeleteFromPhone,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(

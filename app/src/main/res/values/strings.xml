@@ -58,6 +58,8 @@
     <string name="resume">Resume</string>
     <string name="delete">Delete</string>
     <string name="play">Play</string>
+    <string name="replay">Replay</string>
+    <string name="format_select_item">Select format</string>
     <string name="share">Share</string>
 
     <string name="downloads_title">Downloads</string>

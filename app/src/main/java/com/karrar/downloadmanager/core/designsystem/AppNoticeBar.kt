@@ -270,7 +270,7 @@ private fun NoticeSurface(
             )
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.width(2.dp))
-                TextButton(
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                     onClick = onAction,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     modifier = Modifier.heightIn(min = 30.dp),

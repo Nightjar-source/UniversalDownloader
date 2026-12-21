@@ -39,7 +39,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -165,13 +164,13 @@ fun HomeScreen(
                     shape = MaterialTheme.shapes.large,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = { viewModel.onInput(clipboard.getText()?.text ?: "") },
                     ) {
                         ButtonGlyph(Icons.Filled.ContentPaste)
                         Text(stringResource(R.string.home_paste), maxLines = 1, softWrap = false)
                     }
-                    OutlinedButton(
+                    OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = viewModel::clearInput,
                         enabled = input.isNotEmpty(),
                     ) {
@@ -187,7 +186,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Button(
+                    Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                         onClick = {
                             onRequestNotifications()
                             viewModel.analyze()
@@ -206,7 +205,8 @@ fun HomeScreen(
                             )
                         }
                     }
-                    FilledTonalIconButton(
+                    com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
+                        tooltip = stringResource(R.string.home_open_browser),
                         onClick = {
                             val url = input.trim()
                             if (url.startsWith("http://") || url.startsWith("https://")) {
@@ -217,7 +217,7 @@ fun HomeScreen(
                             it.startsWith("http://") || it.startsWith("https://")
                         },
                         modifier = Modifier.size(56.dp),
-                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(),
                     ) {
                         Icon(
                             Icons.Filled.OpenInBrowser,
@@ -245,7 +245,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f).padding(16.dp),
                             )
                             if (input.trim().startsWith("http://") || input.trim().startsWith("https://")) {
-                                TextButton(onClick = { onOpenBrowser(input.trim()) }) {
+                                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onOpenBrowser(input.trim()) }) {
                                     ButtonGlyph(Icons.Filled.OpenInBrowser)
                                     Text(
                                         text = stringResource(R.string.home_open_browser),
@@ -254,7 +254,7 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            TextButton(
+                            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                                 onClick = {
                                     clipboard.setText(
                                         androidx.compose.ui.text.AnnotatedString(message)
@@ -428,7 +428,7 @@ fun HomeScreen(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onOpenHistory) {
+                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = onOpenHistory) {
                             Text(stringResource(R.string.history_show_all))
                         }
                     }
@@ -518,7 +518,7 @@ fun HomeScreen(
 
             item {
                 Text(stringResource(R.string.home_supported_hint), style = MaterialTheme.typography.bodySmall)
-                TextButton(
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                     onClick = onShowPlatforms,
                 ) {
                     ButtonGlyph(Icons.Filled.Language)
