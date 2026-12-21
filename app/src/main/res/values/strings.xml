@@ -147,6 +147,9 @@
     <string name="error_platform_unavailable">No extractor could handle this link.</string>
     <string name="error_direct_only">This build accepts direct media URLs and public metadata endpoints only.</string>
     <string name="error_http">Server error (%1$d)</string>
+    <string name="error_http_login_hint">Server rejected the request (%1$d) — the site may require signing in. Open it in the browser and log in.</string>
+    <string name="download_login_required_notice">The source rejected the download. It may require login — open in browser, sign in, then retry.</string>
+    <string name="notice_open_browser">Open browser</string>
     <string name="error_timeout">The request timed out</string>
     <string name="error_file">File error</string>
     <string name="error_low_storage">Not enough free storage</string>

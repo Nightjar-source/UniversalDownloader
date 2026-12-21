@@ -84,6 +84,7 @@ import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.LayoutPane
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.NavigationMode
+import com.karrar.downloadmanager.core.designsystem.NoticeKind
 import com.karrar.downloadmanager.core.designsystem.OfflineBanner
 import com.karrar.downloadmanager.core.designsystem.capsContentWidth
 import com.karrar.downloadmanager.core.designsystem.centered
@@ -319,18 +320,32 @@ fun AppRoot(
             // between online/offline is announced the moment it happens, and a
             // share or analyze that starts while already offline publishes the
             // same notice through ConnectionNotices.
-            val failureToken by com.karrar.downloadmanager.core.network.DownloadFailures.inbox
+            val failureNotice by com.karrar.downloadmanager.core.network.DownloadFailures.inbox
                 .collectAsState()
             val connectionEvent by com.karrar.downloadmanager.core.network.ConnectionNotices.events
                 .collectAsState()
             val failureText = stringResource(R.string.download_failed_notice)
+            val loginRequiredText = stringResource(R.string.download_login_required_notice)
+            val openBrowserLabel = stringResource(R.string.notice_open_browser)
             val offlineText = stringResource(R.string.network_offline_notice)
             val onlineText = stringResource(R.string.network_online_notice)
             var appNotice by rememberSaveable { mutableStateOf<String?>(null) }
+            var appNoticeActionUrl by rememberSaveable { mutableStateOf<String?>(null) }
+            var appNoticeKind by remember { mutableStateOf(NoticeKind.INFO) }
             var lastOnline by rememberSaveable { mutableStateOf<Boolean?>(null) }
 
-            LaunchedEffect(failureToken) {
-                if (failureToken > 0L) appNotice = failureText
+            LaunchedEffect(failureNotice?.id) {
+                val notice = failureNotice ?: return@LaunchedEffect
+                appNotice = if (notice.loginRequired) loginRequiredText else failureText
+                appNoticeActionUrl = if (notice.loginRequired) {
+                    notice.sourceUrl?.takeIf {
+                        it.startsWith("http://", ignoreCase = true) ||
+                            it.startsWith("https://", ignoreCase = true)
+                    }
+                } else {
+                    null
+                }
+                appNoticeKind = NoticeKind.ERROR
             }
 
             LaunchedEffect(network.online, offlineText, onlineText) {
@@ -341,6 +356,8 @@ fun AppRoot(
                 // banner, so only changes raise a toast.
                 if (previous != null && previous != network.online) {
                     appNotice = if (network.online) onlineText else offlineText
+                    appNoticeActionUrl = null
+                    appNoticeKind = NoticeKind.INFO
                 }
             }
 
@@ -352,6 +369,8 @@ fun AppRoot(
                     } else {
                         onlineText
                     }
+                appNoticeActionUrl = null
+                appNoticeKind = NoticeKind.INFO
                 com.karrar.downloadmanager.core.network.ConnectionNotices.consume()
             }
 
@@ -359,8 +378,22 @@ fun AppRoot(
                 message = appNotice,
                 onDismiss = {
                     appNotice = null
+                    appNoticeActionUrl = null
+                    appNoticeKind = NoticeKind.INFO
                     com.karrar.downloadmanager.core.network.DownloadFailures.consume()
                     com.karrar.downloadmanager.core.network.ConnectionNotices.consume()
+                },
+                kind = appNoticeKind,
+                durationMs = if (appNoticeActionUrl != null) 9_000L else 5_000L,
+                actionLabel = if (appNoticeActionUrl != null) openBrowserLabel else null,
+                onAction = {
+                    appNoticeActionUrl?.let { url ->
+                        appNotice = null
+                        appNoticeActionUrl = null
+                        appNoticeKind = NoticeKind.INFO
+                        com.karrar.downloadmanager.core.network.DownloadFailures.consume()
+                        container.mainViewModel.openBrowser(url)
+                    }
                 },
             )
 

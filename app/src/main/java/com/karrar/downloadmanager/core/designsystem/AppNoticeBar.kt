@@ -13,13 +13,17 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,10 +32,12 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,6 +98,9 @@ fun AppNoticeBar(
      * the sheet content, not inside the scroll list).
      */
     embedded: Boolean = false,
+    /** Optional inline action (for example "Open browser" on a login-gated failure). */
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     var lastText by remember { mutableStateOf<String?>(null) }
     var dismissedTo by remember { mutableStateOf(DismissDir.AUTO) }
@@ -126,6 +135,8 @@ fun AppNoticeBar(
                 text = shown,
                 kind = resolvedKind,
                 position = position,
+                actionLabel = actionLabel,
+                onAction = onAction,
                 onDismissed = { dir ->
                     dismissedTo = dir
                     onDismiss()
@@ -165,6 +176,8 @@ private fun NoticeSurface(
     text: String,
     kind: NoticeKind,
     position: NoticePosition,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
     onDismissed: (DismissDir) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -255,6 +268,22 @@ private fun NoticeSurface(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 360.dp),
             )
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.width(2.dp))
+                TextButton(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 30.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = kind.tint()),
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
     }
 }

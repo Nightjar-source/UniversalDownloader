@@ -2,6 +2,7 @@ package com.karrar.downloadmanager
 
 import com.karrar.downloadmanager.core.network.CorsRelay
 import com.karrar.downloadmanager.core.network.CorsRelays
+import com.karrar.downloadmanager.core.model.mayRequireLogin
 import com.karrar.downloadmanager.core.network.DownloadFailures
 import com.karrar.downloadmanager.core.network.ProxyCountries
 import com.karrar.downloadmanager.core.network.ProxyDirectory
@@ -9,6 +10,8 @@ import com.karrar.downloadmanager.core.network.ProxyEndpoint
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -172,18 +175,59 @@ class ProxyLayerTest {
     }
 
     @Test
-    fun `a failed download publishes one throttled notice token`() {
+    fun `a failed download publishes one throttled notice`() {
         DownloadFailures.consume()
 
-        DownloadFailures.publish()
+        DownloadFailures.publish(sourceUrl = "https://site.example/a", loginRequired = false)
         val first = DownloadFailures.inbox.value
-        assertTrue(first > 0L)
+        assertNotNull(first)
+        assertEquals("https://site.example/a", first?.sourceUrl)
+        assertEquals(false, first?.loginRequired)
 
         // A burst of failures in the same batch must not stack notice bars.
-        DownloadFailures.publish()
+        DownloadFailures.publish(sourceUrl = "https://site.example/b", loginRequired = false)
         assertEquals(first, DownloadFailures.inbox.value)
 
         DownloadFailures.consume()
-        assertEquals(0L, DownloadFailures.inbox.value)
+        assertNull(DownloadFailures.inbox.value)
+    }
+
+    @Test
+    fun `a login blocked failure in the same burst upgrades the pending notice`() {
+        DownloadFailures.consume()
+        DownloadFailures.publish(sourceUrl = "https://site.example/a", loginRequired = false)
+        val generic = DownloadFailures.inbox.value
+        assertNotNull(generic)
+
+        DownloadFailures.publish(sourceUrl = "https://site.example/b", loginRequired = true)
+        val upgraded = DownloadFailures.inbox.value
+        assertNotNull(upgraded)
+        assertTrue(upgraded!!.id != generic!!.id)
+        assertTrue(upgraded.loginRequired)
+        assertEquals("https://site.example/b", upgraded.sourceUrl)
+
+        DownloadFailures.consume()
+        assertNull(DownloadFailures.inbox.value)
+    }
+
+    @Test
+    fun `auth and sign in failures are marked as login hints`() {
+        assertTrue(com.karrar.downloadmanager.core.model.AppError.Http(401).mayRequireLogin())
+        assertTrue(com.karrar.downloadmanager.core.model.AppError.Http(403).mayRequireLogin())
+        assertFalse(com.karrar.downloadmanager.core.model.AppError.Http(404).mayRequireLogin())
+        assertFalse(com.karrar.downloadmanager.core.model.AppError.Network.mayRequireLogin())
+        assertTrue(
+            com.karrar.downloadmanager.core.model.AppError.Engine(
+                "The server returned a web page instead of the media file. Sign-in, region or bot protection blocked it."
+            ).mayRequireLogin()
+        )
+        assertTrue(
+            com.karrar.downloadmanager.core.model.AppError.Engine(
+                "أعاد الخادم صفحة ويب بدل ملف الوسائط. منعه تسجيل الدخول أو حماية المنطقة أو البوتات."
+            ).mayRequireLogin()
+        )
+        assertFalse(
+            com.karrar.downloadmanager.core.model.AppError.Engine("unsupported url").mayRequireLogin()
+        )
     }
 }

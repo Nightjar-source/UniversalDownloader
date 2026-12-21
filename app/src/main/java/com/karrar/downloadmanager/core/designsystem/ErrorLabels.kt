@@ -14,7 +14,11 @@ fun errorLabel(error: AppError?): String = when (error) {
     AppError.BlockedHost -> stringResource(R.string.error_blocked_host)
     AppError.PlatformUnavailable -> stringResource(R.string.error_platform_unavailable)
     AppError.DirectOnly -> stringResource(R.string.error_direct_only)
-    is AppError.Http -> stringResource(R.string.error_http, error.code)
+    is AppError.Http -> if (error.code == 401 || error.code == 403) {
+        stringResource(R.string.error_http_login_hint, error.code)
+    } else {
+        stringResource(R.string.error_http, error.code)
+    }
     AppError.Timeout -> stringResource(R.string.error_timeout)
     AppError.FileError -> stringResource(R.string.error_file)
     AppError.LowStorage -> stringResource(R.string.error_low_storage)

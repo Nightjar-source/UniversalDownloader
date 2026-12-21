@@ -22,6 +22,7 @@ import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.MediaKind
 import com.karrar.downloadmanager.core.model.MediaText
+import com.karrar.downloadmanager.core.model.mayRequireLogin
 import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.network.NetworkMonitor
@@ -1078,9 +1079,12 @@ class DownloadManager(
             )
         )
         DownloadService.notifyFailed(context, item.id, item.title, null)
-        // The in-app notice bar ("download failed") is driven by this token; the
-        // system notification alone is easy to miss while the app is foreground.
-        com.karrar.downloadmanager.core.network.DownloadFailures.publish()
+        // The in-app notice bar is driven by this inbox; the system
+        // notification alone is easy to miss while the app is foreground.
+        com.karrar.downloadmanager.core.network.DownloadFailures.publish(
+            sourceUrl = item.sourceUrl,
+            loginRequired = error.mayRequireLogin(),
+        )
     }
 
     fun tempFile(id: Long): File = File(destDir(), ".$id.part")

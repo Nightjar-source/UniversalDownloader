@@ -196,23 +196,44 @@ object ProxyCountries {
  * rounded notice bar instead of a system toast. Throttled: a batch of failed
  * items must not stack several bars on top of each other.
  */
+/** A failed download the UI can turn into an actionable notice. */
+data class FailedDownloadNotice(
+    val id: Long,
+    val sourceUrl: String? = null,
+    val loginRequired: Boolean = false,
+)
+
 object DownloadFailures {
-    private val _inbox = MutableStateFlow(0L)
-    val inbox: StateFlow<Long> = _inbox.asStateFlow()
+    private val _inbox = MutableStateFlow<FailedDownloadNotice?>(null)
+    val inbox: StateFlow<FailedDownloadNotice?> = _inbox.asStateFlow()
 
     @Volatile
     private var lastAt = 0L
 
     // Not named `notify`: that clashes with java.lang.Object.notify() at the
     // JVM level (accidental override) and fails compilation.
-    fun publish() {
+    fun publish(sourceUrl: String? = null, loginRequired: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (now - lastAt < 2_500L) return
+        if (now - lastAt < 2_500L) {
+            // A login-blocked failure in the same burst is more useful than the
+            // generic one; upgrade the pending notice so its action appears.
+            val current = _inbox.value
+            if (loginRequired && current != null && !current.loginRequired) {
+                _inbox.value = FailedDownloadNotice(
+                    id = now,
+                    sourceUrl = sourceUrl ?: current.sourceUrl,
+                    loginRequired = true,
+                )
+            }
+            return
+        }
         lastAt = now
-        _inbox.value = now
+        _inbox.value = FailedDownloadNotice(now, sourceUrl, loginRequired)
     }
 
     fun consume() {
-        _inbox.value = 0L
+        _inbox.value = null
+        // The next failure after a dismissed notice must be announced at once.
+        lastAt = 0L
     }
 }

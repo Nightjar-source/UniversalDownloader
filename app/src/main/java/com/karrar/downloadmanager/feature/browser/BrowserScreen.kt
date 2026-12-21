@@ -101,6 +101,16 @@ fun BrowserScreen(
     // detected from its own touch stream at scrollY == 0 instead of a Compose
     // nested-scroll container that never sees WebView scroll.
     var refreshing by remember { mutableStateOf(false) }
+
+    // Android's CookieManager keeps cookies in memory and flushes lazily.
+    // Flush whenever the browser leaves the foreground so a login survives a
+    // later process kill, not only a clean navigation or WebView release.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+        runCatching { CookieManager.getInstance().flush() }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        runCatching { CookieManager.getInstance().flush() }
+    }
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val resources = LocalResources.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -336,6 +346,7 @@ fun BrowserScreen(
                         ): Boolean {
                             val restore = currentUrl.takeIf { it.startsWith("http") } ?: url
                             try { view?.stopLoading() } catch (_: Throwable) {}
+                            runCatching { CookieManager.getInstance().flush() }
                             if (webViewHolder[0] === view) webViewHolder[0] = null
                             recoverUrl = restore
                             rendererRecovery++

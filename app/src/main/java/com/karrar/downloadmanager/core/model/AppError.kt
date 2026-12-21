@@ -31,6 +31,23 @@ sealed interface AppError {
     data class Message(val text: String) : AppError
 }
 
+/**
+ * Whether a failure most likely means the source wants a signed-in session:
+ * 401 is definitive, 403 is often login/anti-bot protection, and the
+ * "web page instead of media" engine message names sign-in in both locales.
+ */
+fun AppError.mayRequireLogin(): Boolean = when (this) {
+    is AppError.Http -> code == 401 || code == 403
+    is AppError.Engine -> {
+        val lower = reason.lowercase(java.util.Locale.ROOT)
+        "تسجيل الدخول" in reason ||
+            "sign-in" in lower ||
+            "sign in" in lower ||
+            "login" in lower
+    }
+    else -> false
+}
+
 sealed class Outcome<out T> {
     data class Success<out T>(val value: T) : Outcome<T>()
     data class Failure(val error: AppError) : Outcome<Nothing>()

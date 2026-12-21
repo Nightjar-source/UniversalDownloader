@@ -147,6 +147,9 @@
     <string name="error_platform_unavailable">لا يوجد مستخرج يستطيع التعامل مع هذا الرابط.</string>
     <string name="error_direct_only">يقبل هذا الإصدار روابط الوسائط المباشرة ونقاط البيانات العامة فقط.</string>
     <string name="error_http">خطأ في الخادم (%1$d)</string>
+    <string name="error_http_login_hint">رفض الخادم الطلب (%1$d) — قد يتطلب الموقع تسجيل الدخول. افتحه في المتصفح وسجّل الدخول.</string>
+    <string name="download_login_required_notice">رفض المصدر التنزيل — قد يتطلب الموقع تسجيل الدخول. افتحه في المتصفح، سجّل الدخول ثم أعد المحاولة.</string>
+    <string name="notice_open_browser">فتح المتصفح</string>
     <string name="error_timeout">انتهت مهلة الطلب</string>
     <string name="error_file">خطأ في الملف</string>
     <string name="error_low_storage">مساحة التخزين غير كافية</string>
