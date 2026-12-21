@@ -117,6 +117,8 @@ import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.TooltipIconButton
 import com.karrar.downloadmanager.core.designsystem.formatDuration
+import com.karrar.downloadmanager.core.designsystem.mediaTransitionKey
+import com.karrar.downloadmanager.core.designsystem.sharedMediaElement
 import com.karrar.downloadmanager.core.model.LibraryItem
 import com.karrar.downloadmanager.core.model.MediaKind
 import kotlinx.coroutines.delay
@@ -375,6 +377,7 @@ fun PlayerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .sharedMediaElement(mediaTransitionKey(item.id))
             .graphicsLayer {
                 scaleX = enterScale
                 scaleY = enterScale
@@ -831,7 +834,9 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
             AsyncImage(
                 model = model,
                 contentDescription = item.title,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .sharedMediaElement(mediaTransitionKey(item.id)),
                 contentScale = ContentScale.Fit,
             )
         }

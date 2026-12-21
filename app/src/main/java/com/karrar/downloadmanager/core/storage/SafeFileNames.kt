@@ -37,6 +37,26 @@ object SafeFileNames {
         return "$stem.$ext"
     }
 
+    /**
+     * One display name across Downloads, Library, Player and completion notices:
+     * the stored file name without its extension. Keeps a title such as
+     * "clip.final.mp4" readable as "clip.final" instead of stripping twice.
+     */
+    fun displayName(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return trimmed
+        val dot = trimmed.lastIndexOf('.')
+        if (dot <= 0 || dot == trimmed.lastIndex) return trimmed
+        val ext = trimmed.substring(dot + 1).lowercase(Locale.ROOT)
+        return if (ext in KNOWN_MEDIA_EXTENSIONS) trimmed.substring(0, dot) else trimmed
+    }
+
+    private val KNOWN_MEDIA_EXTENSIONS = setOf(
+        "mp4", "m4v", "webm", "mov", "mkv", "avi", "3gp", "ts",
+        "mp3", "m4a", "aac", "ogg", "opus", "wav", "flac",
+        "jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "heic",
+    )
+
     fun extensionForMime(mimeType: String): String = when (mimeType.lowercase(Locale.ROOT)) {
         "video/mp4" -> "mp4"
         "video/webm" -> "webm"

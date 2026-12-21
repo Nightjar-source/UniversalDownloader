@@ -278,5 +278,7 @@
     <string name="clear_browser_history_only_done">تم حذف سجل المتصفح. تسجيلات الدخول والجلسات بقيت كما هي.</string>
     <string name="clear_browser_data_done">تم حذف سجل المتصفح وكل تسجيلات الدخول.</string>
     <string name="download_failed_notice">فشل التحميل</string>
+    <string name="settings_developer">المطوّر</string>
+    <string name="settings_developer_name">مطوّر التطبيق</string>
 </resources>
 

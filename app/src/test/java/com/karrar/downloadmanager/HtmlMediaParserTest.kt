@@ -149,4 +149,100 @@ class HtmlMediaParserTest {
         assertTrue(page.media.isEmpty())
         assertFalse(page.media.any { it.url.contains("javascript") })
     }
+
+    @Test
+    fun `reads weibo public payload images and mp4 stream`() {
+        val html = """
+            <script>
+              ${'$'}render_data = {"status":{
+                "pic_infos":{
+                  "001":{"large":{"url":"https:\/\/wx1.sinaimg.cn\/large\/abc.jpg"}},
+                  "002":{"large":{"url":"https:\/\/wx2.sinaimg.cn\/large\/def.png"}},
+                  "avatar":{"large":{"url":"https:\/\/tvax1.sinaimg.cn\/avatar\/me.jpg"}}
+                },
+                "page_info":{"media_info":{"stream_url":"https:\/\/f.video.weibocdn.com\/o0\/clip.mp4?label=mp4_720p"}}
+              }};
+            </script>
+        """.trimIndent()
+
+        val page = HtmlMediaParser.parse(html, "https://weibo.com/1/abc".toHttpUrl())
+
+        assertEquals(
+            listOf(
+                "https://wx1.sinaimg.cn/large/abc.jpg",
+                "https://wx2.sinaimg.cn/large/def.png",
+                "https://f.video.weibocdn.com/o0/clip.mp4?label=mp4_720p",
+            ),
+            page.media.map { it.url },
+        )
+        assertEquals("image/jpeg", page.media[0].mimeType)
+        assertEquals("image/png", page.media[1].mimeType)
+        assertEquals("video/mp4", page.media[2].mimeType)
+    }
+
+    @Test
+    fun `reads xiaohongshu note payload with unicode escaped slashes`() {
+        val html = """
+            <script>window.__INITIAL_STATE__={
+              "note":{"imageList":[
+                {"urlDefault":"http:\u002F\u002Fsns-webpic-qc.xhscdn.com\u002F2026\u002Fabc!nd_dft_wlteh_webp_3"},
+                {"urlDefault":"http:\u002F\u002Fsns-webpic-qc.xhscdn.com\u002F2026\u002Fdef!nd_dft_wlteh_webp_3"}
+              ],"video":{"media":{"stream":{"h264":[
+                {"masterUrl":"http:\u002F\u002Fsns-video-bd.xhscdn.com\u002Fstream\u002Fvid"}
+              ]}}}}
+            }</script>
+        """.trimIndent()
+
+        val page = HtmlMediaParser.parse(html, "https://www.xiaohongshu.com/explore/123".toHttpUrl())
+
+        assertEquals(3, page.media.size)
+        assertEquals("image/jpeg", page.media[0].mimeType)
+        assertEquals("image/jpeg", page.media[1].mimeType)
+        assertEquals("video/mp4", page.media[2].mimeType)
+        assertEquals(
+            "http://sns-video-bd.xhscdn.com/stream/vid",
+            page.media[2].url,
+        )
+    }
+
+    @Test
+    fun `reads bilibili progressive mp4 and rejects avatars`() {
+        val html = """
+            <script>window.__playinfo__={"data":{"durl":[
+              {"url":"https:\/\/upos-sz-mirrorcos.bilivideo.com\/upgcxcode\/clip.mp4?e=1"},
+              {"backup_url":["https:\/\/upos-hz-mirrorakam.akamaized.net\/upgcxcode\/backup.mp4?e=2"]}
+            ]}}</script>
+            <img src="https://i0.hdslb.com/bfs/face/avatar_icon.jpg">
+        """.trimIndent()
+
+        val page = HtmlMediaParser.parse(html, "https://www.bilibili.com/video/BV1abc".toHttpUrl())
+
+        assertEquals(
+            listOf(
+                "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/clip.mp4?e=1",
+                "https://upos-hz-mirrorakam.akamaized.net/upgcxcode/backup.mp4?e=2",
+            ),
+            page.media.map { it.url },
+        )
+        assertTrue(page.media.all { it.mimeType == "video/mp4" })
+        assertFalse(page.media.any { it.url.contains("avatar") })
+    }
+
+    @Test
+    fun `reads kuaishou mp4 but not avatar photoUrl`() {
+        val html = """
+            <script>window.__APOLLO_STATE__={
+              "Photo:1":{"photoUrl":"https:\/\/v1.kwaicdn.com\/upic\/clip.mp4?tag=1"},
+              "User:1":{"photoUrl":"https:\/\/p1.a.kwimgs.com\/avatar\/me.jpg"}
+            }</script>
+        """.trimIndent()
+
+        val page = HtmlMediaParser.parse(html, "https://www.kuaishou.com/short-video/3xabc".toHttpUrl())
+
+        assertEquals(
+            listOf("https://v1.kwaicdn.com/upic/clip.mp4?tag=1"),
+            page.media.map { it.url },
+        )
+        assertEquals("video/mp4", page.media.single().mimeType)
+    }
 }

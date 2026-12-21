@@ -17,8 +17,8 @@ android {
         applicationId = "com.karrar.downloadmanager"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 193
-        versionName = "1.8.16"
+        versionCode = 194
+        versionName = "1.8.17"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // App ships English + Arabic only; drop unused locale resources from deps.
         resourceConfigurations += listOf("en", "ar")
@@ -127,6 +127,7 @@ android {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)
             optIn.addAll(
+                "androidx.compose.animation.ExperimentalSharedTransitionApi",
                 "androidx.compose.foundation.layout.ExperimentalLayoutApi",
                 "androidx.compose.material3.ExperimentalMaterial3Api",
                 "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",

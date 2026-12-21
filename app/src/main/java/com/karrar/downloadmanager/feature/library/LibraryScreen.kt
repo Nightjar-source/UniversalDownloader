@@ -82,6 +82,8 @@ import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.formatBytes
+import com.karrar.downloadmanager.core.designsystem.mediaTransitionKey
+import com.karrar.downloadmanager.core.designsystem.sharedMediaElement
 import com.karrar.downloadmanager.core.designsystem.listBottomInset
 import com.karrar.downloadmanager.core.designsystem.listTopInset
 import com.karrar.downloadmanager.core.model.LibraryItem
@@ -305,7 +307,10 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                 AsyncImage(
                                     model = if (thumb.startsWith("/")) java.io.File(thumb) else thumb,
                                     contentDescription = null,
-                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                                    modifier = Modifier
+                                        .sharedMediaElement(mediaTransitionKey(item.id))
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop,
                                 )
                             }

@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.home
+﻿package com.karrar.downloadmanager.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -160,6 +161,16 @@ fun FormatPickerSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Box(Modifier.fillMaxWidth()) {
+            AppNoticeBar(
+                message = notice,
+                onDismiss = onDismissNotice,
+                kind = noticeKind,
+                embedded = true,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 4.dp, start = 16.dp, end = 16.dp)
+                    .zIndex(2f),
+            )
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -167,20 +178,11 @@ fun FormatPickerSheet(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 4.dp,
+                    top = 8.dp,
                     bottom = 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-            item(key = "sheet_notice") {
-                AppNoticeBar(
-                    message = notice,
-                    onDismiss = onDismissNotice,
-                    kind = noticeKind,
-                    embedded = true,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                )
-            }
             item {
                 Text(
                     text = stringResource(R.string.choose_quality),
@@ -866,5 +868,6 @@ private fun OtherFormatsDialog(
         },
     )
 }
+
 
 

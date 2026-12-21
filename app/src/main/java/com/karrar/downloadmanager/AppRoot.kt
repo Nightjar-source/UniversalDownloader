@@ -242,9 +242,16 @@ fun AppRoot(
                         })
                     ) {
                         val navDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+                        androidx.compose.animation.SharedTransitionLayout(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        ) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            com.karrar.downloadmanager.core.designsystem.LocalSharedTransitionScope provides this,
+                        ) {
                         NavDisplay(
                             backStack = backStack,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier.fillMaxSize(),
+                            sharedTransitionScope = this@SharedTransitionLayout,
                             onBack = onBack,
                             entryProvider = entryProvider,
                             transitionSpec = {
@@ -284,6 +291,8 @@ fun AppRoot(
                                 }
                             },
                         )
+                        }
+                        }
                     }
                 }
             }

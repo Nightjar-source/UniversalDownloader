@@ -97,6 +97,10 @@ fun BrowserScreen(
     // Compose snapshot state.
     val sniff = remember(url) { BrowserSniffState(url) }
     var pageProgress by remember { mutableIntStateOf(0) }
+    // Pull-to-refresh state: the WebView lives in AndroidView, so the gesture is
+    // detected from its own touch stream at scrollY == 0 instead of a Compose
+    // nested-scroll container that never sees WebView scroll.
+    var refreshing by remember { mutableStateOf(false) }
     val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val resources = LocalResources.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -226,6 +230,26 @@ fun BrowserScreen(
                     setOnScrollChangeListener { _, _, scrollY, _, _ ->
                         topInsetCollapsed = scrollY > 24
                     }
+                    var pullStartY = 0f
+                    var pullArmed = false
+                    setOnTouchListener { view, event ->
+                        when (event.actionMasked) {
+                            android.view.MotionEvent.ACTION_DOWN -> {
+                                pullStartY = event.y
+                                pullArmed = view.scrollY == 0 && !view.canScrollVertically(-1)
+                            }
+                            android.view.MotionEvent.ACTION_MOVE -> {
+                                if (pullArmed && event.y - pullStartY > 240f) {
+                                    pullArmed = false
+                                    refreshing = true
+                                    (view as? android.webkit.WebView)?.reload()
+                                }
+                            }
+                            android.view.MotionEvent.ACTION_UP,
+                            android.view.MotionEvent.ACTION_CANCEL -> pullArmed = false
+                        }
+                        false
+                    }
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             pageProgress = 0
@@ -274,6 +298,7 @@ fun BrowserScreen(
 
                         override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                             pageProgress = 100
+                            refreshing = false
                             val target = finishedUrl ?: currentUrl
                             currentUrl = target
                             sniff.pageUrl = target
@@ -354,9 +379,9 @@ fun BrowserScreen(
         // The bar itself takes the site tint (soft One UI pill). No extra colour
         // block under it — the page scrolls edge-to-edge behind the floating bar.
 
-        if (pageProgress in 1..99) {
+        if (refreshing || pageProgress in 1..99) {
             LinearWavyProgressIndicator(
-                progress = { pageProgress / 100f },
+                progress = { if (pageProgress in 1..99) pageProgress / 100f else 0.35f },
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
@@ -382,7 +407,10 @@ fun BrowserScreen(
                 BrowserActionsMenu(
                     currentUrl = currentUrl,
                     title = sniff.pageTitle ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
-                    onReload = { webViewHolder[0]?.reload() },
+                    onReload = {
+                        refreshing = true
+                        webViewHolder[0]?.reload()
+                    },
                     onOpenHistory = onOpenHistory,
                     onNotice = { menuNotice = it },
                     linkCopiedText = linkCopiedText,

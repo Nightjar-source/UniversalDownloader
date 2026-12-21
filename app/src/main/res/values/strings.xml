@@ -278,5 +278,7 @@
     <string name="clear_browser_history_only_done">Browser history deleted. Logins and signed-in sessions were kept.</string>
     <string name="clear_browser_data_done">Browser history and all logins were cleared.</string>
     <string name="download_failed_notice">Download failed</string>
+    <string name="settings_developer">Developer</string>
+    <string name="settings_developer_name">App developer</string>
 </resources>
 

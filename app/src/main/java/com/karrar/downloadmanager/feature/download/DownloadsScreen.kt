@@ -310,7 +310,7 @@ private fun DownloadRow(
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 BidiText(
-                    text = item.title,
+                    text = com.karrar.downloadmanager.core.storage.SafeFileNames.displayName(item.title),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
@@ -561,7 +561,12 @@ private fun DownloadActionsMenu(
                 icon = Icons.Filled.Share,
                 onClick = {
                     expanded = false
-                    shareSource(context, item.sourceUrl, item.title, onNotice)
+                    shareSource(
+                        context,
+                        item.sourceUrl,
+                        com.karrar.downloadmanager.core.storage.SafeFileNames.displayName(item.title),
+                        onNotice,
+                    )
                 },
             )
             ExpressiveMenuItem(
@@ -658,7 +663,10 @@ private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
         title = { Text(if (isArabic) "تفاصيل التنزيل" else "Download details") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailLine(if (isArabic) "الاسم" else "Name", item.title)
+                DetailLine(
+                    if (isArabic) "الاسم" else "Name",
+                    com.karrar.downloadmanager.core.storage.SafeFileNames.displayName(item.title),
+                )
                 DetailLine(if (isArabic) "الرابط" else "URL", item.sourceUrl)
                 DetailLine(if (isArabic) "المسار" else "Path", item.filePath?.ifBlank { "-" } ?: "-")
                 DetailLine(if (isArabic) "النوع" else "Type", item.mimeType)

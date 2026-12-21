@@ -47,4 +47,16 @@ class SafeFileNamesTest {
         assertFalse(SafeFileNames.isAllowedMediaMime("text/html"))
         assertFalse(SafeFileNames.isAllowedMediaMime("application/octet-stream"))
     }
+
+    @Test
+    fun `display name unifies title across downloads library and player`() {
+        assertEquals("clip", SafeFileNames.displayName("clip.mp4"))
+        assertEquals("clip", SafeFileNames.displayName("clip.mp3"))
+        assertEquals("clip", SafeFileNames.displayName("clip.JPG"))
+        // A dot in the title is not an extension and must stay intact.
+        assertEquals("Mr. Bean", SafeFileNames.displayName("Mr. Bean"))
+        assertEquals("v1.2 clip", SafeFileNames.displayName("v1.2 clip.mp4"))
+        assertEquals("call.recording", SafeFileNames.displayName("call.recording.mp4"))
+        assertEquals("", SafeFileNames.displayName("   "))
+    }
 }

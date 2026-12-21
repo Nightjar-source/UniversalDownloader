@@ -164,6 +164,8 @@ object HtmlMediaParser {
             title = TITLE_TAG.find(html)?.groupValues?.getOrNull(1)?.text()
         }
 
+        embeddedMedia(html, baseUrl, found)
+
         return PageExtract(
             title = title?.text()?.trim()?.takeIf { it.isNotBlank() },
             thumbnailUrl = thumbnail?.trim()?.takeIf { it.isNotBlank() },
@@ -174,6 +176,9 @@ object HtmlMediaParser {
     private fun addImage(target: MutableMap<String, PageMedia>, raw: String, baseUrl: HttpUrl) {
         if (target.size >= MAX_CANDIDATES) return
         val url = absolute(raw, baseUrl) ?: return
+        val lower = url.lowercase()
+        // Profile pictures and UI icons are not post media.
+        if (EMBEDDED_AVATAR_HINTS.any { lower.contains(it) }) return
         val pathExtension = url.substringBefore('?').substringAfterLast('.', "").lowercase()
         val queryFormat = Regex("""[?&]format=([A-Za-z0-9]+)""").find(url)
             ?.groupValues?.getOrNull(1)?.lowercase().orEmpty()
@@ -187,6 +192,121 @@ object HtmlMediaParser {
                 label = format.uppercase().ifEmpty { "IMAGE" },
             ),
         )
+    }
+
+    /**
+     * Chinese platforms (Weibo, Xiaohongshu, Bilibili, Kuaishou) expose the real
+     * post media inside inline JSON instead of <video>/<img> tags. Only the
+     * documented public post field names are read, and every candidate still
+     * goes through the same URL/extension/avatar filtering as tag extraction.
+     */
+    private val EMBEDDED_VIDEO_KEY = Regex(
+        """"(?:masterUrl|backupUrl|stream_url|mp4_720p_mp4|mp4_hd_url|mp4_sd_url|""" +
+            """play_addr|playUrl|video_url|videoUrl)"\s*:\s*"(https?://[^"]+)"""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val EMBEDDED_IMAGE_KEY = Regex(
+        """"(?:urlDefault|urlPre|url_default|url_pre|largeUrl|large_url|originalUrl|originUrl|""" +
+            """display_url|pic_url|url_large)"\s*:\s*"(https?://[^"]+)"""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val WEIBO_LARGE_IMAGE = Regex(
+        """"(?:large|largest|original)"\s*:\s*\{\s*"url"\s*:\s*"(https?://[^"]+)"""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val BILIBILI_VIDEO = Regex(
+        """"(https?://[^"]*(?:bilivideo\.com|akamaized\.net|biliapi\.net)[^"]*\.mp4[^"]*)"""",
+        RegexOption.IGNORE_CASE,
+    )
+    // Kuaishou's `photoUrl` is also used for avatar/cover images on some
+    // endpoints, so only an explicit .mp4 URL is taken as the post video.
+    private val KUAISHOU_VIDEO = Regex(
+        """"photoUrl"\s*:\s*"(https?://[^"]+\.mp4[^"]*)"""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val ESCAPED_SLASH = Regex("""\\u002[fF]|\\/""")
+    private val EMBEDDED_VIDEO_HOST_HINTS = listOf(
+        "sns-video", "bilivideo", "weibocdn", "douyinvod", "xhscdn.com/stream",
+        "f.video", "amemv", "kwaicdn",
+    )
+    private val EMBEDDED_IMAGE_HOST_HINTS = listOf(
+        "xhscdn", "sinaimg", "hdslb", "douyinpic", "pstatp", "byteimg",
+    )
+    private val EMBEDDED_AVATAR_HINTS = listOf(
+        "avatar", "profile_pic", "profilepic", "headimg", "emoji", "favicon",
+        "/icon/", "icon_",
+    )
+
+    private fun embeddedMedia(
+        html: String,
+        baseUrl: HttpUrl,
+        found: MutableMap<String, PageMedia>,
+    ) {
+        if (found.size >= MAX_CANDIDATES) return
+        val normalized = html.replace(ESCAPED_SLASH, "/")
+        // Images first so galleries keep their post order ahead of the video.
+        EMBEDDED_IMAGE_KEY.findAll(normalized).forEach { match ->
+            addEmbedded(found, match.groupValues[1], videoHint = false, baseUrl = baseUrl)
+        }
+        WEIBO_LARGE_IMAGE.findAll(normalized).forEach { match ->
+            addEmbedded(found, match.groupValues[1], videoHint = false, baseUrl = baseUrl)
+        }
+        EMBEDDED_VIDEO_KEY.findAll(normalized).forEach { match ->
+            addEmbedded(found, match.groupValues[1], videoHint = true, baseUrl = baseUrl)
+        }
+        BILIBILI_VIDEO.findAll(normalized).forEach { match ->
+            addEmbedded(found, match.groupValues[1], videoHint = true, baseUrl = baseUrl)
+        }
+        KUAISHOU_VIDEO.findAll(normalized).forEach { match ->
+            addEmbedded(found, match.groupValues[1], videoHint = true, baseUrl = baseUrl)
+        }
+    }
+
+    private fun addEmbedded(
+        target: MutableMap<String, PageMedia>,
+        raw: String,
+        videoHint: Boolean,
+        baseUrl: HttpUrl,
+    ) {
+        if (target.size >= MAX_CANDIDATES) return
+        val decoded = raw.text().trim().removeSurrounding("\"")
+        if (decoded.isEmpty() || decoded.length > MAX_URL_LENGTH) return
+        if (decoded.startsWith("data:", ignoreCase = true) ||
+            decoded.startsWith("blob:", ignoreCase = true)
+        ) {
+            return
+        }
+        val url = absolute(decoded, baseUrl) ?: return
+        val lower = url.lowercase()
+        if (EMBEDDED_AVATAR_HINTS.any { lower.contains(it) }) return
+        val path = lower.substringBefore('?')
+        val ext = path.substringAfterLast('.', "")
+        if (ext in SKIPPED_EXTENSIONS || ext == "m4s") return
+        val knownVideo = MIME_BY_EXTENSION[ext]
+        val knownImage = IMAGE_MIME_BY_EXTENSION[ext]
+        val mime: String
+        val label: String
+        when {
+            knownVideo != null -> {
+                mime = knownVideo
+                label = ext.uppercase()
+            }
+            knownImage != null -> {
+                mime = knownImage
+                label = ext.uppercase()
+            }
+            videoHint && EMBEDDED_VIDEO_HOST_HINTS.any { lower.contains(it) } -> {
+                // Xiaohongshu/Weibo/Kuaishou stream URLs are extensionless CDN paths.
+                mime = "video/mp4"
+                label = "MP4"
+            }
+            !videoHint && EMBEDDED_IMAGE_HOST_HINTS.any { lower.contains(it) } -> {
+                mime = "image/jpeg"
+                label = "JPG"
+            }
+            else -> return
+        }
+        target.putIfAbsent(url, PageMedia(url = url, mimeType = mime, label = label))
     }
 
     /** Lazy-loading galleries keep the real file in `data-*` or `srcset`. */

@@ -713,7 +713,7 @@ class DownloadManager(
                 if (exportedUri != null) runCatching { finalFile.delete() }
                 library.add(
                     LibraryItem(
-                        title = finalFile.name.substringBeforeLast('.', finalFile.name),
+                        title = SafeFileNames.displayName(finalFile.name),
                         filePath = storedPath,
                         mimeType = finalMime,
                         kind = DirectMediaAdapter.mediaKind(finalMime),
@@ -744,7 +744,7 @@ class DownloadManager(
                         context.getString(R.string.download_location_app_private, finalFile.name)
                     } else null,
                 )
-                DownloadCompletions.publish(item.id, finalFile.name)
+                DownloadCompletions.publish(item.id, SafeFileNames.displayName(finalFile.name))
             }
         } finally {
             httpCalls.remove(item.id)
@@ -871,7 +871,7 @@ class DownloadManager(
                 )
                 library.add(
                     LibraryItem(
-                        title = completed.title.substringBeforeLast('.', completed.title),
+                        title = SafeFileNames.displayName(completed.title),
                         filePath = storedPath,
                         mimeType = completed.mimeType,
                         kind = completed.kind,
@@ -890,7 +890,7 @@ class DownloadManager(
                         context.getString(R.string.download_location_app_private, completed.title)
                     } else null,
                 )
-                DownloadCompletions.publish(completed.id, completed.title)
+                DownloadCompletions.publish(completed.id, SafeFileNames.displayName(completed.title))
             }
             is DownloadResult.Failure -> throw AppErrorException(AppError.Engine(result.message))
             DownloadResult.Cancelled -> {
