@@ -210,6 +210,10 @@ object DownloadFailures {
     @Volatile
     private var lastAt = 0L
 
+    // Monotonic notice id: two failures inside the same millisecond still get
+    // distinct ids, so the UI never mistakes an upgraded notice for the old one.
+    private val nextId = java.util.concurrent.atomic.AtomicLong(0L)
+
     // Not named `notify`: that clashes with java.lang.Object.notify() at the
     // JVM level (accidental override) and fails compilation.
     fun publish(sourceUrl: String? = null, loginRequired: Boolean = false) {
@@ -220,7 +224,7 @@ object DownloadFailures {
             val current = _inbox.value
             if (loginRequired && current != null && !current.loginRequired) {
                 _inbox.value = FailedDownloadNotice(
-                    id = now,
+                    id = nextId.incrementAndGet(),
                     sourceUrl = sourceUrl ?: current.sourceUrl,
                     loginRequired = true,
                 )
@@ -228,7 +232,7 @@ object DownloadFailures {
             return
         }
         lastAt = now
-        _inbox.value = FailedDownloadNotice(now, sourceUrl, loginRequired)
+        _inbox.value = FailedDownloadNotice(nextId.incrementAndGet(), sourceUrl, loginRequired)
     }
 
     fun consume() {
