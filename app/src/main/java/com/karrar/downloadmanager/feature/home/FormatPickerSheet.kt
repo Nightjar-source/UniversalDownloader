@@ -492,35 +492,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (selectable && formats.size > 1) {
                         val selected = formats.filter { selectedIds.contains(it.id) }
-                        val isArabic = androidx.compose.ui.platform.LocalConfiguration.current.locales
-                            .let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
+                            OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                                 onClick = { onDownloadSelected(selected) },
                                 enabled = selected.isNotEmpty(),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(
-                                    if (isArabic)
-                                        "تنزيل المحدد (${selected.size})"
-                                    else "Download selected (${selected.size})"
+                                    stringResource(
+                                        R.string.download_selected_count,
+                                        selected.size,
+                                    )
                                 )
                             }
                             if (onDownloadAll != null) {
                                 TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onDownloadAll(formats) }) {
-                                    Text(if (isArabic) "تنزيل الكل" else "Download all")
+                                    Text(stringResource(R.string.download_all))
                                 }
                             }
                         }
                     } else if (onDownloadAll != null && formats.size > 1) {
-                        val isArabic = androidx.compose.ui.platform.LocalConfiguration.current.locales
-                            .let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
                         TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onDownloadAll(formats) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (isArabic) "تنزيل الكل (${formats.size})" else "Download all (${formats.size})")
+                            Text(stringResource(R.string.download_all_count, formats.size))
                         }
                     }
                     formats.forEach { format ->

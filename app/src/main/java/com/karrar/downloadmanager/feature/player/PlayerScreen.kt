@@ -49,7 +49,6 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -110,6 +109,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.BidiText
+import com.karrar.downloadmanager.core.designsystem.MediaDetailsDialog
 import com.karrar.downloadmanager.core.designsystem.ResolutionBadge
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
@@ -821,6 +821,19 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
     }
     val activity = remember(context) { context.findActivity() }
     val inPip = PipController.inPip
+    var showDetails by remember { mutableStateOf(false) }
+
+    if (showDetails) {
+        MediaDetailsDialog(
+            title = item.title,
+            sourceUrl = item.sourceUrl,
+            filePath = item.filePath,
+            addedAt = item.addedAt,
+            sizeBytes = item.sizeBytes,
+            mimeType = item.mimeType,
+            onDismiss = { showDetails = false },
+        )
+    }
 
     // Images float in PiP exactly like videos: the window keeps the real image
     // aspect ratio (read from the file header, no full decode).
@@ -899,6 +912,7 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
                         sourceUrl = item.sourceUrl,
                         title = item.title,
                         filePath = item.filePath,
+                        onDetails = { showDetails = true },
                     )
                 }
             }

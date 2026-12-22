@@ -21,6 +21,8 @@
     <string name="untitled">Untitled media</string>
     <string name="download_added">Added to downloads</string>
     <string name="download_all">Download all</string>
+    <string name="download_all_count">Download all (%1$d)</string>
+    <string name="download_selected_count">Download selected (%1$d)</string>
     <string name="download_all_images">Download all images</string>
     <string name="view_all_images">View all images (%1$d)</string>
     <string name="image_slideshow">Image slideshow</string>
@@ -235,8 +237,14 @@
     <string name="player_video">Video</string>
     <string name="player_mute">Mute</string>
     <string name="player_unmute">Unmute</string>
-    <string name="player_tracks">Details</string>
+    <string name="player_tracks">Playback options</string>
     <string name="player_details">Details</string>
+    <string name="download_details">Download details</string>
+    <string name="visit_details">Visit details</string>
+    <string name="detail_name">Name</string>
+    <string name="detail_url">URL</string>
+    <string name="detail_status">Status</string>
+    <string name="detail_unknown">Unknown</string>
     <string name="detail_source">Source</string>
     <string name="detail_file_path">File path</string>
     <string name="detail_original_link">Original link</string>

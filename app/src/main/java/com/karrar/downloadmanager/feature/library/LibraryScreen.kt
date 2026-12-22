@@ -79,6 +79,7 @@ import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
+import com.karrar.downloadmanager.core.designsystem.MediaDetailsDialog
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.formatBytes
@@ -99,6 +100,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     val deletionPermissionRequest by viewModel.deletionPermissionRequest.collectAsState()
     val deletionMessage by viewModel.deletionMessage.collectAsState()
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
+    var detailsItem by remember { mutableStateOf<LibraryItem?>(null) }
     val selectedName = stringResource(R.string.library_selected_count, selectedIds.size)
     val resources = LocalResources.current
     var notice by remember { mutableStateOf<String?>(null) }
@@ -331,6 +333,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                     sourceUrl = item.sourceUrl,
                                     title = item.title,
                                     filePath = item.filePath,
+                                    onDetails = { detailsItem = item },
                                     onRemoveFromApp = {
                                         pendingDelete = PendingDelete(item = item, name = item.title)
                                     },
@@ -348,6 +351,19 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
         modifier = Modifier.align(Alignment.TopCenter),
     )
     AppNoticeBar(message = notice, onDismiss = { notice = null })
+    }
+
+    val details = detailsItem
+    if (details != null) {
+        MediaDetailsDialog(
+            title = details.title,
+            sourceUrl = details.sourceUrl,
+            filePath = details.filePath,
+            addedAt = details.addedAt,
+            sizeBytes = details.sizeBytes,
+            mimeType = details.mimeType,
+            onDismiss = { detailsItem = null },
+        )
     }
 
     val pending = pendingDelete

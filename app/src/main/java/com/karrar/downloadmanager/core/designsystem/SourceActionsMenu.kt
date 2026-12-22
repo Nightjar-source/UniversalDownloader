@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
@@ -43,6 +44,7 @@ fun SourceActionsMenu(
     onChangeFormat: (() -> Unit)? = null,
     onRemoveFromApp: (() -> Unit)? = null,
     onRemoveFromPhone: (() -> Unit)? = null,
+    onDetails: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
@@ -64,6 +66,16 @@ fun SourceActionsMenu(
             )
         }
         ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (onDetails != null) {
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.player_details),
+                    icon = Icons.Filled.Info,
+                    onClick = {
+                        expanded = false
+                        onDetails()
+                    },
+                )
+            }
             if (hasSource) {
                 val url = sourceUrl.orEmpty()
                 ExpressiveMenuItem(

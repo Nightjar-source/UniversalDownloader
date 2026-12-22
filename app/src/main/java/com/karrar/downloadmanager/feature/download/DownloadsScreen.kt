@@ -500,6 +500,9 @@ private fun DownloadActionsMenu(
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
+    val sourceLink = item.sourceUrl.takeIf(::isHttpUrl)
+        ?: item.directUrl.takeIf(::isHttpUrl)
+    val hasSource = sourceLink != null
 
     if (showDetails) {
         DownloadDetailsDialog(item = item, onDismiss = { showDetails = false })
@@ -516,61 +519,75 @@ private fun DownloadActionsMenu(
             )
         }
         ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (hasSource) {
+                val url = sourceLink.orEmpty()
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.home_open_browser),
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    onClick = {
+                        expanded = false
+                        onOpenBrowser(url)
+                    },
+                )
+            }
             ExpressiveMenuItem(
-                text = stringResource(R.string.home_open_browser),
-                icon = Icons.AutoMirrored.Filled.OpenInNew,
-                onClick = {
-                    expanded = false
-                    if (!hasSource(item.sourceUrl, onNotice)) return@ExpressiveMenuItem
-                    onOpenBrowser(item.sourceUrl)
-                },
-            )
-            val isArabic = LocalConfiguration.current.locales.let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
-            ExpressiveMenuItem(
-                text = if (isArabic) "تفاصيل التنزيل" else "Download details",
+                text = stringResource(R.string.download_details),
                 icon = Icons.Filled.Info,
                 onClick = {
                     expanded = false
                     showDetails = true
                 },
             )
-            ExpressiveMenuItem(
-                text = stringResource(R.string.open_source_link),
-                icon = Icons.AutoMirrored.Filled.OpenInNew,
-                onClick = {
-                    expanded = false
-                    openSource(context, item.sourceUrl, onNotice)
-                },
-            )
-            ExpressiveMenuItem(
-                text = stringResource(R.string.change_format),
-                icon = Icons.Filled.Tune,
-                onClick = {
-                    expanded = false
-                    viewModel.changeFormat(item)
-                },
-            )
-            ExpressiveMenuItem(
-                text = stringResource(R.string.copy_link),
-                icon = Icons.Filled.ContentCopy,
-                onClick = {
-                    expanded = false
-                    copySource(context, item.sourceUrl, onNotice)
-                },
-            )
-            ExpressiveMenuItem(
-                text = stringResource(R.string.share_link),
-                icon = Icons.Filled.Share,
-                onClick = {
-                    expanded = false
-                    shareSource(
-                        context,
-                        item.sourceUrl,
-                        com.karrar.downloadmanager.core.storage.SafeFileNames.displayName(item.title),
-                        onNotice,
-                    )
-                },
-            )
+            if (hasSource) {
+                val url = sourceLink.orEmpty()
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.open_source_link),
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    onClick = {
+                        expanded = false
+                        openSource(context, url, onNotice)
+                    },
+                )
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.change_format),
+                    icon = Icons.Filled.Tune,
+                    onClick = {
+                        expanded = false
+                        viewModel.changeFormat(item)
+                    },
+                )
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.copy_link),
+                    icon = Icons.Filled.ContentCopy,
+                    onClick = {
+                        expanded = false
+                        copySource(context, url, onNotice)
+                    },
+                )
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.share_link),
+                    icon = Icons.Filled.Share,
+                    onClick = {
+                        expanded = false
+                        shareSource(
+                            context,
+                            url,
+                            com.karrar.downloadmanager.core.storage.SafeFileNames.displayName(item.title),
+                            onNotice,
+                        )
+                    },
+                )
+            } else if (!item.filePath.isNullOrBlank()) {
+                val path = item.filePath.orEmpty()
+                ExpressiveMenuItem(
+                    text = stringResource(R.string.copy_path),
+                    icon = Icons.Filled.ContentCopy,
+                    onClick = {
+                        expanded = false
+                        copyPath(context, path, onNotice)
+                    },
+                )
+            }
             ExpressiveMenuItem(
                 text = stringResource(R.string.remove_from_app),
                 icon = Icons.Filled.Delete,
@@ -583,6 +600,17 @@ private fun DownloadActionsMenu(
             )
         }
     }
+}
+
+private fun isHttpUrl(url: String): Boolean =
+    url.startsWith("http://", ignoreCase = true) ||
+        url.startsWith("https://", ignoreCase = true)
+
+private fun copyPath(context: Context, path: String, onNotice: (Int) -> Unit) {
+    if (path.isBlank()) return
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText("path", path))
+    onNotice(R.string.path_copied)
 }
 
 private fun openSource(context: Context, url: String, onNotice: (Int) -> Unit) {
@@ -645,9 +673,9 @@ private fun stateLabel(state: DownloadState): Int = when (state) {
 
 @Composable
 private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
-    val configuration = LocalConfiguration.current
-    val locale = configuration.locales.let { if (it.isEmpty) java.util.Locale.ENGLISH else it[0] }
-    val isArabic = locale.language == "ar"
+    val locale = LocalConfiguration.current.locales.let {
+        if (it.isEmpty) java.util.Locale.ENGLISH else it[0]
+    }
     val dateText = java.text.DateFormat.getDateTimeInstance(
         java.text.DateFormat.FULL,
         java.text.DateFormat.MEDIUM,
@@ -657,24 +685,36 @@ private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
     val sizeText = when {
         total != null && total > 0L -> com.karrar.downloadmanager.core.designsystem.formatFileSize(total)
         item.bytesDownloaded > 0L -> com.karrar.downloadmanager.core.designsystem.formatFileSize(item.bytesDownloaded)
-        else -> if (isArabic) "غير معروف" else "Unknown"
+        else -> stringResource(R.string.detail_unknown)
     }
-    val status = item.state.name
+    val link = item.sourceUrl.takeIf(::isHttpUrl)
+        ?: item.directUrl.takeIf(::isHttpUrl)
+    val statusText = stringResource(stateLabel(item.state))
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isArabic) "تفاصيل التنزيل" else "Download details") },
+        title = { Text(stringResource(R.string.download_details)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DetailLine(
-                    if (isArabic) "الاسم" else "Name",
+                    stringResource(R.string.detail_name),
                     com.karrar.downloadmanager.core.storage.SafeFileNames.displayName(item.title),
                 )
-                DetailLine(if (isArabic) "الرابط" else "URL", item.sourceUrl)
-                DetailLine(if (isArabic) "المسار" else "Path", item.filePath?.ifBlank { "-" } ?: "-")
-                DetailLine(if (isArabic) "النوع" else "Type", item.mimeType)
-                DetailLine(if (isArabic) "الحجم" else "Size", sizeText)
-                DetailLine(if (isArabic) "التاريخ والوقت" else "Date & time", dateText)
-                DetailLine(if (isArabic) "الحالة" else "Status", status)
+                if (link != null) {
+                    DetailLine(stringResource(R.string.detail_url), link)
+                } else {
+                    DetailLine(
+                        stringResource(R.string.detail_source),
+                        stringResource(R.string.detail_local_file),
+                    )
+                }
+                DetailLine(
+                    stringResource(R.string.detail_file_path),
+                    item.filePath?.ifBlank { "-" } ?: "-",
+                )
+                DetailLine(stringResource(R.string.detail_type), item.mimeType)
+                DetailLine(stringResource(R.string.detail_size), sizeText)
+                DetailLine(stringResource(R.string.detail_date_time), dateText)
+                DetailLine(stringResource(R.string.detail_status), statusText)
             }
         },
         confirmButton = {
@@ -687,6 +727,9 @@ private fun DownloadDetailsDialog(item: DownloadItem, onDismiss: () -> Unit) {
 private fun DetailLine(label: String, value: String) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        Text(value, style = MaterialTheme.typography.bodySmall)
+        Text(
+            com.karrar.downloadmanager.core.designsystem.bidiSafe(value),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

@@ -296,11 +296,9 @@ private fun HistoryCard(
                             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.download_actions), modifier = Modifier.size(18.dp))
                         }
                         ExpressiveMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            val isArabic = androidx.compose.ui.platform.LocalConfiguration.current.locales
-                                .let { l -> if (l.isEmpty) "en" else l[0].language } == "ar"
                             ExpressiveMenuItem(text = stringResource(R.string.copy_link), icon = Icons.Filled.ContentCopy, onClick = { menuOpen = false; onCopy() })
                             ExpressiveMenuItem(text = stringResource(R.string.share_link), icon = Icons.Filled.Share, onClick = { menuOpen = false; onShare() })
-                            ExpressiveMenuItem(text = if (isArabic) "تفاصيل التصفح" else "Visit details", icon = Icons.Filled.Info, onClick = { menuOpen = false; onDetails() })
+                            ExpressiveMenuItem(text = stringResource(R.string.visit_details), icon = Icons.Filled.Info, onClick = { menuOpen = false; onDetails() })
                             ExpressiveMenuItem(text = stringResource(R.string.history_clear_one), icon = Icons.Filled.Delete, destructive = true, onClick = { menuOpen = false; onDelete() })
                         }
                     }
