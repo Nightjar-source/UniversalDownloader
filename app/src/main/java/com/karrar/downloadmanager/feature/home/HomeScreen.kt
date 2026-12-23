@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LoadingIndicator
@@ -366,13 +368,18 @@ fun HomeScreen(
                                     NoBreakMixedDirectionText(stringResource(R.string.format_change))
                                 }
                                 if (best != null) {
-                                    OutlinedButton(
+                                    // One UI: primary action stays in the lower reach zone.
+                                    // M3 Expressive: shape-morph button + tonal emphasis for
+                                    // the single "best" action only.
+                                    FilledTonalButton(
                                         onClick = {
                                             onRequestNotifications()
                                             viewModel.download(best)
                                         },
-                                        shape = bestShape,
-                                        modifier = Modifier.luminousAura(bestShape),
+                                        shapes = ButtonDefaults.shapes(),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .luminousAura(bestShape),
                                     ) {
                                         Icon(
                                             Icons.Filled.Download,
