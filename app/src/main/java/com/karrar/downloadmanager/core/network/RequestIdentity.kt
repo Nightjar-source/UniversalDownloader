@@ -24,17 +24,20 @@ data class RequestIdentity(
  */
 object RequestIdentities {
 
+    // Current mobile/desktop Chrome baseline (2027-ready). WebView itself
+    // updates through Play Store; a stale UA string still triggers "unsupported
+    // browser" walls and old client downgrades, so it is refreshed with the app.
     const val CHROME_ANDROID =
-        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        "Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
 
     private const val CHROME_DESKTOP =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        "Mozilla/5.0 (Windows NT 11.0; Win64; x64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
     private const val SAFARI_IOS =
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) " +
-            "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 " +
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) " +
+            "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 " +
             "Mobile/15E148 Safari/604.1"
 
     // App identities. Versions are part of the moving target and are refreshed
@@ -172,6 +175,30 @@ object RequestIdentities {
         val bare = normalized.substringBefore(':')
         return RULES.firstOrNull { (pattern, _) -> pattern.containsMatchIn(bare) }?.second
             ?: mobileBrowser
+    }
+
+    private val CHROME_MAJOR = Regex("""Chrome/(\d+)""")
+
+    /**
+     * Client hints matching a Chrome UA. Modern sites compare Sec-CH-UA with
+     * the User-Agent header; OkHttp does not add them on its own. Empty for
+     * non-Chrome / app identities so those requests stay honest.
+     */
+    fun clientHints(userAgent: String): Map<String, String> {
+        val major = CHROME_MAJOR.find(userAgent)?.groupValues?.getOrNull(1) ?: return emptyMap()
+        val mobile = if (userAgent.contains("Mobile", ignoreCase = true)) "?1" else "?0"
+        val platform = when {
+            userAgent.contains("Android", ignoreCase = true) -> "\"Android\""
+            userAgent.contains("Windows", ignoreCase = true) -> "\"Windows\""
+            userAgent.contains("Mac OS", ignoreCase = true) -> "\"macOS\""
+            userAgent.contains("Linux", ignoreCase = true) -> "\"Linux\""
+            else -> "\"Unknown\""
+        }
+        return mapOf(
+            "Sec-CH-UA" to "\"Chromium\";v=\"$major\", \"Google Chrome\";v=\"$major\", \"Not_A Brand\";v=\"24\"",
+            "Sec-CH-UA-Mobile" to mobile,
+            "Sec-CH-UA-Platform" to platform,
+        )
     }
 
     /**

@@ -46,7 +46,17 @@ data class PageExtract(
  */
 object HtmlMediaParser {
     private val META_TAG = Regex("""<meta\b[^>]*>""", RegexOption.IGNORE_CASE)
-    private val MEDIA_TAG = Regex("""<(?:video|source|audio|img)\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val MEDIA_TAG = Regex("""<(video|source|audio|img)\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val LINK_TAG = Regex("""<link\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val VARIANT_OBJECT = Regex("""\{[^{}]{0,400}\}""")
+    private val VIDEO_VARIANT = Regex(
+        """"content_type"\s*:\s*"video/[^"]+"""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val VARIANT_URL = Regex(
+        """"(?:src|url)"\s*:\s*"(https?://[^"]+)"""",
+        RegexOption.IGNORE_CASE,
+    )
     private val ATTR = Regex(
         """([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"""
     )
@@ -113,8 +123,11 @@ object HtmlMediaParser {
         val found = LinkedHashMap<String, PageMedia>()
         var title: String? = null
         var thumbnail: String? = null
+        // Inline payloads escape `/` as `\/` or `\u002F`. Normalizing once makes
+        // JSON-LD, meta tags and embedded app state share the same URL rules.
+        val normalizedHtml = html.replace(ESCAPED_SLASH, "/")
 
-        META_TAG.findAll(html).forEach { tag ->
+        META_TAG.findAll(normalizedHtml).forEach { tag ->
             val attrs = attributes(tag.value)
             val key = (attrs["property"] ?: attrs["name"])?.lowercase() ?: return@forEach
             val content = attrs["content"] ?: return@forEach
@@ -130,41 +143,54 @@ object HtmlMediaParser {
             }
         }
 
-        MEDIA_TAG.findAll(html).forEach { tag ->
+        MEDIA_TAG.findAll(normalizedHtml).forEach { tag ->
             val attrs = attributes(tag.value)
             val name = tag.value.drop(1).takeWhile { it.isLetter() }.lowercase()
             when (name) {
                 "img" -> imageCandidates(attrs).forEach { addImage(found, it, baseUrl) }
                 "video" -> {
-                    attrs["src"]?.let { add(found, it, baseUrl) }
+                    mediaSources(attrs).forEach { add(found, it, baseUrl) }
                     attrs["poster"]?.let { addImage(found, it, baseUrl) }
                 }
                 "source" -> {
-                    attrs["src"]?.let { add(found, it, baseUrl) }
+                    mediaSources(attrs).forEach { add(found, it, baseUrl) }
                     // <picture><source srcset="…avif"> is an image, not a format.
                     attrs["srcset"]?.split(',')?.forEach { candidate ->
                         val url = candidate.trim().substringBefore(' ').trim()
                         if (url.isNotEmpty()) addImage(found, url, baseUrl)
                     }
                 }
-                "audio" -> attrs["src"]?.let { add(found, it, baseUrl) }
+                "audio" -> mediaSources(attrs).forEach { add(found, it, baseUrl) }
+            }
+        }
+
+        // <link rel="preload" as="video|audio|image" href="…"> is the modern
+        // way pages hint their largest media before scripts run.
+        LINK_TAG.findAll(normalizedHtml).forEach { tag ->
+            val attrs = attributes(tag.value)
+            val rel = attrs["rel"]?.lowercase()?.split(Regex("\\s+")).orEmpty()
+            if ("preload" !in rel) return@forEach
+            val href = attrs["href"] ?: return@forEach
+            when (attrs["as"]?.lowercase()) {
+                "video", "audio" -> add(found, href, baseUrl)
+                "image" -> addImage(found, href, baseUrl)
             }
         }
 
         // Inline CSS backgrounds (common on blogs and galleries).
-        CSS_IMAGE.findAll(html).take(MAX_CANDIDATES).forEach { match ->
+        CSS_IMAGE.findAll(normalizedHtml).take(MAX_CANDIDATES).forEach { match ->
             addImage(found, match.groupValues[1], baseUrl)
         }
 
-        JSON_CONTENT_URL.findAll(html).forEach { match ->
+        JSON_CONTENT_URL.findAll(normalizedHtml).forEach { match ->
             add(found, match.groupValues[1], baseUrl)
         }
 
         if (title.isNullOrBlank()) {
-            title = TITLE_TAG.find(html)?.groupValues?.getOrNull(1)?.text()
+            title = TITLE_TAG.find(normalizedHtml)?.groupValues?.getOrNull(1)?.text()
         }
 
-        embeddedMedia(html, baseUrl, found)
+        embeddedMedia(normalizedHtml, baseUrl, found)
 
         return PageExtract(
             title = title?.text()?.trim()?.takeIf { it.isNotBlank() },
@@ -202,7 +228,9 @@ object HtmlMediaParser {
      */
     private val EMBEDDED_VIDEO_KEY = Regex(
         """"(?:masterUrl|backupUrl|stream_url|mp4_720p_mp4|mp4_hd_url|mp4_sd_url|""" +
-            """play_addr|playUrl|video_url|videoUrl)"\s*:\s*"(https?://[^"]+)"""",
+            """play_addr|playAddr|playUrl|play_url|playbackUrl|playback_url|""" +
+            """video_url|videoUrl|downloadAddr|download_url|downloadUrl|""" +
+            """mediaUrl|media_url)"\s*:\s*"(https?://[^"]+)"""",
         RegexOption.IGNORE_CASE,
     )
     private val EMBEDDED_IMAGE_KEY = Regex(
@@ -260,6 +288,16 @@ object HtmlMediaParser {
         KUAISHOU_VIDEO.findAll(normalized).forEach { match ->
             addEmbedded(found, match.groupValues[1], videoHint = true, baseUrl = baseUrl)
         }
+        // X/Twitter and similar players store progressive tracks as
+        // `{ "content_type": "video/mp4", "url": "…" }` variant objects.
+        VARIANT_OBJECT.findAll(normalized).forEach { match ->
+            if (found.size >= MAX_CANDIDATES) return
+            val obj = match.value
+            if (!VIDEO_VARIANT.containsMatchIn(obj)) return@forEach
+            VARIANT_URL.find(obj)?.groupValues?.getOrNull(1)?.let { url ->
+                addEmbedded(found, url, videoHint = true, baseUrl = baseUrl)
+            }
+        }
     }
 
     private fun addEmbedded(
@@ -307,6 +345,18 @@ object HtmlMediaParser {
             else -> return
         }
         target.putIfAbsent(url, PageMedia(url = url, mimeType = mime, label = label))
+    }
+
+    /** Lazy-loading players keep the real file in `data-*` until script runs. */
+    private fun mediaSources(attrs: Map<String, String>): List<String> {
+        val out = ArrayList<String>(3)
+        for (key in listOf(
+            "src", "data-src", "data-video-src", "data-audio-src", "data-url",
+            "data-lazy-src", "data-source",
+        )) {
+            attrs[key]?.takeIf { it.isNotBlank() }?.let { out += it }
+        }
+        return out
     }
 
     /** Lazy-loading galleries keep the real file in `data-*` or `srcset`. */
@@ -381,17 +431,63 @@ object HtmlMediaParser {
 }
 
 /**
+ * In-memory-only CookieJar over a live browser cookie provider. It never saves
+ * server cookies and only sends cookies the provider supplied for that exact
+ * hop URL, so no new credential is persisted and redirects stay same-host.
+ */
+internal class SessionCookieJar(
+    private val cookieHeader: (String) -> String?,
+) : okhttp3.CookieJar {
+    override fun saveFromResponse(url: HttpUrl, cookies: List<okhttp3.Cookie>) = Unit
+
+    override fun loadForRequest(url: HttpUrl): List<okhttp3.Cookie> =
+        parseCookieHeader(url, cookieHeader(url.toString()))
+}
+
+/** Parses a `name=value; name2=value2` header into host-only OkHttp cookies. */
+internal fun parseCookieHeader(url: HttpUrl, raw: String?): List<okhttp3.Cookie> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return raw.split(';').mapNotNull { part ->
+        val pair = part.trim()
+        val eq = pair.indexOf('=')
+        if (eq <= 0) return@mapNotNull null
+        val name = pair.substring(0, eq).trim()
+        val value = pair.substring(eq + 1).trim()
+        if (name.isEmpty()) return@mapNotNull null
+        runCatching {
+            okhttp3.Cookie.Builder()
+                .name(name)
+                .value(value)
+                .hostOnlyDomain(url.host)
+                .path("/")
+                .build()
+        }.getOrNull()
+    }
+}
+
+/**
  * Fallback extractor for public pages whose HTML exposes the media file
  * directly. It runs even when the yt-dlp/Python engine cannot start, which is
  * what keeps the app usable on devices where the bundled native runtime does
  * not load. Status is EXPERIMENTAL: a unit-tested parser is not a per-site
  * permitted live test.
  */
-class HtmlMediaAdapter : PlatformAdapter {
+class HtmlMediaAdapter(
+    /**
+     * Live browser-session cookies for the page URL (same jar the in-app
+     * browser signed into). Read per hop, never persisted, never sent to a
+     * different host on redirect. Default is cookie-free for tests and for
+     * callers without a WebView session.
+     */
+    private val cookieHeader: (String) -> String? = { null },
+) : PlatformAdapter {
     override val platformId = "page"
     override val displayName = "Public page extractor"
     override val canonicalDomains: Set<String> = emptySet()
     override val shortDomains: Set<String> = emptySet()
+
+    /** Real sizes already probed in this process; repeat analyses stay instant. */
+    private val sizeCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     override fun canHandle(url: HttpUrl): Boolean =
         url.scheme == "http" || url.scheme == "https"
@@ -410,13 +506,19 @@ class HtmlMediaAdapter : PlatformAdapter {
 
     override suspend fun resolve(url: HttpUrl, client: OkHttpClient): Outcome<MediaInfo> =
         withContext(Dispatchers.IO) {
-            val identity = RequestIdentities.forHost(url.host)
+            // A real browser identity (not an app UA) plus navigation hints is
+            // what modern pages serve to Chrome; the locale follows the host.
+            val identity = RequestIdentities.browserForHost(url.host)
             val request = try {
                 Request.Builder()
                     .url(url)
                     .header("User-Agent", identity.userAgent)
-                    .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
+                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
                     .header("Accept-Language", identity.acceptLanguage)
+                    .header("Sec-Fetch-Mode", "navigate")
+                    .header("Sec-Fetch-Dest", "document")
+                    .header("Sec-Fetch-Site", "none")
+                    .header("Upgrade-Insecure-Requests", "1")
                     .apply {
                         identity.extraHeaders.forEach { (name, value) -> header(name, value) }
                     }
@@ -426,8 +528,14 @@ class HtmlMediaAdapter : PlatformAdapter {
                     AppError.Engine(EngineErrorText.sanitize(t, "invalid page request"))
                 )
             }
+            // Live browser-session cookies are exposed through a per-hop
+            // CookieJar: OkHttp asks for the cookie of each hop's own URL, so a
+            // redirect to another host never receives the first host's cookie.
+            val pageClient = client.newBuilder()
+                .cookieJar(SessionCookieJar(cookieHeader))
+                .build()
             try {
-                client.newCall(request).execute().use { response ->
+                pageClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         return@withContext Outcome.Failure(AppError.Http(response.code))
                     }
@@ -456,10 +564,11 @@ class HtmlMediaAdapter : PlatformAdapter {
                             AppError.Engine("page did not return HTML")
                         )
                     }
-                    // Only what we parse is capped; no dependency on OkHttp's
-                    // peek APIs. `ResponseBody.string()` exists in every version.
-                    val html = body.string().take(MAX_HTML_CHARS)
-                    val page = HtmlMediaParser.parse(html, url)
+                    // Only what we parse is read; a huge page never has to be
+                    // buffered in full just to throw away everything past the cap.
+                    val html = readHtmlLimited(body, MAX_HTML_CHARS)
+                    val finalUrl = response.request.url
+                    val page = HtmlMediaParser.parse(html, finalUrl)
                     if (page.media.isEmpty()) {
                         return@withContext Outcome.Failure(
                             AppError.Engine("no public media file was exposed by this page")
@@ -473,8 +582,10 @@ class HtmlMediaAdapter : PlatformAdapter {
                             sourceUrl = url.toString(),
                             thumbnailUrl = page.thumbnailUrl,
                             formats = withRealSizes(
-                                client = client,
+                                client = pageClient,
                                 media = page.media,
+                                pageUrl = finalUrl.toString(),
+                                userAgent = identity.userAgent,
                             ),
                             status = SupportStatus.EXPERIMENTAL,
                             limitation = "Public page metadata result; not individually verified.",
@@ -493,13 +604,45 @@ class HtmlMediaAdapter : PlatformAdapter {
      * A CDN that refuses range requests or times out leaves the size unknown
      * instead of guessing one; the picker opens as soon as all probes settle.
      */
+    private fun readHtmlLimited(
+        body: okhttp3.ResponseBody,
+        maxChars: Int,
+    ): String {
+        val reader = body.charStream()
+        val out = StringBuilder(minOf(maxChars, 64 * 1024))
+        val buffer = CharArray(8192)
+        var total = 0
+        while (total < maxChars) {
+            val read = reader.read(buffer, 0, minOf(buffer.size, maxChars - total))
+            if (read <= 0) break
+            out.append(buffer, 0, read)
+            total += read
+        }
+        return out.toString()
+    }
+
     private suspend fun withRealSizes(
         client: OkHttpClient,
         media: List<PageMedia>,
+        pageUrl: String,
+        userAgent: String,
     ): List<MediaFormat> = coroutineScope {
+        if (sizeCache.size > 512) sizeCache.clear()
         media.mapIndexed { index, entry ->
             async {
-                val size = if (index < MAX_SIZE_PROBES) probeSize(client, entry.url) else null
+                val cached = sizeCache[entry.url]
+                val size = when {
+                    cached != null -> cached
+                    // Probe a few likely-playable items only; unknown size is
+                    // better than delaying the formats window.
+                    index < MAX_SIZE_PROBES && !entry.mimeType.startsWith("image/") -> probeSize(
+                        client = client,
+                        url = entry.url,
+                        pageUrl = pageUrl,
+                        userAgent = userAgent,
+                    )?.also { if (it > 0L) sizeCache[entry.url] = it }
+                    else -> null
+                }
                 MediaFormat(
                     id = "page-$index",
                     label = entry.label,
@@ -512,18 +655,29 @@ class HtmlMediaAdapter : PlatformAdapter {
                     itemKey = "page-$index",
                     contentLength = size,
                     thumbnailUrl = if (entry.mimeType.startsWith("image/")) entry.url else null,
+                    headers = mapOf(
+                        "Referer" to pageUrl,
+                        "User-Agent" to userAgent,
+                    ),
                 )
             }
         }.awaitAll()
     }
 
-    private suspend fun probeSize(client: OkHttpClient, url: String): Long? =
-        withTimeoutOrNull(SIZE_PROBE_TIMEOUT_MS + 500L) {
+    private suspend fun probeSize(
+        client: OkHttpClient,
+        url: String,
+        pageUrl: String,
+        userAgent: String,
+    ): Long? =
+        withTimeoutOrNull(SIZE_PROBE_TIMEOUT_MS + 250L) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     val request = Request.Builder()
                         .url(url)
                         .header("Range", "bytes=0-0")
+                        .header("Referer", pageUrl)
+                        .header("User-Agent", userAgent)
                         .build()
                     client.newCall(request).also {
                         it.timeout().timeout(SIZE_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -577,8 +731,10 @@ class HtmlMediaAdapter : PlatformAdapter {
 
     private companion object {
         const val MAX_HTML_CHARS = 2 * 1024 * 1024
-        private const val MAX_SIZE_PROBES = 24
-        private const val SIZE_PROBE_TIMEOUT_MS = 3_500L
+        private const val MAX_SIZE_PROBES = 6
+        // Bounded so the fast pass opens the picker promptly; missing sizes
+        // stay unknown rather than delaying every page by several seconds.
+        private const val SIZE_PROBE_TIMEOUT_MS = 900L
 
         val EXTENSION_MIME = mapOf(
             "mp4" to "video/mp4",

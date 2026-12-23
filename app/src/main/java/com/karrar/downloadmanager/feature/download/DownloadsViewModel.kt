@@ -3,6 +3,7 @@ package com.karrar.downloadmanager.feature.download
 import androidx.lifecycle.ViewModel
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.download.DownloadManager
+import com.karrar.downloadmanager.core.download.FastMediaResolver
 import com.karrar.downloadmanager.core.download.LinkAnalyzer
 import com.karrar.downloadmanager.core.model.DownloadItem
 import com.karrar.downloadmanager.core.model.MediaFormat
@@ -10,6 +11,7 @@ import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +41,7 @@ class DownloadsViewModel(
 
     /** Monotonic guard so a stale analysis result is ignored. */
     private var analysisToken = 0
+    private var analysisJob: Job? = null
 
     fun pause(id: Long) = manager.pause(id)
     fun resume(id: Long) = manager.resume(id)
@@ -75,23 +78,22 @@ class DownloadsViewModel(
             return
         }
         val token = ++analysisToken
+        analysisJob?.cancel()
         _message.value = null
         _redownloadMedia.value = null
         _redownloadLoading.value = true
-        scope.launch {
+        analysisJob = scope.launch {
             try {
-                val direct = analyzer.analyze(item.sourceUrl)
-                val directGrouped = (direct as? Outcome.Success)?.value
-                    ?.let { com.karrar.downloadmanager.core.model.FormatClassifier.group(it.formats) }
-                val directPlayable = directGrouped != null &&
-                    (directGrouped.videos.isNotEmpty() || directGrouped.audios.isNotEmpty())
-                val result = if (direct is Outcome.Success && directPlayable) {
-                    direct
-                } else {
-                    val sniffed = runCatching {
-                        sniffer?.sniff(item.sourceUrl)
-                    }.getOrNull()
-                    if (sniffed != null) Outcome.Success(sniffed) else direct
+                val resolver = FastMediaResolver(
+                    analyzer = analyzer,
+                    sniff = sniffer?.let { s -> { link: String -> s.sniff(link) } },
+                )
+                val result = resolver.resolve(item.sourceUrl) { info ->
+                    if (token == analysisToken) {
+                        _redownloadMedia.value = info
+                        _redownloadLoading.value = false
+                        _message.value = null
+                    }
                 }
                 when (result) {
                     is Outcome.Success -> if (token == analysisToken) {
@@ -141,6 +143,8 @@ class DownloadsViewModel(
 
     fun closeRedownload() {
         analysisToken++
+        analysisJob?.cancel()
+        analysisJob = null
         _redownloadMedia.value = null
         _redownloadLoading.value = false
     }

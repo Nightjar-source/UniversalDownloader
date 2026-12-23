@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import com.karrar.downloadmanager.core.download.FastMediaResolver
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.AppTheme
 import com.karrar.downloadmanager.core.designsystem.FetchingSheet
@@ -47,6 +48,7 @@ import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.feature.home.FormatPickerSheet
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -65,6 +67,7 @@ class ShareOverlayActivity : ComponentActivity() {
     private var notice by mutableStateOf<String?>(null)
     private var failure: AppError? = null
     private var lastOnline by mutableStateOf<Boolean?>(null)
+    private var analysisJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -149,18 +152,22 @@ class ShareOverlayActivity : ComponentActivity() {
         phase = SharePhase.WORKING
         failure = null
         sharedInfo = null
-        lifecycleScope.launch {
+        analysisJob?.cancel()
+        analysisJob = lifecycleScope.launch {
+            // Fast page pass, full engine chain and (when needed) the WebView
+            // sniffer run together; a playable result opens the picker at once
+            // and a richer late result updates the same sheet in place.
+            val resolver = FastMediaResolver(
+                analyzer = container.linkAnalyzer,
+                sniff = { link -> container.webViewSniffer.sniff(link) },
+            )
+            var published: MediaInfo? = null
             val result = try {
-                val direct = container.linkAnalyzer.analyze(url)
-                val grouped = (direct as? Outcome.Success)?.value
-                    ?.let { com.karrar.downloadmanager.core.model.FormatClassifier.group(it.formats) }
-                val playable = grouped != null &&
-                    (grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty())
-                if (direct is Outcome.Success && playable) {
-                    direct
-                } else {
-                    val sniffed = container.webViewSniffer.sniff(url)
-                    if (sniffed != null) Outcome.Success(sniffed) else direct
+                resolver.resolve(url) { info ->
+                    if (published == null || info.formats.size >= (published?.formats?.size ?: 0)) {
+                        published = info
+                        sharedInfo = info
+                    }
                 }
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t

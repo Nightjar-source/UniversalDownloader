@@ -114,6 +114,48 @@ class WebViewMediaSniffer(private val context: Context) {
                 }
             }
 
+            fun addSniffed(rawUrl: String, mimeType: String?): Boolean {
+                val info = BrowserMediaSniffer.sniff(
+                    rawUrl = rawUrl,
+                    mimeType = mimeType,
+                    pageUrl = url,
+                    pageTitle = pageTitle.get(),
+                    userAgent = identity.userAgent,
+                ) ?: return false
+                val format = info.formats.firstOrNull() ?: return false
+                val added = synchronized(formats) {
+                    if (formats.containsKey(format.directUrl)) false
+                    else {
+                        formats[format.directUrl] = format
+                        true
+                    }
+                }
+                if (added) {
+                    handler.post {
+                        if (!finished.get()) noteMediaFound()
+                    }
+                }
+                return added
+            }
+
+            fun collectDomMedia(target: WebView) {
+                if (finished.get()) return
+                runCatching {
+                    target.evaluateJavascript(MEDIA_DOM_SCRIPT) { raw ->
+                        if (finished.get() || raw.isNullOrBlank() || raw == "null") {
+                            return@evaluateJavascript
+                        }
+                        runCatching {
+                            val array = org.json.JSONArray(raw)
+                            for (i in 0 until array.length()) {
+                                val mediaUrl = array.optString(i)
+                                if (mediaUrl.isNotBlank()) addSniffed(mediaUrl, null)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Hard ceiling: the page might never request media (login wall). It
             // still resolves with whatever was observed, or null.
             handler.postDelayed({
@@ -139,6 +181,10 @@ class WebViewMediaSniffer(private val context: Context) {
             view.settings.loadsImagesAutomatically = false
             view.settings.mediaPlaybackRequiresUserGesture = false
             view.settings.userAgentString = identity.userAgent
+            view.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                view.settings.safeBrowsingEnabled = true
+            }
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
 
@@ -149,26 +195,7 @@ class WebViewMediaSniffer(private val context: Context) {
                 ): android.webkit.WebResourceResponse? {
                     val req = request ?: return null
                     if (req.isForMainFrame || req.method != "GET") return null
-                    val info = BrowserMediaSniffer.sniff(
-                        rawUrl = req.url.toString(),
-                        mimeType = null,
-                        pageUrl = url,
-                        pageTitle = pageTitle.get(),
-                        userAgent = identity.userAgent,
-                    ) ?: return null
-                    val format = info.formats.firstOrNull() ?: return null
-                    val added = synchronized(formats) {
-                        if (formats.containsKey(format.directUrl)) false
-                        else {
-                            formats[format.directUrl] = format
-                            true
-                        }
-                    }
-                    if (added) {
-                        handler.post {
-                            if (!finished.get()) noteMediaFound()
-                        }
-                    }
+                    addSniffed(req.url.toString(), null)
                     return null
                 }
 
@@ -179,14 +206,45 @@ class WebViewMediaSniffer(private val context: Context) {
                     // (muted video / SoundCloud play control), then let the grace
                     // timer or page load collect what was requested.
                     view.evaluateJavascript(MEDIA_TRIGGER_SCRIPT, null)
+                    // Also read media URLs already present in the rendered DOM
+                    // (SPA players, meta tags): no waiting for a matching network
+                    // request when the source is already exposed.
+                    collectDomMedia(view)
                     if (firstFoundAt.get() == 0L) {
                         handler.postDelayed({
                             if (!finished.get() && firstFoundAt.get() == 0L) {
                                 runCatching {
                                     webView?.evaluateJavascript(MEDIA_TRIGGER_SCRIPT, null)
+                                    webView?.let { collectDomMedia(it) }
                                 }
                             }
                         }, RETRIGGER_MS)
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: android.webkit.WebResourceError?,
+                ) {
+                    // A dead main frame can never request media; finish early
+                    // instead of leaving the share flow waiting for timeout.
+                    if (request?.isForMainFrame == true && !finished.get()) {
+                        handler.post { if (!finished.get()) finish(buildInfo()) }
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: android.webkit.WebResourceResponse?,
+                ) {
+                    val code = errorResponse?.statusCode ?: return
+                    if (request?.isForMainFrame == true &&
+                        code in listOf(401, 403, 404, 410) &&
+                        !finished.get()
+                    ) {
+                        handler.post { if (!finished.get()) finish(buildInfo()) }
                     }
                 }
             }
@@ -194,9 +252,32 @@ class WebViewMediaSniffer(private val context: Context) {
         }
 
     private companion object {
-        const val DEFAULT_TIMEOUT_MS = 9_000L
-        const val GRACE_AFTER_FIRST_MS = 1_400L
-        const val RETRIGGER_MS = 1_600L
+        const val DEFAULT_TIMEOUT_MS = 8_000L
+        const val GRACE_AFTER_FIRST_MS = 900L
+        const val RETRIGGER_MS = 900L
+
+        const val MEDIA_DOM_SCRIPT = """
+(function () {
+  try {
+    var out = [];
+    var add = function (u) {
+      if (u && typeof u === 'string' && u.indexOf('http') === 0 && out.indexOf(u) < 0) out.push(u);
+    };
+    var nodes = document.querySelectorAll('video, audio, source');
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      add(n.currentSrc);
+      add(n.src);
+    }
+    var metas = document.querySelectorAll(
+      'meta[property="og:video"], meta[property="og:video:url"], ' +
+      'meta[property="og:video:secure_url"], meta[name="twitter:player:stream"]'
+    );
+    for (var j = 0; j < metas.length; j++) add(metas[j].content);
+    return out.slice(0, 24);
+  } catch (e) { return []; }
+})();
+"""
 
         const val MEDIA_TRIGGER_SCRIPT = """
 (function () {

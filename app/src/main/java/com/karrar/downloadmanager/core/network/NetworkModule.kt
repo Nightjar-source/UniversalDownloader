@@ -16,9 +16,7 @@ object NetworkModule {
      * Public CDNs commonly reject requests that send no User-Agent at all.
      * A single browser-like UA is attached only when the caller did not set one.
      */
-    const val USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+    val USER_AGENT = RequestIdentities.CHROME_ANDROID
 
     /**
      * Answers that mean "this route was refused", not "the file is missing".
@@ -80,11 +78,17 @@ object NetworkModule {
         // A caller that pinned a specific agent keeps it; a bare or generic
         // one is replaced by the identity the destination actually expects.
         val incoming = request.header("User-Agent")
-        if (incoming.isNullOrBlank() || incoming == USER_AGENT) {
+        val effectiveAgent = if (incoming.isNullOrBlank() || incoming == USER_AGENT) {
             builder.header("User-Agent", identity.userAgent)
+            identity.userAgent
+        } else {
+            incoming
         }
         if (request.header("Accept-Language") == null) {
             builder.header("Accept-Language", identity.acceptLanguage)
+        }
+        RequestIdentities.clientHints(effectiveAgent).forEach { (name, value) ->
+            if (request.header(name) == null) builder.header(name, value)
         }
         identity.extraHeaders.forEach { (name, value) ->
             if (request.header(name) == null) builder.header(name, value)
@@ -112,6 +116,10 @@ object NetworkModule {
             .header("Sec-Fetch-Site", "none")
             .header("Upgrade-Insecure-Requests", "1")
         if (request.header("Referer") == null) builder.header("Referer", "$origin/")
+        RequestIdentities.clientHints(RequestIdentities.mobileBrowser.userAgent).forEach {
+            (name, value) ->
+            if (request.header(name) == null) builder.header(name, value)
+        }
         return builder.build()
     }
 

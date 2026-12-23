@@ -141,6 +141,52 @@ class HtmlMediaParserTest {
     }
 
     @Test
+    fun `reads preload links, lazy video attributes and unicode json-ld`() {
+        val html = """
+            <html><head>
+              <link rel="preload" as="video" href="https://cdn.example.com/hero.mp4">
+              <script type="application/ld+json">
+                {"@type":"VideoObject","contentUrl":"https:\u002F\u002Fcdn.example.com\u002Fld.mp4"}
+              </script>
+            </head><body>
+              <video data-src="https://cdn.example.com/lazy.mp4" poster="/poster.jpg"></video>
+              <a href="https://cdn.example.com/not-a-video.html">html page</a>
+            </body></html>
+        """.trimIndent()
+
+        val page = HtmlMediaParser.parse(html, base)
+
+        assertEquals(
+            listOf(
+                "https://cdn.example.com/lazy.mp4",
+                "https://page.example.com/poster.jpg",
+                "https://cdn.example.com/hero.mp4",
+                "https://cdn.example.com/ld.mp4",
+            ),
+            page.media.map { it.url },
+        )
+        assertEquals("video/mp4", page.media.first().mimeType)
+    }
+
+    @Test
+    fun `reads x style video variant objects and ignores hls variants`() {
+        val html = """
+            <script>window.__INITIAL_STATE__={"entities":{"videos":[{"variants":[
+              {"bitrate":2176000,"content_type":"video/mp4","url":"https:\/\/video.twimg.com\/ext\/clip.mp4?tag=1"},
+              {"content_type":"application/x-mpegURL","url":"https:\/\/video.twimg.com\/pl\/playlist.m3u8"}
+            ]}]}}</script>
+        """.trimIndent()
+
+        val page = HtmlMediaParser.parse(html, "https://x.com/user/status/123".toHttpUrl())
+
+        assertEquals(
+            listOf("https://video.twimg.com/ext/clip.mp4?tag=1"),
+            page.media.map { it.url },
+        )
+        assertEquals("video/mp4", page.media.single().mimeType)
+    }
+
+    @Test
     fun `returns nothing for a page without media`() {
         val page = HtmlMediaParser.parse("<html><body>hello</body></html>", base)
 

@@ -80,6 +80,23 @@ class PageContentFirstTest {
     }
 
     @Test
+    fun `parses live session cookie header into host-only cookies`() {
+        val url = "https://page.example.com/watch?v=1".toHttpUrl()
+        val cookies = com.karrar.downloadmanager.platform.adapters.parseCookieHeader(
+            url,
+            "sessionid=abc123; csrftoken=xy=z; malformed",
+        )
+
+        assertEquals(listOf("sessionid", "csrftoken"), cookies.map { it.name })
+        assertEquals(listOf("abc123", "xy=z"), cookies.map { it.value })
+        assertTrue(cookies.all { it.hostOnly && it.domain == "page.example.com" })
+        assertTrue(cookies.all { it.path == "/" })
+        assertTrue(
+            com.karrar.downloadmanager.platform.adapters.parseCookieHeader(url, null).isEmpty()
+        )
+    }
+
+    @Test
     fun `a page with no media fails honestly`() = runBlocking {
         val result = HtmlMediaAdapter().resolve(
             "https://empty.example/".toHttpUrl(),

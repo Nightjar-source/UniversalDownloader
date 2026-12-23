@@ -55,7 +55,14 @@ class AppContainer(context: Context) {
         bandcampAdapter = bandcampAdapter,
         soundCloudAdapter = soundCloudAdapter,
         ytDlpAdapter = ytDlpAdapter,
-        htmlAdapter = HtmlMediaAdapter(),
+        htmlAdapter = HtmlMediaAdapter(
+            // Reuse the in-app browser session for public page fetches; a GET
+            // with live cookies is the fast WebView alternative for pages that
+            // only show media after sign-in, while WebView stays the fallback.
+            cookieHeader = { url ->
+                runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull()
+            },
+        ),
     )
     val linkAnalyzer = LinkAnalyzer(registry, httpClient)
 

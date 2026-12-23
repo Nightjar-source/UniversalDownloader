@@ -1177,9 +1177,8 @@ class DownloadManager(
 
     private companion object {
         /** Mobile Chrome UA: public CDNs reject the default OkHttp agent. */
-        const val USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+        val USER_AGENT =
+            com.karrar.downloadmanager.core.network.RequestIdentities.CHROME_ANDROID
         const val MAX_AUTO_RETRIES = 3
         const val RESTART_WAIT_MS = 4_000L
 

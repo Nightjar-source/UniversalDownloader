@@ -118,28 +118,65 @@ class HomeViewModel(
                         _loading.value = false
                     }
 
-                    val second = if (first.isFast) full.await() else fast.await()
-                    publish(second)
-
-                    // Nothing playable yet (failed extractors or poster images
-                    // only): let an off-screen WebView observe what the page
-                    // itself loads. This is the same path the in-app browser
-                    // uses, so SoundCloud / X / login-wrapped pages resolve.
-                    val currentGrouped = _media.value?.let { FormatClassifier.group(it.formats) }
-                    val missingPlayable = _media.value == null ||
-                        (currentGrouped?.videos.isNullOrEmpty() && currentGrouped?.audios.isNullOrEmpty())
-                    if (missingPlayable && sniffer != null) {
-                        val sniffed = detectSniff(value)
-                        if (sniffed != null) {
-                            val sniffGrouped = FormatClassifier.group(sniffed.formats)
-                            if (sniffGrouped.videos.isNotEmpty() || sniffGrouped.audios.isNotEmpty() ||
-                                _media.value == null
-                            ) {
-                                if (publish(Outcome.Success(sniffed))) {
-                                    _error.value = null
+                    // If the first pass has no playable media, race the other
+                    // pass against the WebView sniffer: a JS/login-wrapped
+                    // page resolves in a few seconds instead of waiting for a
+                    // slow or stuck engine. A playable main result cancels the
+                    // residual sniff; a sniffed result opens the picker early
+                    // while the engine may still enrich it.
+                    val remaining = if (first.isFast) full else fast
+                    var secondOutcome: Outcome<MediaInfo>? = null
+                    val firstPlayable = _media.value?.let { hasPlayableMedia(it) } == true
+                    if (!firstPlayable && sniffer != null) {
+                        val sniff = async { detectSniff(value) }
+                        var mainDone = false
+                        var sniffDone = false
+                        while (!mainDone || !sniffDone) {
+                            val step = select<HomeStep> {
+                                if (!mainDone) remaining.onAwait { HomeStep.Main(it) }
+                                if (!sniffDone) sniff.onAwait { HomeStep.Sniff(it) }
+                            }
+                            when (step) {
+                                is HomeStep.Main -> {
+                                    mainDone = true
+                                    secondOutcome = step.outcome
+                                    publish(step.outcome)
+                                    if (_media.value?.let { hasPlayableMedia(it) } == true) {
+                                        if (!_sheetOpen.value) _sheetOpen.value = true
+                                        _loading.value = false
+                                        if (!sniffDone) {
+                                            sniff.cancel()
+                                            sniffDone = true
+                                        }
+                                    }
+                                }
+                                is HomeStep.Sniff -> {
+                                    sniffDone = true
+                                    val sniffed = step.info
+                                    if (sniffed != null) {
+                                        val sniffGrouped = FormatClassifier.group(sniffed.formats)
+                                        if (sniffGrouped.videos.isNotEmpty() ||
+                                            sniffGrouped.audios.isNotEmpty() ||
+                                            _media.value == null
+                                        ) {
+                                            if (publish(Outcome.Success(sniffed))) {
+                                                _error.value = null
+                                                if (!_sheetOpen.value) _sheetOpen.value = true
+                                                _loading.value = false
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        val second = remaining.await()
+                        secondOutcome = second
+                        publish(second)
+                    }
+                    if (_media.value != null && !_sheetOpen.value) {
+                        _sheetOpen.value = true
+                        _loading.value = false
                     }
                     if (_media.value == null && imageOnlyFast && publish(first.outcome)) {
                         _sheetOpen.value = true
@@ -147,8 +184,8 @@ class HomeViewModel(
                     }
 
                     if (_media.value == null) {
-                        val primary = if (first.isFast) second else first.outcome
-                        val fallback = if (first.isFast) first.outcome else second
+                        val primary = if (first.isFast) secondOutcome else first.outcome
+                        val fallback = if (first.isFast) first.outcome else secondOutcome
                         val failure = listOfNotNull(primary, fallback)
                             .filterIsInstance<Outcome.Failure>()
                             .firstOrNull()
@@ -217,6 +254,11 @@ class HomeViewModel(
         }
         if (better) _media.value = outcome.value
         return _media.value != null
+    }
+
+    private fun hasPlayableMedia(info: MediaInfo): Boolean {
+        val grouped = FormatClassifier.group(info.formats)
+        return grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty()
     }
 
     /** Shared-link flow: choose a safe best format and start immediately; no sheet required. */
@@ -345,6 +387,12 @@ private data class Detection(
     val isFast: Boolean,
     val outcome: Outcome<MediaInfo>,
 )
+
+/** Race step between a detection pass and the optional WebView sniffer. */
+private sealed interface HomeStep {
+    data class Main(val outcome: Outcome<MediaInfo>) : HomeStep
+    data class Sniff(val info: MediaInfo?) : HomeStep
+}
 
 /** Best immediate choices for shared links, including mixed, image-only, and audio-only pages. */
 internal fun preferredDownloadFormats(info: MediaInfo): List<MediaFormat> {

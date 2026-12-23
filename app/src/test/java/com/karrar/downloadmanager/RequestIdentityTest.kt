@@ -41,6 +41,17 @@ class RequestIdentityTest {
     }
 
     @Test
+    fun `chrome identities expose matching client hints and app agents do not`() {
+        val browser = RequestIdentities.browserForHost("www.example.com")
+        val hints = RequestIdentities.clientHints(browser.userAgent)
+        assertEquals("?1", hints["Sec-CH-UA-Mobile"])
+        assertEquals("\"Android\"", hints["Sec-CH-UA-Platform"])
+        assertTrue(hints["Sec-CH-UA"]!!.contains("Google Chrome"))
+        assertTrue(RequestIdentities.clientHints("facebookexternalhit/1.1").isEmpty())
+        assertTrue(RequestIdentities.clientHints(RequestIdentities.forHost("www.instagram.com").userAgent).isEmpty())
+    }
+
+    @Test
     fun `the visible browser never pretends to be an app`() {
         val browser = RequestIdentities.browserForHost("www.instagram.com")
         assertTrue(browser.userAgent.startsWith("Mozilla/5.0"))

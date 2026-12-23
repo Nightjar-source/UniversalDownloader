@@ -215,6 +215,20 @@ fun BrowserScreen(
                     settings.mediaPlaybackRequiresUserGesture = true
                     settings.loadsImagesAutomatically = true
                     settings.databaseEnabled = true
+                    // Modern page rendering + pinch zoom with no on-screen
+                    // zoom buttons (wide-viewport sites render readable).
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.setSupportZoom(true)
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    // Keep https pages working when only passive http media
+                    // is embedded; active mixed content stays blocked.
+                    settings.mixedContentMode =
+                        android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        settings.safeBrowsingEnabled = true
+                    }
                     // Let Android system password/autofill providers
                     // (Samsung, Google, Chrome-style keystores) offer saved
                     // logins and field suggestions inside the page.
@@ -245,10 +259,13 @@ fun BrowserScreen(
                         when (event.actionMasked) {
                             android.view.MotionEvent.ACTION_DOWN -> {
                                 pullStartY = event.y
-                                pullArmed = view.scrollY == 0 && !view.canScrollVertically(-1)
+                                pullArmed = event.pointerCount == 1 &&
+                                    view.scrollY == 0 && !view.canScrollVertically(-1)
                             }
                             android.view.MotionEvent.ACTION_MOVE -> {
-                                if (pullArmed && event.y - pullStartY > 240f) {
+                                if (pullArmed && event.pointerCount == 1 &&
+                                    event.y - pullStartY > 240f
+                                ) {
                                     pullArmed = false
                                     refreshing = true
                                     (view as? android.webkit.WebView)?.reload()
@@ -260,6 +277,36 @@ fun BrowserScreen(
                         false
                     }
                     webViewClient = object : WebViewClient() {
+                        /**
+                         * Keep http(s) navigation inside the in-app browser;
+                         * hand external schemes (mailto:, tel:, market:, app
+                         * links…) to their installed app instead of showing
+                         * WebView's ERR_UNKNOWN_URL_SCHEME page.
+                         */
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                        ): Boolean {
+                            val uri = request?.url ?: return false
+                            val scheme = uri.scheme?.lowercase().orEmpty()
+                            if (scheme == "http" || scheme == "https" ||
+                                scheme == "about" || scheme == "javascript"
+                            ) return false
+                            return runCatching {
+                                val intent = if (scheme == "intent") {
+                                    Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
+                                        addCategory(Intent.CATEGORY_BROWSABLE)
+                                        component = null
+                                        selector = null
+                                    }
+                                } else {
+                                    Intent(Intent.ACTION_VIEW, uri)
+                                }
+                                context.startActivity(intent)
+                                true
+                            }.getOrDefault(true)
+                        }
+
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             pageProgress = 0
                             // A new page starts on the app's M3 Expressive bars
