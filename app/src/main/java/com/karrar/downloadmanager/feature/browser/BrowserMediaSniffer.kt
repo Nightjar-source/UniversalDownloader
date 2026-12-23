@@ -63,6 +63,9 @@ object BrowserMediaSniffer {
         ) {
             return path.contains("/aweme/v1/play") || query.contains("video_id")
         }
+        // Common signed media endpoints with no file extension.
+        if (h.contains("googlevideo.com") && path.contains("videoplayback")) return true
+        if (path.contains("videoplayback") && (query.contains("mime=video") || query.contains("mime=audio"))) return true
         // Extension-less CDN endpoints that declare their real MIME in the query
         // (Snapchat/TikTok-style media stores) are whole media files, not pages.
         if (query.contains("mime_type=video_mp4") || query.contains("mime_type=video_webm") ||
@@ -116,15 +119,27 @@ object BrowserMediaSniffer {
                 mime = declared
             }
             isExtensionlessMedia(url.host, path, query) -> {
-                container = when {
-                    query.contains("mime_type=video_webm") -> "webm"
-                    query.contains("mime_type=audio_mp4") -> "m4a"
-                    else -> "mp4"
-                }
-                mime = when (container) {
-                    "webm" -> "video/webm"
-                    "m4a" -> "audio/mp4"
-                    else -> "video/mp4"
+                val hinted = queryMime(query)
+                if (hinted != null) {
+                    mime = hinted
+                    container = when {
+                        hinted.contains("webm") -> "webm"
+                        hinted.contains("mp4") && hinted.startsWith("audio/") -> "m4a"
+                        hinted.contains("mp4") -> "mp4"
+                        hinted.contains("quicktime") -> "mov"
+                        else -> hinted.substringAfter('/')
+                    }
+                } else {
+                    container = when {
+                        query.contains("mime_type=video_webm") -> "webm"
+                        query.contains("mime_type=audio_mp4") -> "m4a"
+                        else -> "mp4"
+                    }
+                    mime = when (container) {
+                        "webm" -> "video/webm"
+                        "m4a" -> "audio/mp4"
+                        else -> "video/mp4"
+                    }
                 }
             }
             else -> return null
@@ -161,6 +176,16 @@ object BrowserMediaSniffer {
             status = SupportStatus.EXPERIMENTAL,
             extractor = "browser",
         )
+    }
+
+    private fun queryMime(query: String): String? {
+        val raw = Regex("""(?:^|[&?])mime=([^&]+)""")
+            .find(query)?.groupValues?.getOrNull(1)
+            ?: return null
+        val decoded = runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+            .lowercase()
+            .substringBefore(';')
+        return decoded.takeIf { it.startsWith("video/") || it.startsWith("audio/") }
     }
 
     private const val MAX_TITLE = 120

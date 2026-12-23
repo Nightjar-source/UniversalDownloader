@@ -102,4 +102,15 @@ class BrowserMediaSnifferTest {
         assertNull(BrowserMediaSniffer.sniff("blob:https://douyin.com/123", null, page, null, ua))
         assertNull(BrowserMediaSniffer.sniff("data:video/mp4;base64,AAAA", null, page, null, ua))
     }
+
+    @Test
+    fun `googlevideo videoplayback is recognized as media`() {
+        val url = "https://rr5---sn-example.googlevideo.com/videoplayback?expire=1&mime=video%2Fmp4&itag=22"
+        val info = BrowserMediaSniffer.sniff(url, null, "https://www.youtube.com/watch?v=abc", "YT", ua)
+        assertNotNull(info)
+        val format = info!!.formats.single()
+        assertEquals("video/mp4", format.mimeType)
+        assertEquals("mp4", format.container)
+        assertTrue(format.hasVideo)
+    }
 }
