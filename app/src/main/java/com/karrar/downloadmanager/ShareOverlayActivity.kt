@@ -101,6 +101,9 @@ class ShareOverlayActivity : ComponentActivity() {
                         onDownloadAll = { formats ->
                             enqueueSelected(container, info, formats)
                         },
+                        onDownloadPlaylist = {
+                            enqueuePlaylist(container, info)
+                        },
                     )
                 } else {
                     ShareOverlayCard(
@@ -213,6 +216,19 @@ class ShareOverlayActivity : ComponentActivity() {
                 is Outcome.Failure -> {
                     notice = errorText(outcome.error)
                 }
+            }
+        }
+    }
+
+    private fun enqueuePlaylist(container: AppContainer, info: MediaInfo) {
+        if (info.playlistEntries.isEmpty()) {
+            notice = getString(R.string.no_formats)
+            return
+        }
+        lifecycleScope.launch {
+            when (val outcome = container.downloadManager.enqueuePlaylist(info)) {
+                is Outcome.Success -> notice = getString(R.string.share_overlay_working)
+                is Outcome.Failure -> notice = errorText(outcome.error)
             }
         }
     }

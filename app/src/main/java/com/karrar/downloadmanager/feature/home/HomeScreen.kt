@@ -581,6 +581,10 @@ fun HomeScreen(
                 onRequestNotifications()
                 viewModel.downloadAll(formats)
             },
+            onDownloadPlaylist = {
+                onRequestNotifications()
+                viewModel.downloadPlaylist()
+            },
             onOpenBrowser = {
                 val target = media?.sourceUrl ?: input.trim()
                 viewModel.hideFormats()

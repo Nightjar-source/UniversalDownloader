@@ -110,6 +110,7 @@ fun FormatPickerSheet(
     onDismiss: () -> Unit,
     onDownload: (MediaFormat) -> Unit,
     onDownloadAll: (List<MediaFormat>) -> Unit,
+    onDownloadPlaylist: (() -> Unit)? = null,
     /** Opens the current link in the in-app browser to try another quality. */
     onOpenBrowser: (() -> Unit)? = null,
     notice: String? = null,
@@ -193,10 +194,23 @@ fun FormatPickerSheet(
                     text = stringResource(R.string.choose_quality),
                     style = MaterialTheme.typography.headlineSmall,
                 )
+                if (info.isPlaylist && onDownloadPlaylist != null) {
+                    Spacer(Modifier.height(8.dp))
+                    val playlistShape = MaterialTheme.shapes.large
+                    Button(
+                        onClick = onDownloadPlaylist,
+                        modifier = Modifier.fillMaxWidth().luminousAura(playlistShape),
+                        shape = playlistShape,
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.download_all_playlist, info.playlistEntries.size))
+                    }
+                }
                 if (allFormats.size > 1) {
                     Spacer(Modifier.height(8.dp))
                     val allShape = MaterialTheme.shapes.large
-                    Button(
+                    OutlinedButton(
                         onClick = { onDownloadAll(allFormats) },
                         modifier = Modifier.fillMaxWidth().luminousAura(allShape),
                         shape = allShape,

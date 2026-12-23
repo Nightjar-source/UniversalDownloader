@@ -2,6 +2,7 @@ package com.karrar.downloadmanager.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,6 +152,75 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                 }
                 Switch(checked = settings.wifiOnly, onCheckedChange = viewModel::setWifiOnly)
+            }
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
+        item { SectionTitle(R.string.settings_download_engine, Icons.Filled.Settings) }
+        item { SwitchRow(stringResource(R.string.settings_aria2c), stringResource(R.string.settings_aria2c_desc), settings.aria2cEnabled, viewModel::setAria2cEnabled) }
+        item { SwitchRow(stringResource(R.string.settings_embed_metadata), stringResource(R.string.settings_embed_metadata_desc), settings.embedMetadata, viewModel::setEmbedMetadata) }
+        item { SwitchRow(stringResource(R.string.settings_embed_thumbnail), stringResource(R.string.settings_embed_thumbnail_desc), settings.embedThumbnail, viewModel::setEmbedThumbnail) }
+        item {
+            Column {
+                SwitchRow(stringResource(R.string.settings_embed_subtitles), stringResource(R.string.settings_embed_subtitles_desc), settings.embedSubtitles, viewModel::setEmbedSubtitles)
+                if (settings.embedSubtitles) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = settings.subtitleLangs,
+                        onValueChange = viewModel::setSubtitleLangs,
+                        label = { Text(stringResource(R.string.settings_subtitle_langs)) },
+                        supportingText = { Text(stringResource(R.string.settings_subtitle_langs_desc)) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
+        item { SectionTitle(R.string.settings_custom_commands, Icons.Filled.Settings) }
+        item {
+            val templates by viewModel.commandTemplates.collectAsState()
+            val cmdState by viewModel.customCommandState.collectAsState()
+            var templateName by remember { mutableStateOf("") }
+            var templateText by remember { mutableStateOf("") }
+            var runUrl by remember { mutableStateOf("") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = templateName, onValueChange = { templateName = it },
+                    label = { Text(stringResource(R.string.settings_custom_command_name)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = templateText, onValueChange = { templateText = it },
+                    label = { Text(stringResource(R.string.settings_custom_command_template)) },
+                    supportingText = { Text(stringResource(R.string.settings_custom_command_hint)) },
+                    modifier = Modifier.fillMaxWidth(), minLines = 2
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = runUrl, onValueChange = { runUrl = it },
+                    label = { Text(stringResource(R.string.settings_custom_command_url)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilledTonalButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.saveCommandTemplate(templateName, templateText) }) {
+                        Text(stringResource(R.string.settings_custom_command_save))
+                    }
+                    androidx.compose.material3.Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.runCustomCommand(runUrl, templateText) }, enabled = runUrl.isNotBlank() && templateText.isNotBlank()) {
+                        Text(stringResource(R.string.settings_custom_command_run))
+                    }
+                }
+                if (!cmdState.isNullOrBlank()) {
+                    Text(cmdState ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                templates.forEach { t ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clickable { templateName = t.name; templateText = t.template }) {
+                            Text(t.name, style = MaterialTheme.typography.titleSmall)
+                            Text(t.template, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        }
+                        androidx.compose.material3.TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.deleteCommandTemplate(t.id) }) {
+                            Text(stringResource(R.string.settings_custom_command_delete))
+                        }
+                    }
+                }
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
@@ -501,4 +571,23 @@ private fun chip(
         label = { Text(stringResource(label)) },
         leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
     )
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            Text(description, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }

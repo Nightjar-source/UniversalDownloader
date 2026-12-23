@@ -17,6 +17,7 @@ import com.karrar.downloadmanager.core.network.RequestIdentity
 import com.karrar.downloadmanager.core.security.EngineErrorText
 import com.karrar.downloadmanager.core.storage.SafeFileNames
 import com.karrar.downloadmanager.platform.adapters.DirectMediaAdapter
+import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -49,8 +50,9 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         if (ready) return
         synchronized(this) {
             if (ready) return
-            // Optional helper must not disable progressive-format extraction.
+            // Optional helpers must not disable extraction.
             runCatching { FFmpeg.getInstance().init(context.applicationContext) }
+            runCatching { Aria2c.getInstance().init(context.applicationContext) }
             try {
                 YoutubeDL.getInstance().init(context.applicationContext)
                 ready = true
@@ -170,9 +172,10 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
 
         suspend fun attempt(
             proxy: com.karrar.downloadmanager.core.network.ProxyEndpoint?,
+            useAria2c: Boolean = request.useAria2c,
         ): DownloadResult {
             val ytRequest = YoutubeDLRequest(source)
-                .addOption("--no-playlist")
+                .addOption(if (request.noPlaylist) "--no-playlist" else "--yes-playlist")
                 .applyIdentity(source, proxy)
                 .addOption("--no-mtime")
                 .addOption("--newline")
@@ -189,6 +192,12 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 .addOption("--print", "after_move:filepath")
                 .addOption("-o", outputTemplate)
 
+            if (useAria2c) {
+                ytRequest.addOption("--downloader", "libaria2c.so")
+                val args = request.aria2cArgs.trim().ifBlank { DownloadRequest.DEFAULT_ARIA2C_ARGS }
+                if (args.isNotBlank()) ytRequest.addOption("--downloader-args", args)
+            }
+
             if (request.audioOnly) {
                 // Honour the audio format the user picked; explicit MP3 extraction
                 // always starts from bestaudio with best combined fallback. FFmpeg
@@ -204,6 +213,11 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 ytRequest.addOption("--extract-audio")
                     .addOption("--audio-format", "mp3")
                     .addOption("--audio-quality", "0")
+                if (request.embedMetadata) ytRequest.addOption("--embed-metadata")
+                if (request.embedThumbnail) {
+                    ytRequest.addOption("--embed-thumbnail")
+                    ytRequest.addOption("--convert-thumbnails", "jpg")
+                }
             } else {
                 // Prefer progressive or merge video+audio to avoid failures on video-only format ids.
                 val f = when {
@@ -223,15 +237,26 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
                 }
                 ytRequest.addOption("-f", f)
                 ytRequest.addOption("--merge-output-format", "mp4")
+                if (request.embedMetadata) ytRequest.addOption("--embed-metadata")
+                if (request.embedThumbnail) ytRequest.addOption("--embed-thumbnail")
+                if (request.embedSubtitles) {
+                    ytRequest.addOption("--embed-subs")
+                    val langs = request.subtitleLangs?.trim().orEmpty().ifBlank { "all" }
+                    ytRequest.addOption("--sub-langs", langs)
+                    if (request.writeAutoSubs) ytRequest.addOption("--write-auto-subs")
+                    ytRequest.addOption("--convert-subs", "srt")
+                }
             }
             request.maxHeight?.let { height ->
                 if (height > 0) ytRequest.addOption("-S", "res:$height")
             }
             request.requestHeaders.forEach { (name, value) ->
                 val safeName = name.trim()
-                val headerBlocked = safeName.equals("Cookie", ignoreCase = true) ||
-                    safeName.equals("Set-Cookie", ignoreCase = true) ||
-                    safeName.equals("Authorization", ignoreCase = true)
+                // Allow Cookie (live session, in-memory only) for login-gated pages;
+                // keep blocking auth/set-cookie persistence-style headers.
+                val headerBlocked = safeName.equals("Set-Cookie", ignoreCase = true) ||
+                    safeName.equals("Authorization", ignoreCase = true) ||
+                    safeName.equals("Proxy-Authorization", ignoreCase = true)
                 val malformed = safeName.any { it == '\r' || it == '\n' || it == ':' } ||
                     value.any { it == '\r' || it == '\n' }
                 if (safeName.isNotBlank() && !headerBlocked && !malformed) {
