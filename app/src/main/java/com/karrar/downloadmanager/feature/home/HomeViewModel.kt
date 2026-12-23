@@ -368,6 +368,30 @@ class HomeViewModel(
         }
     }
 
+    fun downloadPlaylist() {
+        val info = _media.value ?: return
+        if (!info.isPlaylist) return
+        scope.launch {
+            try {
+                when (val result = manager.enqueuePlaylist(info)) {
+                    is Outcome.Success -> {
+                        _notice.value = R.string.download_added
+                        _sheetOpen.value = false
+                        _media.value = null
+                        _input.value = ""
+                    }
+                    is Outcome.Failure -> _error.value = result.error
+                }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                _error.value = AppError.Engine(
+                    com.karrar.downloadmanager.core.security.EngineErrorText
+                        .sanitize(t, "could not queue playlist downloads")
+                )
+            }
+        }
+    }
+
     fun consumeNotice() {
         _notice.value = null
     }

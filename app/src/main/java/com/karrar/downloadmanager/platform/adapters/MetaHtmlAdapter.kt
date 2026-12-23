@@ -7,6 +7,7 @@ import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.model.PlatformCapabilities
 import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.security.EngineErrorText
+import android.webkit.CookieManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -59,16 +60,24 @@ abstract class MetaHtmlAdapter(
 
     override suspend fun resolve(url: HttpUrl, client: OkHttpClient): Outcome<MediaInfo> =
         withContext(Dispatchers.IO) {
+            val pageUrl = canonicalPage(url)
             val request = try {
-                Request.Builder()
-                    .url(canonicalPage(url))
-                    .header("User-Agent", CRAWLER_USER_AGENT)
+                val cookie = runCatching { CookieManager.getInstance().getCookie(pageUrl) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: runCatching { CookieManager.getInstance().getCookie(url.toString()) }.getOrNull()?.takeIf { it.isNotBlank() }
+                val ua = if (!cookie.isNullOrBlank()) BROWSER_USER_AGENT else CRAWLER_USER_AGENT
+                val builder = Request.Builder()
+                    .url(pageUrl)
+                    .header("User-Agent", ua)
                     .header(
                         "Accept",
                         "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                     )
                     .header("Accept-Language", "en-US,en;q=0.9,ar;q=0.8")
-                    .build()
+                    .header("Referer", "https://${url.host}/")
+                if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
+                builder.build()
             } catch (t: Throwable) {
                 return@withContext Outcome.Failure(
                     AppError.Engine(EngineErrorText.sanitize(t, "invalid $displayName request"))
@@ -225,6 +234,8 @@ abstract class MetaHtmlAdapter(
          */
         const val CRAWLER_USER_AGENT =
             "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+        private const val BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
         private const val MAX_HTML_CHARS = 3 * 1024 * 1024
         private const val MAX_SIZE_PROBES = 40

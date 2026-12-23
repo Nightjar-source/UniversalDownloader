@@ -15,6 +15,7 @@ import com.karrar.downloadmanager.core.database.DownloadRepository
 import com.karrar.downloadmanager.core.database.LibraryRepository
 import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.AppErrorException
+import com.karrar.downloadmanager.core.model.AppSettings
 import com.karrar.downloadmanager.core.model.DownloadItem
 import com.karrar.downloadmanager.core.model.DownloadState
 import com.karrar.downloadmanager.core.model.LibraryItem
@@ -211,6 +212,46 @@ class DownloadManager(
         } else {
             Outcome.Success(added)
         }
+    }
+
+    /** Enqueue all playlist items (one click). */
+    suspend fun enqueuePlaylist(
+        info: MediaInfo,
+        preferred: MediaFormat? = null,
+    ): Outcome<List<DownloadItem>> {
+        val entries = info.playlistEntries
+        if (entries.isEmpty()) return Outcome.Failure(AppError.Unknown)
+        val added = mutableListOf<DownloadItem>()
+        var lastFailure: AppError? = null
+        entries.forEachIndexed { idx, entry ->
+            val source = entry.url.takeIf { it.isHttpUrl() } ?: return@forEachIndexed
+            val title = entry.title.ifBlank { info.title }
+            val format = (preferred ?: info.formats.firstOrNull() ?: MediaFormat(
+                id = "best",
+                label = "Best available",
+                mimeType = "video/mp4",
+                directUrl = source,
+                hasVideo = true,
+                hasAudio = true,
+            )).copy(
+                id = if ((preferred?.id ?: "best") == "best") "best" else (preferred?.id ?: "best"),
+                directUrl = source,
+                sourceUrl = source,
+                thumbnailUrl = entry.thumbnailUrl ?: info.thumbnailUrl,
+                itemKey = "playlist-${entry.index ?: (idx + 1)}",
+            )
+            val entryInfo = info.copy(
+                title = title,
+                sourceUrl = source,
+                thumbnailUrl = entry.thumbnailUrl ?: info.thumbnailUrl,
+                playlistEntries = emptyList(),
+            )
+            when (val result = enqueue(entryInfo, format, outputTitleSuffix = " ${(entry.index ?: (idx + 1))}")) {
+                is Outcome.Success -> added += result.value
+                is Outcome.Failure -> lastFailure = result.error
+            }
+        }
+        return if (added.isEmpty()) Outcome.Failure(lastFailure ?: AppError.Unknown) else Outcome.Success(added)
     }
 
     /**
@@ -564,10 +605,11 @@ class DownloadManager(
         item: DownloadItem,
         onProgress: suspend (Long) -> Unit,
     ) {
+        val appSettings = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
         val engine = mediaExtractionEngine
-        if (engine != null && shouldUseEngine(item)) {
+        if (engine != null && shouldUseEngine(item, appSettings.aria2cEnabled)) {
             try {
-                transferWithEngine(engine, item, onProgress)
+                transferWithEngine(engine, item, appSettings, onProgress)
                 return
             } catch (e: AppErrorException) {
                 // The engine re-reads the page; Instagram and friends can refuse
@@ -752,13 +794,27 @@ class DownloadManager(
         }
     }
 
-    private fun shouldUseEngine(item: DownloadItem): Boolean {
+    private fun shouldUseEngine(item: DownloadItem, aria2cEnabled: Boolean): Boolean {
         // Explicit conversions always go through yt-dlp + FFmpeg.
         if (item.formatId == "extract_mp3") return true
-        if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
+        if (item.formatId == "playlist-best") return true
         // Threads exposes a progressive MP4 that already resolved to a signed CDN
         // URL; re-running yt-dlp on the post URL would fail with "Unsupported URL".
         if (item.formatId.startsWith("threads-")) return false
+        if (item.formatId.startsWith("http-")) return false
+
+        // Prefer engine for normal web/media downloads when aria2c is enabled so
+        // transfers use libaria2c.so (multi-connection/retries) via yt-dlp.
+        // Direct image picks stay on the lightweight HTTP path.
+        if (aria2cEnabled && (item.sourceUrl.isHttpUrl() || item.directUrl.isHttpUrl())) {
+            if (item.kind == MediaKind.IMAGE && item.formatId == "direct") return false
+            if (item.formatId == "direct" || item.formatId.startsWith("page-")) {
+                return item.kind != MediaKind.IMAGE
+            }
+            return true
+        }
+
+        if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
         // A progressive file already carries both tracks, so its resolved URL is
         // the file itself. Re-extracting the page was the reason a resolved
         // Instagram format failed right after "download started" (rate limits and
@@ -772,22 +828,40 @@ class DownloadManager(
     private suspend fun transferWithEngine(
         engine: MediaExtractionEngine,
         item: DownloadItem,
+        appSettings: AppSettings,
         onProgress: suspend (Long) -> Unit,
     ) {
         repository.update(item.copy(state = DownloadState.DOWNLOADING, updatedAt = now()))
         val work = workDir(item.id)
         withContext(Dispatchers.IO) { work.mkdirs() }
 
-        var result = engine.download(
-            request = DownloadRequest(
+        val isPlaylistJob = item.formatId == "playlist-best"
+        val liveCookie = sessionCookie(item.directUrl) ?: sessionCookie(item.sourceUrl)
+        val engineHeaders = sanitizedPersistedHeaders(item.requestHeaders).toMutableMap().apply {
+            if (!liveCookie.isNullOrBlank() && keys.none { it.equals("Cookie", true) }) {
+                put("Cookie", liveCookie)
+            }
+        }
+        fun request(formatId: String, forceCombinedAudio: Boolean = false, noPlaylist: Boolean = !isPlaylistJob) =
+            DownloadRequest(
                 id = item.id.toString(),
                 url = item.sourceUrl,
-                formatId = item.formatId,
+                formatId = if (formatId == "playlist-best") "best" else formatId,
                 outputDir = work.absolutePath,
                 audioOnly = item.kind == MediaKind.AUDIO,
                 needsAudioMerge = item.needsAudioMerge,
-                requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
-            ),
+                forceCombinedAudio = forceCombinedAudio,
+                requestHeaders = engineHeaders,
+                useAria2c = appSettings.aria2cEnabled,
+                embedMetadata = appSettings.embedMetadata,
+                embedThumbnail = appSettings.embedThumbnail,
+                embedSubtitles = appSettings.embedSubtitles,
+                subtitleLangs = appSettings.subtitleLangs,
+                noPlaylist = noPlaylist,
+            )
+
+        var result = engine.download(
+            request = request(item.formatId),
             onProgress = engineProgress(item, onProgress),
         )
         // MP3 conversion needs FFmpeg; when it fails, fall back to the original
@@ -795,15 +869,7 @@ class DownloadManager(
         if (result is DownloadResult.Failure && item.formatId == "extract_mp3") {
             withContext(Dispatchers.IO) { work.listFiles()?.forEach { it.delete() } }
             result = engine.download(
-                request = DownloadRequest(
-                    id = item.id.toString(),
-                    url = item.sourceUrl,
-                    formatId = "bestaudio/best",
-                    outputDir = work.absolutePath,
-                    audioOnly = true,
-                    needsAudioMerge = false,
-                    requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
-                ),
+                request = request("bestaudio/best"),
                 onProgress = engineProgress(item, onProgress),
             )
         }
@@ -812,19 +878,19 @@ class DownloadManager(
         if (result is DownloadResult.Failure && item.formatId != "extract_mp3" && item.kind == MediaKind.VIDEO) {
             withContext(Dispatchers.IO) { work.listFiles()?.forEach { it.delete() } }
             result = engine.download(
-                request = DownloadRequest(
-                    id = item.id.toString(),
-                    url = item.sourceUrl,
-                    formatId = "best[ext=mp4][acodec!=none][vcodec!=none]/best[acodec!=none][vcodec!=none]/best",
-                    outputDir = work.absolutePath,
-                    audioOnly = false,
-                    needsAudioMerge = false,
-                    requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
-                ),
+                request = request("best[ext=mp4][acodec!=none][vcodec!=none]/best[acodec!=none][vcodec!=none]/best"),
                 onProgress = engineProgress(item, onProgress),
             )
         }
-        result = ensureAudioTrack(engine, item, work, result, onProgress)
+        // If aria2c failed for an engine-capable source, retry once without it.
+        if (result is DownloadResult.Failure && appSettings.aria2cEnabled) {
+            withContext(Dispatchers.IO) { work.listFiles()?.forEach { it.delete() } }
+            result = engine.download(
+                request = request(item.formatId).copy(useAria2c = false),
+                onProgress = engineProgress(item, onProgress),
+            )
+        }
+        result = ensureAudioTrack(engine, item, work, result, appSettings, onProgress)
 
         when (result) {
             is DownloadResult.Success -> {
@@ -912,6 +978,7 @@ class DownloadManager(
         item: DownloadItem,
         work: File,
         result: DownloadResult,
+        appSettings: AppSettings,
         onProgress: suspend (Long) -> Unit,
     ): DownloadResult {
         val success = result as? DownloadResult.Success ?: return result
@@ -931,6 +998,11 @@ class DownloadManager(
                 needsAudioMerge = true,
                 forceCombinedAudio = true,
                 requestHeaders = sanitizedPersistedHeaders(item.requestHeaders),
+                useAria2c = appSettings.aria2cEnabled,
+                embedMetadata = appSettings.embedMetadata,
+                embedThumbnail = appSettings.embedThumbnail,
+                embedSubtitles = appSettings.embedSubtitles,
+                subtitleLangs = appSettings.subtitleLangs,
             ),
             onProgress = engineProgress(item, onProgress),
         )

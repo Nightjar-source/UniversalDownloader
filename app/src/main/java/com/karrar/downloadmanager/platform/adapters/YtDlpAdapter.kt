@@ -7,8 +7,10 @@ import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
 import com.karrar.downloadmanager.core.model.PlatformCapabilities
+import com.karrar.downloadmanager.core.model.PlaylistEntry
 import com.karrar.downloadmanager.core.model.SupportStatus
 import com.karrar.downloadmanager.core.security.EngineErrorText
+import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -16,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -70,9 +73,10 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
         if (ready) return
         synchronized(this) {
             if (ready) return
-            // FFmpeg is an optional helper: a failure there must not disable
-            // extraction of progressive formats.
+            // FFmpeg/aria2c are optional helpers: a failure there must not disable
+            // extraction. aria2c is used when yt-dlp is asked for libaria2c.so.
             runCatching { FFmpeg.getInstance().init(context) }
+            runCatching { Aria2c.getInstance().init(context) }
             try {
                 YoutubeDL.getInstance().init(context)
                 ready = true
@@ -196,8 +200,78 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
             }
         }
 
+    private fun isPlaylistUrl(url: HttpUrl): Boolean {
+        val u = url.toString().lowercase()
+        val host = url.host.lowercase()
+        return u.contains("list=") ||
+            host.contains("youtube") && (u.contains("/playlist") || u.contains("/feed/") || u.contains("/@")) && u.contains("list=") ||
+            u.contains("/playlist") ||
+            u.contains("/sets/") && host.contains("soundcloud")
+    }
+
     private suspend fun extractOnce(url: HttpUrl): Outcome<MediaInfo> {
         try {
+            val playlistMode = isPlaylistUrl(url)
+            if (playlistMode) {
+                val request = YoutubeDLRequest(url.toString())
+                    .addOption("--flat-playlist")
+                    .addOption("--yes-playlist")
+                    .addOption("--dump-single-json")
+                    .addOption("--skip-download")
+                val response = YoutubeDL.getInstance().execute(request)
+                val body = response.out.lineSequence().lastOrNull { it.trim().startsWith("{") } ?: response.out
+                val root = JSONObject(body)
+                val entriesArr = root.optJSONArray("entries")
+                val entries = buildList {
+                    if (entriesArr != null) {
+                        for (i in 0 until entriesArr.length().coerceAtMost(200)) {
+                            val e = entriesArr.optJSONObject(i) ?: continue
+                            val id = e.optString("id").takeIf { it.isNotBlank() }
+                            val entryUrl = e.optString("url").takeIf { it.startsWith("http") }
+                                ?: e.optString("webpage_url").takeIf { it.startsWith("http") }
+                                ?: id?.let { "https://www.youtube.com/watch?v=$it" }
+                                ?: continue
+                            add(
+                                PlaylistEntry(
+                                    url = entryUrl,
+                                    title = e.optString("title").ifBlank { "Item ${i + 1}" },
+                                    thumbnailUrl = e.optString("thumbnail").takeIf { it.isNotBlank() },
+                                    durationMs = e.optLong("duration").takeIf { it > 0 }?.times(1000L),
+                                    index = i + 1,
+                                )
+                            )
+                        }
+                    }
+                }
+                val title = root.optString("title").ifBlank { context.getString(R.string.untitled) }
+                val thumb = root.optString("thumbnail").takeIf { it.isNotBlank() }
+                val formatsOrPlaceholder = listOf(
+                    MediaFormat(
+                        id = "best",
+                        label = "Best available",
+                        mimeType = "video/mp4",
+                        directUrl = url.toString(),
+                        hasVideo = true,
+                        hasAudio = true,
+                    )
+                )
+                return Outcome.Success(
+                    MediaInfo(
+                        platformId = platformId,
+                        title = title,
+                        sourceUrl = url.toString(),
+                        thumbnailUrl = thumb,
+                        durationMs = null,
+                        formats = formatsOrPlaceholder,
+                        status = SupportStatus.EXPERIMENTAL,
+                        limitation = "Playlist detected; can download all items.",
+                        uploader = root.optString("uploader").takeIf { it.isNotBlank() },
+                        extractor = root.optString("extractor").takeIf { it.isNotBlank() },
+                        playlistEntries = entries.ifEmpty { listOf(PlaylistEntry(url = url.toString(), title = title)) },
+                    )
+                )
+            }
+
             val request = YoutubeDLRequest(url.toString())
                 .addOption("--no-playlist")
             val info = YoutubeDL.getInfo(request)
@@ -247,11 +321,25 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                 )
             }
             val effectiveFormats = formats.ifEmpty { directFallback(info) }
-            if (effectiveFormats.isEmpty()) {
+            val playlistDetected = playlistMode || info.extractor?.contains("playlist", true) == true
+            if (effectiveFormats.isEmpty() && !playlistDetected) {
                 return Outcome.Failure(
                     AppError.Engine("no downloadable formats were returned for this link")
                 )
             }
+            val formatsOrPlaceholder = if (effectiveFormats.isEmpty() && playlistDetected) {
+                listOf(
+                    MediaFormat(
+                        id = "best",
+                        label = "Best available",
+                        mimeType = "video/mp4",
+                        directUrl = url.toString(),
+                        hasVideo = true,
+                        hasAudio = true,
+                    )
+                )
+            } else effectiveFormats
+
             return Outcome.Success(
                 MediaInfo(
                     platformId = platformId,
@@ -260,13 +348,15 @@ class YtDlpAdapter(private val context: Context) : PlatformAdapter {
                     sourceUrl = url.toString(),
                     thumbnailUrl = info.thumbnail?.takeIf { it.isNotBlank() },
                     durationMs = info.duration?.takeIf { it > 0 }?.times(1000L),
-                    formats = effectiveFormats,
+                    formats = formatsOrPlaceholder,
                     status = SupportStatus.EXPERIMENTAL,
-                    limitation = "yt-dlp engine result; platform not individually verified.",
+                    limitation = if (playlistDetected) "Playlist detected; can be downloaded as full playlist."
+                    else "yt-dlp engine result; platform not individually verified.",
                     description = info.description?.takeIf { it.isNotBlank() },
                     uploader = info.uploader?.takeIf { it.isNotBlank() },
                     extractor = info.extractor?.takeIf { it.isNotBlank() }
                         ?: info.extractorKey?.takeIf { it.isNotBlank() },
+                    playlistEntries = if (playlistDetected) listOf(PlaylistEntry(url = url.toString(), title = info.title ?: "Playlist")) else emptyList(),
                 )
             )
         } catch (t: Throwable) {

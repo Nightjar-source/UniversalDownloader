@@ -52,7 +52,28 @@ data class DownloadRequest(
     val forceCombinedAudio: Boolean = false,
     /** Public per-format request headers required by some CDNs; no cookies. */
     val requestHeaders: Map<String, String> = emptyMap(),
-)
+    /** Use bundled aria2c (`libaria2c.so`) as yt-dlp external downloader. */
+    val useAria2c: Boolean = true,
+    /** Raw yt-dlp downloader args passed after `--downloader-args`. */
+    val aria2cArgs: String = DEFAULT_ARIA2C_ARGS,
+    /** Embed metadata tags when supported (e.g. audio title/artist). */
+    val embedMetadata: Boolean = true,
+    /** Embed thumbnail/cover when supported. */
+    val embedThumbnail: Boolean = true,
+    /** Embed subtitles into output container when supported. */
+    val embedSubtitles: Boolean = false,
+    /** Subtitle languages for yt-dlp (`en,ar` / `all` / null). */
+    val subtitleLangs: String? = null,
+    /** Allow auto captions when subtitles are requested. */
+    val writeAutoSubs: Boolean = false,
+    /** Download a single item by default; playlist handled at manager layer. */
+    val noPlaylist: Boolean = true,
+) {
+    companion object {
+        const val DEFAULT_ARIA2C_ARGS =
+            "aria2c:-x8 -s8 -j8 -k1M --file-allocation=none --summary-interval=1 --console-log-level=warn"
+    }
+}
 
 data class DownloadProgress(
     /** Real percent 0..100, or null = indeterminate. Never fabricated. */

@@ -17,8 +17,8 @@ android {
         applicationId = "com.karrar.downloadmanager"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 200
-        versionName = "1.8.23"
+        versionCode = 201
+        versionName = "1.8.24"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // App ships English + Arabic only; drop unused locale resources from deps.
         resourceConfigurations += listOf("en", "ar")
@@ -180,12 +180,13 @@ dependencies {
     implementation(libs.coil.compose)
 
     // Real yt-dlp extraction engine in the shipped app. FFmpeg is required for
-    // video+audio merging and the guaranteed MP3 path. aria2c is intentionally
-    // NOT bundled: the app never passes `--downloader libaria2c.so`, so the
-    // ~6 MB per ABI binary was dead weight (the PoC module still uses it).
-    // GPL-3.0 wrapper + FFmpeg/Python terms: see docs/THIRD_PARTY_LICENSE_AUDIT.md.
+    // video+audio merging and the guaranteed MP3 path. aria2c is bundled as
+    // yt-dlp's external downloader (`libaria2c.so`) for faster multi-connection
+    // transfers and resilient retries on large media.
+    // GPL-3.0 wrapper + FFmpeg/Python/aria2 terms: see docs/THIRD_PARTY_LICENSE_AUDIT.md.
     implementation(libs.youtubedl.android.library)
     implementation(libs.youtubedl.android.ffmpeg)
+    implementation(libs.youtubedl.android.aria2c)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

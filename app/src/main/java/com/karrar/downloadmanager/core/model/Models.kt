@@ -73,6 +73,18 @@ data class MediaInfo(
     val subtitles: List<MediaSubtitle> = emptyList(),
     /** Real extractor id reported by the engine, e.g. `youtube`, `tiktok`. */
     val extractor: String? = null,
+    /** Playlist entries when the URL is a playlist/mix/feed. */
+    val playlistEntries: List<PlaylistEntry> = emptyList(),
+) {
+    val isPlaylist: Boolean get() = playlistEntries.isNotEmpty()
+}
+
+data class PlaylistEntry(
+    val url: String,
+    val title: String,
+    val thumbnailUrl: String? = null,
+    val durationMs: Long? = null,
+    val index: Int? = null,
 )
 
 data class MediaSubtitle(
@@ -165,6 +177,16 @@ data class AppSettings(
     val proxyEnabled: Boolean = true,
     /** ISO-3166 alpha-2 exit country, or null for any country. */
     val proxyCountry: String? = null,
+    /** Use bundled aria2c as yt-dlp external downloader when available. */
+    val aria2cEnabled: Boolean = true,
+    /** Embed metadata tags into extracted/downloaded media when supported. */
+    val embedMetadata: Boolean = true,
+    /** Embed thumbnail/cover into media when supported. */
+    val embedThumbnail: Boolean = true,
+    /** Embed subtitles into video outputs when subtitles are available/selected. */
+    val embedSubtitles: Boolean = false,
+    /** Subtitle languages passed to yt-dlp (e.g. "en,ar" or "all"). */
+    val subtitleLangs: String = "en,ar",
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
