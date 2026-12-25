@@ -798,28 +798,23 @@ class DownloadManager(
         // Explicit conversions always go through yt-dlp + FFmpeg.
         if (item.formatId == "extract_mp3") return true
         if (item.formatId == "playlist-best") return true
+        if (item.formatId == "custom-command") return true
         // Threads exposes a progressive MP4 that already resolved to a signed CDN
         // URL; re-running yt-dlp on the post URL would fail with "Unsupported URL".
         if (item.formatId.startsWith("threads-")) return false
         if (item.formatId.startsWith("http-")) return false
 
-        // Prefer engine for normal web/media downloads when aria2c is enabled so
-        // transfers use libaria2c.so (multi-connection/retries) via yt-dlp.
-        // Direct image picks stay on the lightweight HTTP path.
-        if (aria2cEnabled && (item.sourceUrl.isHttpUrl() || item.directUrl.isHttpUrl())) {
+        // Prefer engine for web/media downloads so aria2c can be used by yt-dlp.
+        if (item.sourceUrl.isHttpUrl() || item.directUrl.isHttpUrl()) {
             if (item.kind == MediaKind.IMAGE && item.formatId == "direct") return false
+            // Direct audio/video files (mp3/mp4 etc.) can be downloaded via yt-dlp+aria2c.
             if (item.formatId == "direct" || item.formatId.startsWith("page-")) {
-                return item.kind != MediaKind.IMAGE
+                return item.kind == MediaKind.VIDEO || item.kind == MediaKind.AUDIO || aria2cEnabled
             }
             return true
         }
 
         if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
-        // A progressive file already carries both tracks, so its resolved URL is
-        // the file itself. Re-extracting the page was the reason a resolved
-        // Instagram format failed right after "download started" (rate limits and
-        // cookie requirements). Captured session headers travel with the item,
-        // so the direct request stays valid without the engine.
         if (!item.needsAudioMerge && item.directUrl.isHttpUrl()) return false
         if (item.directUrl == item.sourceUrl) return false
         return item.sourceUrl.isHttpUrl()
