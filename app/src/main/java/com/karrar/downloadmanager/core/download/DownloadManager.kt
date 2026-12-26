@@ -497,7 +497,7 @@ class DownloadManager(
                 // Blocking socket/engine work must never run on the main thread:
                 // a stalled transfer used to freeze the whole UI.
                 withContext(Dispatchers.IO) {
-                    transfer(item) { bytes ->
+                    transfer(item, onProgress = { bytes ->
                         val current = repository.get(id)
                         if (current != null) {
                             repository.update(current.copy(bytesDownloaded = bytes, updatedAt = now()))
