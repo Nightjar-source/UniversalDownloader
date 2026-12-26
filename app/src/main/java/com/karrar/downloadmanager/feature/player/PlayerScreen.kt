@@ -160,7 +160,7 @@ fun PlayerScreen(
     // Images are not decodable by ExoPlayer; show them in the same full-screen
     // surface so the library stays playable from one place.
     if (item.kind == MediaKind.IMAGE) {
-        ImageViewer(item, onBack)
+        ImageViewer(item, onBack, onOpenBrowser)
         return
     }
 
@@ -815,7 +815,7 @@ private fun SeekStepButton(
 }
 
 @Composable
-private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
+private fun ImageViewer(item: LibraryItem, onBack: () -> Unit, onOpenBrowser: (String) -> Unit = {}) {
     val context = LocalContext.current
     val model = remember(item.filePath) {
         if (item.filePath.startsWith("/")) Uri.fromFile(File(item.filePath))
@@ -1255,4 +1255,5 @@ private val PinchOffsetSaver = listSaver<Offset, Float>(
     save = { listOf(it.x, it.y) },
     restore = { Offset(it[0], it[1]) },
 )
+
 
