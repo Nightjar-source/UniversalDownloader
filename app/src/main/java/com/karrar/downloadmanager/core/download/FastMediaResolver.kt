@@ -68,7 +68,7 @@ class FastMediaResolver(
         // the picker and replaces those working MP4s with DASH-only 1080p
         // formats whose CDN URLs frequently fail with HTTP 416.
         if (first.isFast && firstInfo != null && firstGrouped != null &&
-            isCompleteDirectMp4Set(firstGrouped)
+            isMetaFamilyUrl(url) && isCompleteDirectMp4Set(firstGrouped)
         ) {
             full.cancel()
             return@coroutineScope Outcome.Success(firstInfo)
@@ -179,12 +179,29 @@ class FastMediaResolver(
     private fun isCompleteDirectMp4Set(grouped: com.karrar.downloadmanager.core.model.GroupedFormats): Boolean {
         if (grouped.videos.isEmpty()) return false
         return grouped.videos.all { f ->
-            val url = f.directUrl.lowercase()
-            (url.startsWith("https://") || url.startsWith("http://")) &&
-                !url.contains(".m3u8") && !url.contains(".mpd") &&
+            val direct = f.directUrl.lowercase()
+            (direct.startsWith("https://") || direct.startsWith("http://")) &&
+                !direct.contains(".m3u8") && !direct.contains(".mpd") &&
                 f.container.equals("mp4", ignoreCase = true) &&
                 f.hasVideo && f.hasAudio
         }
+    }
+
+    private fun isMetaFamilyUrl(raw: String): Boolean {
+        val host = runCatching { java.net.URI(raw).host?.lowercase().orEmpty() }
+            .getOrDefault("")
+            .removePrefix("www.")
+            .removePrefix("m.")
+            .removePrefix("l.")
+            .removePrefix("mobile.")
+        if (host.isBlank()) return false
+        return host == "instagram.com" || host.endsWith(".instagram.com") ||
+            host == "instagr.am" || host.endsWith(".instagr.am") ||
+            host == "threads.net" || host.endsWith(".threads.net") ||
+            host == "threads.com" || host.endsWith(".threads.com") ||
+            host == "facebook.com" || host.endsWith(".facebook.com") ||
+            host == "fb.watch" || host.endsWith(".fb.watch") ||
+            host == "fb.com" || host.endsWith(".fb.com")
     }
 
     private data class Detection(
