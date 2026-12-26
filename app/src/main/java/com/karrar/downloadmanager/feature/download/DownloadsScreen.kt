@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,24 +113,30 @@ fun DownloadsScreen(
     // get a configuration-aware value instead of a stale context lookup.
     val messageText = message?.let { stringResource(it) }
 
-    // One in-app notice surface for every action here. It floats above the list
-    // and the picker sheet, and it can be swiped away, instead of a system toast
-    // that appears under the sheet and ignores the app theme.
+    // Every action here publishes to the single app-level notice surface,
+    // hosted by AppRoot or by the format sheet while it is open.
     var localNotice by remember { mutableStateOf<String?>(null) }
     val noticeText = messageText ?: localNotice
-    AppNoticeBar(
-        message = noticeText,
-        onDismiss = {
-            localNotice = null
-            if (message != null) viewModel.clearMessage()
-        },
-    )
+    LaunchedEffect(noticeText) {
+        val text = noticeText ?: return@LaunchedEffect
+        com.karrar.downloadmanager.core.designsystem.AppNotices.show(
+            text,
+            com.karrar.downloadmanager.core.designsystem.NoticeKind.INFO,
+        )
+        localNotice = null
+        if (message != null) viewModel.clearMessage()
+    }
 
     // Cancel and remove both ask first: two failing taps used to cancel an
     // already-cancelled row and leave the file untouched. One dialog owns both
     // actions, above every row.
     var pendingAction by remember { mutableStateOf<DownloadAction?>(null) }
-    val noticeFromResource: (Int) -> Unit = { res -> localNotice = resources.getString(res) }
+    val noticeFromResource: (Int) -> Unit = { res ->
+        com.karrar.downloadmanager.core.designsystem.AppNotices.show(
+            resources.getString(res),
+            com.karrar.downloadmanager.core.designsystem.NoticeKind.INFO,
+        )
+    }
 
     Box(Modifier.fillMaxSize()) {
         if (activeItems.isEmpty()) {

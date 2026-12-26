@@ -238,7 +238,7 @@ abstract class MetaHtmlAdapter(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
         private const val MAX_HTML_CHARS = 3 * 1024 * 1024
-        private const val MAX_SIZE_PROBES = 40
-        private const val SIZE_PROBE_TIMEOUT_MS = 4_000L
+        private const val MAX_SIZE_PROBES = 8
+        private const val SIZE_PROBE_TIMEOUT_MS = 1_500L
     }
 }

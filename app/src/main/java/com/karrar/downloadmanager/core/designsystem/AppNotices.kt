@@ -17,6 +17,14 @@ object AppNotices {
     private val _current = MutableStateFlow<Notice?>(null)
     val current: StateFlow<Notice?> = _current.asStateFlow()
 
+    /** True while a full-screen sheet hosts the notice in its own window. */
+    private val _sheetHost = MutableStateFlow(false)
+    val sheetHost: StateFlow<Boolean> = _sheetHost.asStateFlow()
+
+    fun setSheetHost(active: Boolean) {
+        _sheetHost.value = active
+    }
+
     fun show(
         message: String,
         kind: NoticeKind = NoticeKind.INFO,

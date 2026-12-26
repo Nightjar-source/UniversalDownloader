@@ -259,10 +259,9 @@ fun AppRoot(
                             transitionSpec = {
                                 val toPlayer = targetState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (toPlayer) {
-                                    // Shared-element card -> player: keep it light (fade/slide)
-                                    // to avoid jank from scaling a heavy video surface.
-                                    (fadeIn(spring(dampingRatio = 0.92f, stiffness = 420f)) +
-                                        slideInHorizontally(spring(dampingRatio = 0.92f, stiffness = 420f)) { (it * 0.08f * navDirection).toInt() }) togetherWith
+                                    // Let the shared card element do the motion: a plain
+                                    // fade avoids double-transform jank on video surfaces.
+                                    fadeIn(spring(dampingRatio = 0.94f, stiffness = 480f)) togetherWith
                                         fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f))
                                 } else {
                                     // Slide navigation (tabs and detail screens) for a fluid feel.
@@ -277,9 +276,8 @@ fun AppRoot(
                             popTransitionSpec = {
                                 val fromPlayer = initialState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (fromPlayer) {
-                                    fadeIn(spring(dampingRatio = 0.92f, stiffness = 420f)) togetherWith
-                                        (fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f)) +
-                                            slideOutHorizontally(spring(dampingRatio = 0.96f, stiffness = 520f)) { (it * 0.08f * navDirection).toInt() })
+                                    fadeIn(spring(dampingRatio = 0.94f, stiffness = 480f)) togetherWith
+                                        fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f))
                                 } else {
                                     (slideInHorizontally(
                                         spring(dampingRatio = 0.92f, stiffness = 420f)
@@ -323,6 +321,8 @@ fun AppRoot(
             val connectionEvent by com.karrar.downloadmanager.core.network.ConnectionNotices.events
                 .collectAsState()
             val globalNotice by com.karrar.downloadmanager.core.designsystem.AppNotices.current
+                .collectAsState()
+            val noticeInSheet by com.karrar.downloadmanager.core.designsystem.AppNotices.sheetHost
                 .collectAsState()
             val failureText = stringResource(R.string.download_failed_notice)
             val loginRequiredText = stringResource(R.string.download_login_required_notice)
@@ -379,7 +379,7 @@ fun AppRoot(
             val activeActionLabel = globalNotice?.actionLabel ?: if (appNoticeActionUrl != null) openBrowserLabel else null
             val activeActionUrl = globalNotice?.actionUrl ?: appNoticeActionUrl
             AppNoticeBar(
-                message = activeNotice,
+                message = activeNotice.takeUnless { noticeInSheet },
                 onDismiss = {
                     if (globalNotice != null) {
                         com.karrar.downloadmanager.core.designsystem.AppNotices.consume()

@@ -61,6 +61,16 @@ class HomeViewModel(
         _error.value = null
         _media.value = null
         _sheetOpen.value = false
+        // Every link the user pastes, copies via share, or hands to the app is
+        // recorded immediately, even if extraction later fails. The richer
+        // page title replaces the placeholder once analysis succeeds.
+        val candidate = value.trim().let { raw ->
+            Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+                .find(raw)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
+        }
+        if (!candidate.isNullOrBlank()) {
+            scope.launch { historyRepository.record(candidate, "") }
+        }
     }
 
     fun clearInput() {

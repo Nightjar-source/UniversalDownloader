@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -257,29 +258,8 @@ fun BrowserScreen(
                     setOnScrollChangeListener { _, _, scrollY, _, _ ->
                         topInsetCollapsed = scrollY > 24
                     }
-                    var pullStartY = 0f
-                    var pullArmed = false
-                    setOnTouchListener { view, event ->
-                        when (event.actionMasked) {
-                            android.view.MotionEvent.ACTION_DOWN -> {
-                                pullStartY = event.y
-                                pullArmed = event.pointerCount == 1 &&
-                                    view.scrollY == 0 && !view.canScrollVertically(-1)
-                            }
-                            android.view.MotionEvent.ACTION_MOVE -> {
-                                if (pullArmed && event.pointerCount == 1 &&
-                                    event.y - pullStartY > 240f
-                                ) {
-                                    pullArmed = false
-                                    refreshing = true
-                                    (view as? android.webkit.WebView)?.reload()
-                                }
-                            }
-                            android.view.MotionEvent.ACTION_UP,
-                            android.view.MotionEvent.ACTION_CANCEL -> pullArmed = false
-                        }
-                        false
-                    }
+                    // Reload is only triggered from the three-dot menu; a vertical
+                    // swipe must never reload the page (users lose scroll/form state).
                     webViewClient = object : WebViewClient() {
                         /**
                          * Keep http(s) navigation inside the in-app browser;
@@ -437,17 +417,30 @@ fun BrowserScreen(
         )
         } // key(rendererRecovery)
 
-        // The bar itself takes the site tint (soft One UI pill). No extra colour
-        // block under it — the page scrolls edge-to-edge behind the floating bar.
-
-        if (refreshing || pageProgress in 1..99) {
-            LinearWavyProgressIndicator(
-                progress = { if (pageProgress in 1..99) pageProgress / 100f else 0.35f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding(),
-            )
+        // Site-coloured band under the address bar with softly rounded bottom
+        // corners; the loading progress rides below the bar where it is clearly
+        // visible instead of hiding behind it.
+        androidx.compose.material3.Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(top = statusBarsTop() + browserBarHeight - 2.dp),
+            shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+            color = if (tintActive) statusTint.copy(alpha = 0.96f)
+                else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+        ) {
+            if (refreshing || pageProgress in 1..99) {
+                LinearWavyProgressIndicator(
+                    progress = { if (pageProgress in 1..99) pageProgress / 100f else 0.35f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                    color = if (tintActive) siteOnBar else MaterialTheme.colorScheme.primary,
+                    trackColor = Color.Transparent,
+                )
+            } else {
+                Spacer(Modifier.height(3.dp))
+            }
         }
 
         FloatingTopBar(

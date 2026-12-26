@@ -604,6 +604,7 @@ class DownloadManager(
     private suspend fun transfer(
         item: DownloadItem,
         onProgress: suspend (Long) -> Unit,
+        allowResume: Boolean = true,
     ) {
         val appSettings = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
         val engine = mediaExtractionEngine
@@ -623,7 +624,14 @@ class DownloadManager(
 
         val temp = tempFile(item.id)
         // Resume from what is actually on disk, not from a lagging DB counter.
-        val resumeFrom = withContext(Dispatchers.IO) { if (temp.isFile) temp.length() else 0L }
+        // A signed CDN can reject a stale Range with HTTP 416; the 416 branch
+        // below clears the partial file and retries once without Resume.
+        val resumeFrom = if (allowResume) {
+            withContext(Dispatchers.IO) { if (temp.isFile) temp.length() else 0L }
+        } else {
+            withContext(Dispatchers.IO) { if (temp.isFile) temp.delete() }
+            0L
+        }
         val builder = Request.Builder()
             .url(item.directUrl)
             .header("Accept", "*/*")
@@ -650,6 +658,14 @@ class DownloadManager(
         httpCalls[item.id] = call
         try {
             call.execute().use { response ->
+                if (response.code == 416 && allowResume) {
+                    // The CDN says the requested byte range is no longer
+                    // satisfiable (expired signed URL / wrong partial). Retry
+                    // once from byte 0 instead of failing the download.
+                    withContext(Dispatchers.IO) { temp.delete() }
+                    transfer(item, onProgress, allowResume = false)
+                    return
+                }
                 if (!response.isSuccessful && response.code != 206) {
                     throw AppErrorException(AppError.Http(response.code))
                 }
@@ -804,17 +820,11 @@ class DownloadManager(
         if (item.formatId.startsWith("threads-")) return false
         if (item.formatId.startsWith("http-")) return false
 
-        // Prefer engine for web/media downloads so aria2c can be used by yt-dlp.
-        if (item.sourceUrl.isHttpUrl() || item.directUrl.isHttpUrl()) {
-            if (item.kind == MediaKind.IMAGE && item.formatId == "direct") return false
-            // Direct audio/video files (mp3/mp4 etc.) can be downloaded via yt-dlp+aria2c.
-            if (item.formatId == "direct" || item.formatId.startsWith("page-")) {
-                return item.kind == MediaKind.VIDEO || item.kind == MediaKind.AUDIO || aria2cEnabled
-            }
-            return true
-        }
-
-        if (item.formatId == "direct" || item.formatId.startsWith("page-")) return false
+        // A progressive file already carries both tracks and its resolved URL is
+        // the real file. Re-running yt-dlp on the post (Instagram/Threads/CDN)
+        // re-extracts and often fails with HTTP 416 or "Unsupported URL".
+        // Captured session headers travel with the item, so the direct request
+        // stays valid without the engine and is much faster.
         if (!item.needsAudioMerge && item.directUrl.isHttpUrl()) return false
         if (item.directUrl == item.sourceUrl) return false
         return item.sourceUrl.isHttpUrl()

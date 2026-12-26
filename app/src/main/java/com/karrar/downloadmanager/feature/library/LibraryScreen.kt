@@ -9,6 +9,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -74,6 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
@@ -131,8 +133,30 @@ fun LibraryScreen(
 
     val gridState = rememberLazyGridState()
     val topInset = listTopInset()
-    val gridTopPadding = 12.dp
-    val showHeader = true
+    val gridTopPadding = topInset + 8.dp
+    var headerVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(gridState) {
+        // Hide search/chips on a downward swipe so the grid is edge-to-edge;
+        // bring them back smoothly on any upward swipe, even from mid-list.
+        // Crucially, the header overlays the grid instead of resizing it, so
+        // toggling it never triggers a scroll-position jump.
+        var lastIndex = 0
+        var lastOffset = 0
+        snapshotFlow {
+            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            val delta = when {
+                index > lastIndex -> 1
+                index < lastIndex -> -1
+                else -> offset - lastOffset
+            }
+            if (delta > 6) headerVisible = false
+            else if (delta < -6) headerVisible = true
+            lastIndex = index
+            lastOffset = offset
+        }
+    }
+    val showHeader = headerVisible || query.isNotBlank() || selectedIds.isNotEmpty()
     val bottomInset = listBottomInset(withNavigationBar = true)
     val emptyText = when {
         query.isNotBlank() -> R.string.library_no_results
@@ -148,72 +172,6 @@ fun LibraryScreen(
             .fillMaxSize()
             .imePadding()
     ) {
-        AnimatedVisibility(
-            visible = showHeader,
-            enter = LiquidMotion.accordionEnter(),
-            exit = LiquidMotion.accordionExit(),
-        ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = topInset + 8.dp),
-        ) {
-        if (selectedIds.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    stringResource(R.string.library_selected_count, selectedIds.size),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Row {
-                    TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.clearSelection() }) {
-                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.cancel))
-                    }
-                    Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
-                        onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
-                    ) {
-                        Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.delete))
-                    }
-                }
-            }
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = viewModel::onQuery,
-            label = { Text(stringResource(R.string.search)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = MaterialTheme.shapes.large,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = filter == null,
-                onClick = { viewModel.onFilter(null) },
-                label = { Text(stringResource(R.string.all)) },
-                leadingIcon = { Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                shapes = FilterChipDefaults.shapes(),
-            )
-            kindChip(MediaKind.VIDEO, R.string.video, Icons.Filled.Movie, filter, viewModel)
-            kindChip(MediaKind.AUDIO, R.string.audio, Icons.Filled.MusicNote, filter, viewModel)
-            kindChip(MediaKind.IMAGE, R.string.image, Icons.Filled.Image, filter, viewModel)
-        }
-        }
-        }
-
         if (items.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -292,21 +250,32 @@ fun LibraryScreen(
                             val thumb = when {
                                 item.kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE && item.filePath.isNotBlank() -> item.filePath
                                 !item.thumbnailUrl.isNullOrBlank() -> item.thumbnailUrl
-                                item.filePath.isNotBlank() -> item.filePath
                                 else -> null
                             }
+                            val thumbModifier = Modifier
+                                .sharedMediaElement(mediaTransitionKey(item.id))
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(12.dp))
                             if (!thumb.isNullOrBlank()) {
                                 AsyncImage(
                                     model = if (thumb.startsWith("/")) java.io.File(thumb) else thumb,
                                     contentDescription = null,
-                                    modifier = Modifier
-                                        .sharedMediaElement(mediaTransitionKey(item.id))
-                                        .size(56.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
+                                    modifier = thumbModifier,
                                     contentScale = ContentScale.Crop,
                                 )
+                            } else if (item.kind == com.karrar.downloadmanager.core.model.MediaKind.VIDEO &&
+                                item.filePath.isNotBlank() && item.filePath.startsWith("/")
+                            ) {
+                                com.karrar.downloadmanager.core.designsystem.VideoFirstFrame(
+                                    path = item.filePath,
+                                    modifier = thumbModifier,
+                                )
                             }
-                            Column(Modifier.weight(1f).padding(start = if (selectedIds.isNotEmpty() || !thumb.isNullOrBlank()) 8.dp else 0.dp)) {
+                            val hasVisual = !thumb.isNullOrBlank() || (
+                                item.kind == com.karrar.downloadmanager.core.model.MediaKind.VIDEO &&
+                                    item.filePath.startsWith("/")
+                                )
+                            Column(Modifier.weight(1f).padding(start = if (selectedIds.isNotEmpty() || hasVisual) 8.dp else 0.dp)) {
                                 BidiText(
                                     text = item.title,
                                     style = MaterialTheme.typography.titleMedium,
@@ -337,6 +306,76 @@ fun LibraryScreen(
         }
     }
 
+    AnimatedVisibility(
+        visible = showHeader,
+        enter = LiquidMotion.accordionEnter(),
+        exit = LiquidMotion.accordionExit(),
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .zIndex(1f),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                .padding(start = 16.dp, end = 16.dp, top = topInset, bottom = 8.dp),
+        ) {
+            if (selectedIds.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(R.string.library_selected_count, selectedIds.size),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Row {
+                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.clearSelection() }) {
+                            Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.cancel))
+                        }
+                        Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                            onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.delete))
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = viewModel::onQuery,
+                label = { Text(stringResource(R.string.search)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = filter == null,
+                    onClick = { viewModel.onFilter(null) },
+                    label = { Text(stringResource(R.string.all)) },
+                    leadingIcon = { Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    shapes = FilterChipDefaults.shapes(),
+                )
+                kindChip(MediaKind.VIDEO, R.string.video, Icons.Filled.Movie, filter, viewModel)
+                kindChip(MediaKind.AUDIO, R.string.audio, Icons.Filled.MusicNote, filter, viewModel)
+                kindChip(MediaKind.IMAGE, R.string.image, Icons.Filled.Image, filter, viewModel)
+            }
+        }
+    }
     FloatingTopBar(
         title = stringResource(R.string.library_title),
         modifier = Modifier.align(Alignment.TopCenter),

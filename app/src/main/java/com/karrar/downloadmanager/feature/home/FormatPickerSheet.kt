@@ -58,7 +58,9 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -164,6 +166,14 @@ fun FormatPickerSheet(
         com.karrar.downloadmanager.core.designsystem.AppNotices.show(message, noticeKind)
         onDismissNotice()
     }
+    // A Popup from AppRoot sits *under* the ModalBottomSheet dialog window, so
+    // while this full-screen sheet is open it hosts the exact same AppNoticeBar
+    // inside its own window, above the sheet content.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.karrar.downloadmanager.core.designsystem.AppNotices.setSheetHost(true)
+        onDispose { com.karrar.downloadmanager.core.designsystem.AppNotices.setSheetHost(false) }
+    }
+    val globalNotice by com.karrar.downloadmanager.core.designsystem.AppNotices.current.collectAsState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -174,6 +184,16 @@ fun FormatPickerSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Box(Modifier.fillMaxWidth()) {
+            AppNoticeBar(
+                message = globalNotice?.message,
+                onDismiss = { com.karrar.downloadmanager.core.designsystem.AppNotices.consume() },
+                kind = globalNotice?.kind ?: com.karrar.downloadmanager.core.designsystem.NoticeKind.INFO,
+                embedded = true,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 4.dp, start = 16.dp, end = 16.dp)
+                    .zIndex(2f),
+            )
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -649,11 +669,6 @@ private fun FormatRow(
     val bitrateText = format.bitrateKbps?.takeIf { it > 0 }?.let { ltrIsolate("$it kbps") }
     val fpsText = format.fps?.takeIf { it > 0 }?.let { ltrIsolate("$it fps") }
     val containerText = format.container?.uppercase()?.takeIf { it.isNotBlank() }
-    // The resolution badge above already prints tier and numbers, so the detail
-    // line keeps only the facts it does not show: size once, bitrate, fps, type.
-    val details = listOfNotNull(sizeText, bitrateText, fpsText, containerText)
-        .distinct()
-        .joinToString(" · ")
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.largeIncreased,
@@ -730,14 +745,38 @@ private fun FormatRow(
                     }
                 }
                 Spacer(Modifier.size(4.dp))
-                NoBreakMixedDirectionText(
-                    text = details.ifBlank { stringResource(R.string.unknown_size) },
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Size gets its own unbroken line so a long "1256 kbps · 12.4 MB · MP4"
+                // string can never be ellipsized into "1256 kbps · M...".
+                if (sizeText != null) {
+                    NoBreakMixedDirectionText(
+                        text = sizeText,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val secondary = listOfNotNull(bitrateText, fpsText, containerText)
+                    .distinct()
+                    .joinToString(" · ")
+                if (secondary.isNotBlank()) {
+                    Text(
+                        text = secondary,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+                if (sizeText == null && secondary.isBlank()) {
+                    Text(
+                        text = stringResource(R.string.unknown_size),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    )
+                }
             }
             val rowShape = MaterialTheme.shapes.large
             Button(

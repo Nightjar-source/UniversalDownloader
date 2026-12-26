@@ -63,6 +63,17 @@ class FastMediaResolver(
             firstGrouped.images.isNotEmpty()
         if (!imageOnlyFast) offer(firstInfo) else pendingImageOnly = firstInfo
 
+        // Meta/Threads posts expose complete, playable, direct MP4s right in the
+        // public page. Waiting for the slow yt-dlp pass (15-60 s) both delays
+        // the picker and replaces those working MP4s with DASH-only 1080p
+        // formats whose CDN URLs frequently fail with HTTP 416.
+        if (first.isFast && firstInfo != null && firstGrouped != null &&
+            isCompleteDirectMp4Set(firstGrouped)
+        ) {
+            full.cancel()
+            return@coroutineScope Outcome.Success(firstInfo)
+        }
+
         val remaining = if (first.isFast) full else fast
         if (sniff != null && best?.let(::isPlayable) != true) {
             // Race the remaining extractor against the bounded WebView sniffer.
@@ -163,6 +174,17 @@ class FastMediaResolver(
     private fun isPlayable(info: MediaInfo): Boolean {
         val grouped = FormatClassifier.group(info.formats)
         return grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty()
+    }
+
+    private fun isCompleteDirectMp4Set(grouped: com.karrar.downloadmanager.core.model.GroupedFormats): Boolean {
+        if (grouped.videos.isEmpty()) return false
+        return grouped.videos.all { f ->
+            val url = f.directUrl.lowercase()
+            (url.startsWith("https://") || url.startsWith("http://")) &&
+                !url.contains(".m3u8") && !url.contains(".mpd") &&
+                f.container.equals("mp4", ignoreCase = true) &&
+                f.hasVideo && f.hasAudio
+        }
     }
 
     private data class Detection(
