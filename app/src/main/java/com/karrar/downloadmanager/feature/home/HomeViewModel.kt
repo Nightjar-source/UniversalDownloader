@@ -422,10 +422,33 @@ private sealed interface HomeStep {
 internal fun preferredDownloadFormats(info: MediaInfo): List<MediaFormat> {
     val grouped = FormatClassifier.group(info.formats)
     val videos = bestVideoPerItem(grouped.videos)
-    val audios = grouped.audios.distinctBy { it.directUrl.ifBlank { it.id } }
+        .sortedWith(
+            compareByDescending<MediaFormat> { isDirectHttpFormat(it) }
+                .thenByDescending { isCompletePlayableFormat(it) }
+                .thenByDescending { FormatClassifier.qualityHeight(it) }
+                .thenByDescending { it.bitrateKbps ?: 0 }
+        )
+    val audios = grouped.audios
+        .distinctBy { it.directUrl.ifBlank { it.id } }
+        .sortedWith(
+            compareByDescending<MediaFormat> { isDirectHttpFormat(it) }
+                .thenByDescending { it.bitrateKbps ?: 0 }
+                .thenByDescending { it.contentLength ?: 0L }
+        )
     val images = grouped.images.distinctBy { it.directUrl.ifBlank { it.id } }
-    return videos + audios + images
+    val ordered = videos + audios + images
+    return ordered.ifEmpty { info.formats.filter { it.directUrl.startsWith("http") } }
 }
+
+private fun isDirectHttpFormat(format: MediaFormat): Boolean {
+    val url = format.directUrl.lowercase()
+    if (!(url.startsWith("http://") || url.startsWith("https://"))) return false
+    val container = (format.container ?: "").lowercase()
+    return !url.contains(".m3u8") && !url.contains(".mpd") && container !in setOf("m3u8", "mpd", "ism", "f4m")
+}
+
+private fun isCompletePlayableFormat(format: MediaFormat): Boolean =
+    (format.hasVideo && format.hasAudio) || (format.audioOnly && format.hasAudio)
 
 /** Backwards-compatible single choice; mixed callers should use [preferredDownloadFormats]. */
 internal fun preferredDownloadFormat(info: MediaInfo): MediaFormat? = preferredDownloadFormats(info).firstOrNull()

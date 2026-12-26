@@ -326,6 +326,7 @@ fun HomeScreen(
                                 SourceActionsMenu(
                                     sourceUrl = shownMedia.sourceUrl,
                                     title = shownMedia.title,
+                                    onOpenInBrowser = onOpenBrowser,
                                     onChangeFormat = {
                                         onRequestNotifications()
                                         viewModel.showFormats()

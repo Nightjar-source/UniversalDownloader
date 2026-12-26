@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.library
+﻿package com.karrar.downloadmanager.feature.library
 
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,7 +92,11 @@ import com.karrar.downloadmanager.core.model.MediaKind
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
+fun LibraryScreen(
+    viewModel: LibraryViewModel,
+    onOpen: (LibraryItem) -> Unit,
+    onOpenBrowser: (String) -> Unit = {},
+) {
     val items by viewModel.items.collectAsState()
     val query by viewModel.query.collectAsState()
     val filter by viewModel.filter.collectAsState()
@@ -126,23 +130,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
     }
 
     val gridState = rememberLazyGridState()
-    var headerExpanded by remember { mutableStateOf(true) }
-    LaunchedEffect(gridState) {
-        // Header collapses as soon as the grid scrolls away from its first
-        // pixels, and springs back at the top. No pixel polling per frame.
-        snapshotFlow {
-            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
-            headerExpanded = index == 0 && offset < 24
-        }
-    }
-    val showHeader = headerExpanded || query.isNotBlank() || selectedIds.isNotEmpty()
     val topInset = listTopInset()
-    val gridTopPadding by animateDpAsState(
-        targetValue = if (showHeader) 12.dp else topInset + 8.dp,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
-        label = "library-grid-top",
-    )
+    val gridTopPadding = 12.dp
+    val showHeader = true
     val bottomInset = listBottomInset(withNavigationBar = true)
     val emptyText = when {
         query.isNotBlank() -> R.string.library_no_results
@@ -333,6 +323,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (LibraryItem) -> Unit) {
                                     sourceUrl = item.sourceUrl,
                                     title = item.title,
                                     filePath = item.filePath,
+                                    onOpenInBrowser = onOpenBrowser,
                                     onDetails = { detailsItem = item },
                                     onRemoveFromApp = {
                                         pendingDelete = PendingDelete(item = item, name = item.title)
@@ -461,3 +452,4 @@ private fun kindLabel(kind: MediaKind): Int = when (kind) {
     MediaKind.IMAGE -> R.string.image
     MediaKind.OTHER -> R.string.unknown
 }
+

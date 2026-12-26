@@ -41,6 +41,7 @@ fun SourceActionsMenu(
     sourceUrl: String?,
     title: String,
     filePath: String? = null,
+    onOpenInBrowser: ((String) -> Unit)? = null,
     onChangeFormat: (() -> Unit)? = null,
     onRemoveFromApp: (() -> Unit)? = null,
     onRemoveFromPhone: (() -> Unit)? = null,
@@ -48,12 +49,10 @@ fun SourceActionsMenu(
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf<String?>(null) }
     val hasSource = !sourceUrl.isNullOrBlank() && sourceUrl.startsWith("http")
     val hasPath = !filePath.isNullOrBlank()
     val linkCopiedText = stringResource(R.string.link_copied)
     val pathCopiedText = stringResource(R.string.path_copied)
-    val noSourceText = stringResource(R.string.no_source_link)
 
     Box {
         TooltipIconButton(
@@ -78,14 +77,19 @@ fun SourceActionsMenu(
             }
             if (hasSource) {
                 val url = sourceUrl.orEmpty()
-                ExpressiveMenuItem(
-                    text = stringResource(R.string.open_source_link),
-                    icon = Icons.AutoMirrored.Filled.OpenInNew,
-                    onClick = {
-                        expanded = false
-                        openSource(context, url) { notice = noSourceText }
-                    },
-                )
+                // Opening the source happens in the app's own browser, never in
+                // an external browser. External opening lives only in the
+                // browser's own three-dot menu, so this menu stays in-app.
+                if (onOpenInBrowser != null) {
+                    ExpressiveMenuItem(
+                        text = stringResource(R.string.home_open_browser),
+                        icon = Icons.AutoMirrored.Filled.OpenInNew,
+                        onClick = {
+                            expanded = false
+                            onOpenInBrowser(url)
+                        },
+                    )
+                }
                 if (onChangeFormat != null) {
                     ExpressiveMenuItem(
                         text = stringResource(R.string.change_format),
@@ -102,7 +106,7 @@ fun SourceActionsMenu(
                     onClick = {
                         expanded = false
                         copySource(context, url)
-                        notice = linkCopiedText
+                        AppNotices.show(linkCopiedText, NoticeKind.SUCCESS)
                     },
                 )
                 ExpressiveMenuItem(
@@ -131,7 +135,7 @@ fun SourceActionsMenu(
                     onClick = {
                         expanded = false
                         copySource(context, path)
-                        notice = pathCopiedText
+                        AppNotices.show(pathCopiedText, NoticeKind.SUCCESS)
                     },
                 )
             }
@@ -153,14 +157,6 @@ fun SourceActionsMenu(
             }
         }
     }
-
-    AppNoticeBar(message = notice, onDismiss = { notice = null })
-}
-
-private fun openSource(context: Context, url: String, onFailure: () -> Unit) {
-    if (url.isBlank()) return
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-    runCatching { context.startActivity(intent) }.onFailure { onFailure() }
 }
 
 private fun copySource(context: Context, url: String) {

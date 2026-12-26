@@ -156,6 +156,7 @@
     <string name="settings_custom_command_save">حفظ القالب</string>
     <string name="settings_custom_command_delete">حذف</string>
     <string name="settings_custom_command_hint">مثال: -f bestvideo+bestaudio --merge-output-format mp4 {url}</string>
+    <string name="settings_custom_command_source">اجلب الخيارات/القوالب من وثائق yt-dlp الرسمية (github.com/yt-dlp/yt-dlp) أو أمر: yt-dlp --help. لا تستخدم خيارات الكوكيز/تسجيل الدخول/البروكسي هنا.</string>
     <string name="settings_wifi_only">التنزيل عبر الواي فاي فقط</string>
     <string name="settings_wifi_only_desc">تجنب بيانات الجوال للتنزيلات.</string>
     <string name="settings_about">حول</string>
@@ -314,4 +315,5 @@
     <string name="settings_developer">المطوّر</string>
     <string name="settings_developer_name">مطوّر التطبيق</string>
 </resources>
+
 

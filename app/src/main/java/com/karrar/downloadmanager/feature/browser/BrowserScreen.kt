@@ -125,11 +125,15 @@ fun BrowserScreen(
     var pageScrollY by remember { mutableIntStateOf(0) }
     var lastScrollY by remember { mutableIntStateOf(0) }
     var topInsetCollapsed by remember { mutableStateOf(false) }
-    val dynamicTopInset by androidx.compose.animation.core.animateDpAsState(
+    val animatedTopInset by androidx.compose.animation.core.animateDpAsState(
         targetValue = if (topInsetCollapsed) 0.dp else browserTopInset,
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 320f),
         label = "browserTopInset",
     )
+    // A spring with damping < 1 overshoots past the 0dp target on the way in,
+    // and Modifier.padding() rejects negative values with a hard crash
+    // ("Padding must be non-negative"). Clamp before it reaches layout.
+    val dynamicTopInset = animatedTopInset.coerceAtLeast(0.dp)
 
     // "Media found" is a real toast: it appears for two seconds and disappears.
     // It sits under the title bar, so it can never cover the download button.
@@ -664,4 +668,5 @@ private class BrowserSniffState(initialUrl: String) {
     @Volatile var pageTitle: String? = null
     @Volatile var userAgent: String = ""
 }
+
 

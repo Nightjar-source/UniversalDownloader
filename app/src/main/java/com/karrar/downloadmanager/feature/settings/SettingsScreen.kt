@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.settings
+﻿package com.karrar.downloadmanager.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -187,6 +187,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     value = templateName, onValueChange = { templateName = it },
                     label = { Text(stringResource(R.string.settings_custom_command_name)) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                Text(
+                    text = stringResource(R.string.settings_custom_command_source),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 androidx.compose.material3.OutlinedTextField(
                     value = templateText, onValueChange = { templateText = it },
@@ -591,3 +596,4 @@ private fun SwitchRow(
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
+

@@ -156,6 +156,7 @@
     <string name="settings_custom_command_save">Save template</string>
     <string name="settings_custom_command_delete">Delete</string>
     <string name="settings_custom_command_hint">Example: -f bestvideo+bestaudio --merge-output-format mp4 {url}</string>
+    <string name="settings_custom_command_source">Get options/templates from official yt-dlp docs (github.com/yt-dlp/yt-dlp) or run: yt-dlp --help. Do not use cookie/login/proxy options here.</string>
     <string name="settings_wifi_only">Download over Wi‑Fi only</string>
     <string name="settings_wifi_only_desc">Avoid mobile data for downloads.</string>
     <string name="settings_about">About</string>
@@ -314,4 +315,5 @@
     <string name="settings_developer">Developer</string>
     <string name="settings_developer_name">App developer</string>
 </resources>
+
 

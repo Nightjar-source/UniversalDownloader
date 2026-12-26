@@ -189,6 +189,7 @@ fun AppRoot(
             LibraryScreen(
                 viewModel = container.libraryViewModel,
                 onOpen = { container.mainViewModel.play(it) },
+                onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
             )
         }
         entry<AppNavKey.Settings>(metadata = TAB_METADATA) {
@@ -199,6 +200,7 @@ fun AppRoot(
                 item = key.item,
                 onBack = onBack,
                 onFullscreenChange = { playerFullscreen = it },
+                onOpenBrowser = { url -> container.mainViewModel.openBrowser(url) },
             )
         }
         entry<AppNavKey.Browser> { key ->
@@ -257,37 +259,34 @@ fun AppRoot(
                             transitionSpec = {
                                 val toPlayer = targetState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (toPlayer) {
-                                    // Opening the player grows out of the tapped card.
-                                    (scaleIn(
-                                        spring(dampingRatio = 0.9f, stiffness = 360f),
-                                        initialScale = 0.92f,
-                                    ) + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
-                                        fadeOut(spring(dampingRatio = 0.92f, stiffness = 440f))
+                                    // Shared-element card -> player: keep it light (fade/slide)
+                                    // to avoid jank from scaling a heavy video surface.
+                                    (fadeIn(spring(dampingRatio = 0.92f, stiffness = 420f)) +
+                                        slideInHorizontally(spring(dampingRatio = 0.92f, stiffness = 420f)) { (it * 0.08f * navDirection).toInt() }) togetherWith
+                                        fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f))
                                 } else {
                                     // Slide navigation (tabs and detail screens) for a fluid feel.
                                     (slideInHorizontally(
-                                        spring(dampingRatio = 0.88f, stiffness = 340f)
-                                    ) { (it * 0.28f * navDirection).toInt() } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 360f))) togetherWith
+                                        spring(dampingRatio = 0.92f, stiffness = 420f)
+                                    ) { (it * 0.22f * navDirection).toInt() } + fadeIn(spring(dampingRatio = 0.92f, stiffness = 420f))) togetherWith
                                         (slideOutHorizontally(
-                                            spring(dampingRatio = 0.92f, stiffness = 420f)
-                                        ) { (-it * 0.18f * navDirection).toInt() } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 460f)))
+                                            spring(dampingRatio = 0.96f, stiffness = 520f)
+                                        ) { (-it * 0.12f * navDirection).toInt() } + fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f)))
                                 }
                             },
                             popTransitionSpec = {
                                 val fromPlayer = initialState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (fromPlayer) {
-                                    fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f)) togetherWith
-                                        (scaleOut(
-                                            spring(dampingRatio = 0.92f, stiffness = 440f),
-                                            targetScale = 0.94f,
-                                        ) + fadeOut(spring(dampingRatio = 0.92f, stiffness = 460f)))
+                                    fadeIn(spring(dampingRatio = 0.92f, stiffness = 420f)) togetherWith
+                                        (fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f)) +
+                                            slideOutHorizontally(spring(dampingRatio = 0.96f, stiffness = 520f)) { (it * 0.08f * navDirection).toInt() })
                                 } else {
                                     (slideInHorizontally(
-                                        spring(dampingRatio = 0.9f, stiffness = 360f)
-                                    ) { (-it * 0.18f * navDirection).toInt() } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
+                                        spring(dampingRatio = 0.92f, stiffness = 420f)
+                                    ) { (-it * 0.12f * navDirection).toInt() } + fadeIn(spring(dampingRatio = 0.92f, stiffness = 420f))) togetherWith
                                         (slideOutHorizontally(
-                                            spring(dampingRatio = 0.92f, stiffness = 440f)
-                                        ) { (it * 0.28f * navDirection).toInt() } + fadeOut(spring(dampingRatio = 0.92f, stiffness = 480f)))
+                                            spring(dampingRatio = 0.96f, stiffness = 520f)
+                                        ) { (it * 0.22f * navDirection).toInt() } + fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f)))
                                 }
                             },
                         )
@@ -322,6 +321,8 @@ fun AppRoot(
             val failureNotice by com.karrar.downloadmanager.core.network.DownloadFailures.inbox
                 .collectAsState()
             val connectionEvent by com.karrar.downloadmanager.core.network.ConnectionNotices.events
+                .collectAsState()
+            val globalNotice by com.karrar.downloadmanager.core.designsystem.AppNotices.current
                 .collectAsState()
             val failureText = stringResource(R.string.download_failed_notice)
             val loginRequiredText = stringResource(R.string.download_login_required_notice)
@@ -373,20 +374,32 @@ fun AppRoot(
                 com.karrar.downloadmanager.core.network.ConnectionNotices.consume()
             }
 
+            val activeNotice = globalNotice?.message ?: appNotice
+            val activeKind = globalNotice?.kind ?: appNoticeKind
+            val activeActionLabel = globalNotice?.actionLabel ?: if (appNoticeActionUrl != null) openBrowserLabel else null
+            val activeActionUrl = globalNotice?.actionUrl ?: appNoticeActionUrl
             AppNoticeBar(
-                message = appNotice,
+                message = activeNotice,
                 onDismiss = {
-                    appNotice = null
-                    appNoticeActionUrl = null
-                    appNoticeKind = NoticeKind.INFO
-                    com.karrar.downloadmanager.core.network.DownloadFailures.consume()
-                    com.karrar.downloadmanager.core.network.ConnectionNotices.consume()
+                    if (globalNotice != null) {
+                        com.karrar.downloadmanager.core.designsystem.AppNotices.consume()
+                    } else {
+                        appNotice = null
+                        appNoticeActionUrl = null
+                        appNoticeKind = NoticeKind.INFO
+                        com.karrar.downloadmanager.core.network.DownloadFailures.consume()
+                        com.karrar.downloadmanager.core.network.ConnectionNotices.consume()
+                    }
                 },
-                kind = appNoticeKind,
-                durationMs = if (appNoticeActionUrl != null) 9_000L else 5_000L,
-                actionLabel = if (appNoticeActionUrl != null) openBrowserLabel else null,
+                kind = activeKind,
+                durationMs = if (activeActionUrl != null) 9_000L else 5_000L,
+                actionLabel = activeActionLabel,
                 onAction = {
-                    appNoticeActionUrl?.let { url ->
+                    val url = activeActionUrl
+                    if (globalNotice != null) {
+                        com.karrar.downloadmanager.core.designsystem.AppNotices.consume()
+                        if (url != null) container.mainViewModel.openBrowser(url)
+                    } else if (url != null) {
                         appNotice = null
                         appNoticeActionUrl = null
                         appNoticeKind = NoticeKind.INFO
@@ -713,3 +726,6 @@ private fun WideRailNavigator(
         }
     }
 }
+
+
+

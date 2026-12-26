@@ -519,17 +519,6 @@ private fun DownloadActionsMenu(
             )
         }
         ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (hasSource) {
-                val url = sourceLink.orEmpty()
-                ExpressiveMenuItem(
-                    text = stringResource(R.string.home_open_browser),
-                    icon = Icons.AutoMirrored.Filled.OpenInNew,
-                    onClick = {
-                        expanded = false
-                        onOpenBrowser(url)
-                    },
-                )
-            }
             ExpressiveMenuItem(
                 text = stringResource(R.string.download_details),
                 icon = Icons.Filled.Info,
@@ -733,3 +722,4 @@ private fun DetailLine(label: String, value: String) {
         )
     }
 }
+

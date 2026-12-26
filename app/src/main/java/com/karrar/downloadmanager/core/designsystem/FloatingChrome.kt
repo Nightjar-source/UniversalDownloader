@@ -97,11 +97,14 @@ fun FloatingTopBar(
         animationSpec = springSpec,
         label = "top-bar-shape",
     )
-    val shadowElevation by animateDpAsState(
+    val shadowElevationRaw by animateDpAsState(
         targetValue = if (seamlessTint) 0.dp else if (scrolled) 6.dp else 4.dp,
         animationSpec = springSpec,
         label = "top-bar-shadow",
     )
+    // Spring overshoot can dip below the 0dp target; draw APIs that take
+    // dimensions reject negatives, so clamp animated dimensions at zero.
+    val shadowElevation = shadowElevationRaw.coerceAtLeast(0.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()

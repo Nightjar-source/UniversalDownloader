@@ -139,6 +139,7 @@ fun PlayerScreen(
     item: LibraryItem?,
     onBack: () -> Unit,
     onFullscreenChange: (Boolean) -> Unit = {},
+    onOpenBrowser: (String) -> Unit = {},
 ) {
     if (item == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -483,6 +484,7 @@ fun PlayerScreen(
                             sourceUrl = item.sourceUrl,
                             title = item.title,
                             filePath = item.filePath,
+                            onOpenInBrowser = onOpenBrowser,
                         )
                     }
                 }
@@ -912,6 +914,7 @@ private fun ImageViewer(item: LibraryItem, onBack: () -> Unit) {
                         sourceUrl = item.sourceUrl,
                         title = item.title,
                         filePath = item.filePath,
+                        onOpenInBrowser = onOpenBrowser,
                         onDetails = { showDetails = true },
                     )
                 }

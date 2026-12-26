@@ -58,6 +58,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -158,6 +159,12 @@ fun FormatPickerSheet(
     var selectedImageIds by remember(info.sourceUrl) { mutableStateOf(setOf<String>()) }
     var selectedVideoIds by remember(info.sourceUrl) { mutableStateOf(setOf<String>()) }
 
+    LaunchedEffect(notice, noticeKind) {
+        val message = notice ?: return@LaunchedEffect
+        com.karrar.downloadmanager.core.designsystem.AppNotices.show(message, noticeKind)
+        onDismissNotice()
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -167,16 +174,6 @@ fun FormatPickerSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Box(Modifier.fillMaxWidth()) {
-            AppNoticeBar(
-                message = notice,
-                onDismiss = onDismissNotice,
-                kind = noticeKind,
-                embedded = true,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 4.dp, start = 16.dp, end = 16.dp)
-                    .zIndex(2f),
-            )
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -894,6 +891,8 @@ private fun OtherFormatsDialog(
         },
     )
 }
+
+
 
 
 
