@@ -362,30 +362,13 @@ fun PlayerScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    // Liquid entrance: the video surface grows from the card and fades in with
-    // the M3E expressive spring, instead of popping onto the screen.
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val enterScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.94f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-        label = "player-enter-scale",
-    )
-    val enterAlpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f),
-        label = "player-enter-alpha",
-    )
-
+    // The shared card element owns the bounds motion into the player. Scaling
+    // the live video surface on top of it used to double-transform a heavy
+    // PlayerView and cause open/close lag, so it stays a clean shared element.
     Box(
         modifier = Modifier
             .fillMaxSize()
             .sharedMediaElement(mediaTransitionKey(item.id))
-            .graphicsLayer {
-                scaleX = enterScale
-                scaleY = enterScale
-                alpha = enterAlpha
-            }
             .background(Color.Black),
     ) {
         PinchZoomBox(

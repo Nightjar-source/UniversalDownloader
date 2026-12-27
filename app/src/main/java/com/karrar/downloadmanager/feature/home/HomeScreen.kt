@@ -101,16 +101,14 @@ fun HomeScreen(
     val clipboard = LocalClipboardManager.current
     val grouped = remember(media) { media?.let { FormatClassifier.group(it.formats) } }
 
-    // Notices are drawn as the app's own floating bar (above the sheet, swipe
-    // to dismiss) instead of a system toast that appears under it.
+    // Every notice goes through AppNotices; the open format sheet hosts the
+    // same bar in its own window so feedback is never hidden beneath it.
     val errorText = error?.let { errorLabel(it) }
-    if (!sheetOpen) {
-        AppNoticeBar(
-            message = notice?.let { stringResource(it) } ?: errorText,
-            onDismiss = {
-                if (notice != null) viewModel.consumeNotice() else viewModel.clearError()
-            },
-        )
+    val activeNoticeText = notice?.let { stringResource(it) } ?: errorText
+    androidx.compose.runtime.LaunchedEffect(activeNoticeText) {
+        val text = activeNoticeText ?: return@LaunchedEffect
+        com.karrar.downloadmanager.core.designsystem.AppNotices.show(text)
+        if (notice != null) viewModel.consumeNotice() else viewModel.clearError()
     }
 
     val listState = rememberLazyListState()

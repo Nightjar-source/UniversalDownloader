@@ -45,7 +45,7 @@
     <string name="inspecting">جارٍ فحص الرابط…</string>
     <string name="inspect_error">تعذر فحص هذا الرابط</string>
     <string name="no_formats">لم يتم العثور على صيغة قابلة للتنزيل</string>
-    <string name="choose_quality">اختر الصيغة</string>
+    <string name="choose_quality">اختر الدقة المناسبة</string>
     <string name="formats_open_in_browser">فتح في المتصفح المدمج</string>
     <string name="overlay_dismiss">إغلاق</string>
     <string name="overlay_open_library">فتح المكتبة</string>

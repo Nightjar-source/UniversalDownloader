@@ -572,6 +572,56 @@ class DownloadManager(
         return item.sourceUrl.isHttpUrl()
     }
 
+    /**
+     * One fast re-read of a Meta/Threads/Facebook post when its CDN link answers
+     * 416 even from byte 0. Picks the live progressive MP4 closest to the
+     * originally chosen resolution, so a 1080p failure can fall back to 720p
+     * instead of leaving the user with a failed download.
+     */
+    private suspend fun refreshMetaDirectUrl(item: DownloadItem): DownloadItem? {
+        val repoAnalyzer = analyzer ?: return null
+        val source = item.sourceUrl
+        val adapterId = when {
+            source.contains("instagram.com", ignoreCase = true) ||
+                source.contains("instagr.am", ignoreCase = true) -> "instagram"
+            source.contains("threads.", ignoreCase = true) -> "threads"
+            source.contains("facebook.com", ignoreCase = true) ||
+                source.contains("fb.watch", ignoreCase = true) -> "facebook"
+            else -> return null
+        }
+        val outcome = withTimeoutOrNull(8_000L) {
+            runCatching { repoAnalyzer.analyzeWith(adapterId, source) }.getOrNull()
+        } ?: return null
+        val info = (outcome as? Outcome.Success)?.value ?: return null
+        val targetHeight = item.height ?: 0
+        val chosen = info.formats
+            .filter {
+                it.hasVideo && it.hasAudio && it.directUrl.isHttpUrl() &&
+                    it.container.equals("mp4", ignoreCase = true) &&
+                    it.directUrl != item.directUrl
+            }
+            .minByOrNull { candidate ->
+                val height = candidate.height ?: 0
+                when {
+                    targetHeight <= 0 -> -height
+                    height == targetHeight -> 0
+                    height < targetHeight -> targetHeight - height + 1_000
+                    else -> height - targetHeight + 3_000
+                }
+            } ?: return null
+        val updated = item.copy(
+            directUrl = chosen.directUrl,
+            requestHeaders = sanitizedPersistedHeaders(chosen.headers),
+            totalBytes = chosen.contentLength ?: item.totalBytes,
+            width = chosen.width ?: item.width,
+            height = chosen.height ?: item.height,
+            updatedAt = now(),
+        )
+        repository.update(updated)
+        withContext(Dispatchers.IO) { tempFile(item.id).delete() }
+        return updated
+    }
+
     private suspend fun refreshSignedUrl(item: DownloadItem): Boolean {
         val repoAnalyzer = analyzer ?: return false
         val result = runCatching { repoAnalyzer.analyze(item.sourceUrl) }.getOrNull() ?: return false
@@ -661,13 +711,23 @@ class DownloadManager(
         httpCalls[item.id] = call
         try {
             call.execute().use { response ->
-                if (response.code == 416 && allowResume) {
-                    // The CDN says the requested byte range is no longer
-                    // satisfiable (expired signed URL / wrong partial). Retry
-                    // once from byte 0 instead of failing the download.
-                    withContext(Dispatchers.IO) { temp.delete() }
-                    transfer(item, onProgress, allowResume = false)
-                    return
+                if (response.code == 416) {
+                    if (allowResume) {
+                        // The CDN says the requested byte range is no longer
+                        // satisfiable (expired signed URL / wrong partial). Retry
+                        // once from byte 0 instead of failing the download.
+                        withContext(Dispatchers.IO) { temp.delete() }
+                        transfer(item, onProgress, allowResume = false)
+                        return
+                    }
+                    // Even byte 0 was rejected: the signed Meta CDN link expired
+                    // between analysis and download. Re-read the public post once
+                    // with the fast HTML adapter for a fresh progressive URL.
+                    val refreshed = refreshMetaDirectUrl(item)
+                    if (refreshed != null) {
+                        transfer(refreshed, onProgress, allowResume = false)
+                        return
+                    }
                 }
                 if (!response.isSuccessful && response.code != 206) {
                     throw AppErrorException(AppError.Http(response.code))

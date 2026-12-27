@@ -88,6 +88,7 @@ import com.karrar.downloadmanager.core.designsystem.formatBytes
 import com.karrar.downloadmanager.core.designsystem.formatFileSize
 import com.karrar.downloadmanager.core.designsystem.ltrIsolate
 import com.karrar.downloadmanager.core.designsystem.luminousAura
+import com.karrar.downloadmanager.core.designsystem.navigationBarsBottom
 import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.formatDuration
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
@@ -181,6 +182,9 @@ fun FormatPickerSheet(
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         scrimColor = androidx.compose.ui.graphics.Color.Transparent,
+        // True edge-to-edge sheet: content and the top notice scroll/draw behind
+        // the system bars (M3 Expressive), with insets applied by content padding.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -191,18 +195,16 @@ fun FormatPickerSheet(
                 embedded = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 4.dp, start = 16.dp, end = 16.dp)
+                    .padding(top = statusBarsTop() + 8.dp, start = 16.dp, end = 16.dp)
                     .zIndex(2f),
             )
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
+                modifier = Modifier.fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 8.dp,
-                    bottom = 24.dp,
+                    top = statusBarsTop() + 48.dp,
+                    bottom = 24.dp + navigationBarsBottom(),
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -675,119 +677,108 @@ private fun FormatRow(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 1.dp,
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FormatThumb(format = format, thumbnailUrl = thumbnailUrl)
-            Column(Modifier.weight(1f)) {
-                NoBreakMixedDirectionText(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (itemNumber != null) {
-                    Spacer(Modifier.size(2.dp))
-                    Text(
-                        text = stringResource(R.string.item_number, itemNumber),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                    )
-                }
-                ResolutionBadge(format.width, format.height)
-                val kindLabel = when (format.kind) {
-                    com.karrar.downloadmanager.core.model.MediaKind.AUDIO -> R.string.formats_audio
-                    com.karrar.downloadmanager.core.model.MediaKind.IMAGE -> R.string.formats_images
-                    else -> null
-                }
-                if (kindLabel != null) {
-                    Spacer(Modifier.size(4.dp))
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ) {
-                        Text(
-                            text = stringResource(kindLabel),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-                if (isBest) {
-                    Spacer(Modifier.size(4.dp))
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Filled.Star,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.formats_best),
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.size(4.dp))
-                // Size gets its own unbroken line so a long "1256 kbps · 12.4 MB · MP4"
-                // string can never be ellipsized into "1256 kbps · M...".
-                if (sizeText != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FormatThumb(format = format, thumbnailUrl = thumbnailUrl)
+                Column(Modifier.weight(1f)) {
                     NoBreakMixedDirectionText(
-                        text = sizeText,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (itemNumber != null) {
+                        Spacer(Modifier.size(2.dp))
+                        Text(
+                            text = stringResource(R.string.item_number, itemNumber),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                        )
+                    }
+                    ResolutionBadge(format.width, format.height)
+                    val kindLabel = when (format.kind) {
+                        com.karrar.downloadmanager.core.model.MediaKind.AUDIO -> R.string.formats_audio
+                        com.karrar.downloadmanager.core.model.MediaKind.IMAGE -> R.string.formats_images
+                        else -> null
+                    }
+                    if (kindLabel != null) {
+                        Spacer(Modifier.size(4.dp))
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(kindLabel),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    if (isBest) {
+                        Spacer(Modifier.size(4.dp))
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Star,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.formats_best),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
                 }
-                val secondary = listOfNotNull(bitrateText, fpsText, containerText)
-                    .distinct()
-                    .joinToString(" · ")
-                if (secondary.isNotBlank()) {
-                    Text(
-                        text = secondary,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                        maxLines = 1,
-                    )
-                }
-                if (sizeText == null && secondary.isBlank()) {
-                    Text(
-                        text = stringResource(R.string.unknown_size),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
+                val rowShape = MaterialTheme.shapes.large
+                Button(
+                    onClick = onDownload,
+                    shape = rowShape,
+                    modifier = if (isBest) Modifier.luminousAura(rowShape) else Modifier,
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(stringResource(R.string.download))
                 }
             }
-            val rowShape = MaterialTheme.shapes.large
-            Button(
-                onClick = onDownload,
-                shape = rowShape,
-                modifier = if (isBest) Modifier.luminousAura(rowShape) else Modifier,
-            ) {
-                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text(stringResource(R.string.download))
-            }
+            // Details span the full card width on their own lines, so long
+            // "1256 kbps · 12.4 MB · MP4" strings can never be squeezed into
+            // "1256 kbps · M..." beside the thumbnail and download button.
+            val secondary = listOfNotNull(bitrateText, fpsText, containerText)
+                .distinct()
+                .joinToString(" · ")
+            val details = listOfNotNull(sizeText, secondary.ifBlank { null })
+                .joinToString("  ·  ")
+            Text(
+                text = details.ifBlank { stringResource(R.string.unknown_size) },
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 2,
+                softWrap = true,
+            )
         }
     }
 }

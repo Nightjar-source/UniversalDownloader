@@ -79,7 +79,7 @@ fun HistoryScreen(
 ) {
     val entries by viewModel.historyEntries.collectAsState(initial = emptyList())
     val context = LocalContext.current
-    var notice by remember { mutableStateOf<String?>(null) }
+
     var detailsEntry by remember { mutableStateOf<BrowserHistoryEntry?>(null) }
     val copied = stringResource(R.string.link_copied)
 
@@ -125,7 +125,7 @@ fun HistoryScreen(
                         onOpen = { onOpen(entry.url) },
                         onCopy = {
                             copyLink(context, entry.url)
-                            notice = copied
+                            com.karrar.downloadmanager.core.designsystem.AppNotices.show(copied)
                         },
                         onShare = { shareLink(context, entry.url, entry.title) },
                         onDelete = { viewModel.removeHistoryEntry(entry.url) },
@@ -157,7 +157,6 @@ fun HistoryScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
-        AppNoticeBar(message = notice, onDismiss = { notice = null })
     }
 
     val detail = detailsEntry

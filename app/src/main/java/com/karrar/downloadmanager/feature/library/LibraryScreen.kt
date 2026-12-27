@@ -68,6 +68,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
@@ -109,7 +110,7 @@ fun LibraryScreen(
     var detailsItem by remember { mutableStateOf<LibraryItem?>(null) }
     val selectedName = stringResource(R.string.library_selected_count, selectedIds.size)
     val resources = LocalResources.current
-    var notice by remember { mutableStateOf<String?>(null) }
+
 
     val deletionPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -127,19 +128,18 @@ fun LibraryScreen(
 
     LaunchedEffect(deletionMessage) {
         val message = deletionMessage ?: return@LaunchedEffect
-        notice = resources.getString(message)
+        com.karrar.downloadmanager.core.designsystem.AppNotices.show(resources.getString(message))
         viewModel.clearDeletionMessage()
     }
 
     val gridState = rememberLazyGridState()
     val topInset = listTopInset()
     val gridTopPadding = topInset + 8.dp
-    var headerVisible by remember { mutableStateOf(true) }
+    var headerHidden by remember { mutableStateOf(false) }
     LaunchedEffect(gridState) {
         // Hide search/chips on a downward swipe so the grid is edge-to-edge;
-        // bring them back smoothly on any upward swipe, even from mid-list.
-        // Crucially, the header overlays the grid instead of resizing it, so
-        // toggling it never triggers a scroll-position jump.
+        // bring them back on any upward swipe, even from mid-list. The header
+        // slides over the grid instead of resizing it, so toggling never jumps.
         var lastIndex = 0
         var lastOffset = 0
         snapshotFlow {
@@ -150,13 +150,18 @@ fun LibraryScreen(
                 index < lastIndex -> -1
                 else -> offset - lastOffset
             }
-            if (delta > 6) headerVisible = false
-            else if (delta < -6) headerVisible = true
+            if (delta > 4) headerHidden = true
+            else if (delta < -4) headerHidden = false
             lastIndex = index
             lastOffset = offset
         }
     }
-    val showHeader = headerVisible || query.isNotBlank() || selectedIds.isNotEmpty()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val headerShiftPx by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (headerHidden && query.isBlank() && selectedIds.isEmpty()) with(density) { 220.dp.toPx() } else 0f,
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f),
+        label = "libraryHeaderShift",
+    )
     val bottomInset = listBottomInset(withNavigationBar = true)
     val emptyText = when {
         query.isNotBlank() -> R.string.library_no_results
@@ -215,7 +220,6 @@ fun LibraryScreen(
                                 fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 480f),
                                 placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
                             )
-                            .animateContentSize()
                             // Clip first so the ripple, pressed and focus states
                             // take the card's own corners instead of a rectangle.
                             .clip(cardShape)
@@ -306,21 +310,15 @@ fun LibraryScreen(
         }
     }
 
-    AnimatedVisibility(
-        visible = showHeader,
-        enter = LiquidMotion.accordionEnter(),
-        exit = LiquidMotion.accordionExit(),
-        modifier = Modifier
+    Column(
+        Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
-            .zIndex(1f),
+            .graphicsLayer { translationY = -headerShiftPx }
+            .zIndex(1f)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            .padding(start = 16.dp, end = 16.dp, top = topInset, bottom = 8.dp),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-                .padding(start = 16.dp, end = 16.dp, top = topInset, bottom = 8.dp),
-        ) {
             if (selectedIds.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -374,13 +372,11 @@ fun LibraryScreen(
                 kindChip(MediaKind.AUDIO, R.string.audio, Icons.Filled.MusicNote, filter, viewModel)
                 kindChip(MediaKind.IMAGE, R.string.image, Icons.Filled.Image, filter, viewModel)
             }
-        }
     }
     FloatingTopBar(
         title = stringResource(R.string.library_title),
         modifier = Modifier.align(Alignment.TopCenter),
     )
-    AppNoticeBar(message = notice, onDismiss = { notice = null })
     }
 
     val details = detailsItem

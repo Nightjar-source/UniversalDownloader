@@ -537,11 +537,11 @@ private fun DownloadActionsMenu(
             if (hasSource) {
                 val url = sourceLink.orEmpty()
                 ExpressiveMenuItem(
-                    text = stringResource(R.string.open_source_link),
+                    text = stringResource(R.string.home_open_browser),
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
                     onClick = {
                         expanded = false
-                        openSource(context, url, onNotice)
+                        onOpenBrowser(url)
                     },
                 )
                 ExpressiveMenuItem(
@@ -607,13 +607,6 @@ private fun copyPath(context: Context, path: String, onNotice: (Int) -> Unit) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText("path", path))
     onNotice(R.string.path_copied)
-}
-
-private fun openSource(context: Context, url: String, onNotice: (Int) -> Unit) {
-    if (!hasSource(url, onNotice)) return
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-    runCatching { context.startActivity(intent) }
-        .onFailure { onNotice(R.string.no_source_link) }
 }
 
 private fun copySource(context: Context, url: String, onNotice: (Int) -> Unit) {

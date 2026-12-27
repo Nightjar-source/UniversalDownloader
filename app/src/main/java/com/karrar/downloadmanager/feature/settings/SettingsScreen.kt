@@ -65,7 +65,7 @@ import com.karrar.downloadmanager.core.network.ProxyCountries
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val settings by viewModel.settings.collectAsState()
     var showClearBrowserConfirm by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf<String?>(null) }
+
     val clearDoneText = stringResource(R.string.clear_browser_data_done)
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
@@ -456,7 +456,12 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     androidx.compose.material3.OutlinedButton(
                         onClick = {
                             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(githubUrl))
-                            context.startActivity(intent)
+                            runCatching { context.startActivity(intent) }
+                                .onFailure {
+                                    com.karrar.downloadmanager.core.designsystem.AppNotices.show(
+                                        context.getString(R.string.no_source_link),
+                                    )
+                                }
                         },
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.fillMaxWidth(),
@@ -504,7 +509,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         onClick = {
                             viewModel.clearBrowserHistoryOnly()
                             showClearBrowserConfirm = false
-                            notice = historyOnlyDoneText
+                            com.karrar.downloadmanager.core.designsystem.AppNotices.show(historyOnlyDoneText)
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -523,7 +528,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     onClick = {
                         viewModel.clearBrowserHistoryAndLogins()
                         showClearBrowserConfirm = false
-                        notice = clearDoneText
+                        com.karrar.downloadmanager.core.designsystem.AppNotices.show(clearDoneText)
                     },
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
@@ -539,7 +544,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             },
         )
     }
-    AppNoticeBar(message = notice, onDismiss = { notice = null })
     }
 }
 

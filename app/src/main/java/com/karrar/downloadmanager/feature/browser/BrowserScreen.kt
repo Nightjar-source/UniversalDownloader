@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
@@ -186,25 +187,20 @@ fun BrowserScreen(
     // and above the format picker, and it can be swiped away. The old bottom
     // snackbar sat under the sheet and was easy to miss.
     val noticeText = notice?.let { resources.getString(it) }
-    var errorNotice by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(errorMessage) {
-        if (errorMessage.isNotBlank() && media == null) errorNotice = errorMessage
-    }
     val foundText = stringResource(R.string.browser_media_found)
-    AppNoticeBar(
-        message = menuNotice
-            ?: noticeText
-            ?: errorNotice
-            ?: foundText.takeIf { foundToastVisible },
-        onDismiss = {
-            when {
-                menuNotice != null -> menuNotice = null
-                noticeText != null -> viewModel.consumeNotice()
-                errorNotice != null -> errorNotice = null
-                else -> foundToastVisible = false
-            }
-        },
-    )
+    val activeNoticeText = menuNotice
+        ?: noticeText
+        ?: errorMessage.takeIf { it.isNotBlank() && media == null }
+        ?: foundText.takeIf { foundToastVisible }
+    // One global notice bus for the whole app: the format sheet hosts the
+    // notice in its own window, so it is never buried beneath the sheet.
+    LaunchedEffect(activeNoticeText) {
+        val text = activeNoticeText ?: return@LaunchedEffect
+        com.karrar.downloadmanager.core.designsystem.AppNotices.show(text)
+        menuNotice = null
+        if (noticeText != null) viewModel.consumeNotice()
+        if (foundToastVisible) foundToastVisible = false
+    }
 
         Box(Modifier.fillMaxSize()) {
         androidx.compose.runtime.key(rendererRecovery) {
@@ -259,7 +255,8 @@ fun BrowserScreen(
                         topInsetCollapsed = scrollY > 24
                     }
                     // Reload is only triggered from the three-dot menu; a vertical
-                    // swipe must never reload the page (users lose scroll/form state).
+                    // swipe must never overscroll or reload the page.
+                    overScrollMode = android.view.View.OVER_SCROLL_NEVER
                     webViewClient = object : WebViewClient() {
                         /**
                          * Keep http(s) navigation inside the in-app browser;
@@ -418,8 +415,10 @@ fun BrowserScreen(
         } // key(rendererRecovery)
 
         // Site-coloured band under the address bar with softly rounded bottom
-        // corners; the loading progress rides below the bar where it is clearly
-        // visible instead of hiding behind it.
+        // corners; the loading progress rides inside its bottom edge where it is
+        // clearly visible instead of hiding behind the bar.
+        val loading = refreshing || pageProgress in 1..99
+        val bandAccent = if (tintActive) siteOnBar else MaterialTheme.colorScheme.primary
         androidx.compose.material3.Surface(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -429,17 +428,18 @@ fun BrowserScreen(
             color = if (tintActive) statusTint.copy(alpha = 0.96f)
                 else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
         ) {
-            if (refreshing || pageProgress in 1..99) {
-                LinearWavyProgressIndicator(
-                    progress = { if (pageProgress in 1..99) pageProgress / 100f else 0.35f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp),
-                    color = if (tintActive) siteOnBar else MaterialTheme.colorScheme.primary,
-                    trackColor = Color.Transparent,
-                )
-            } else {
-                Spacer(Modifier.height(3.dp))
+            Column {
+                if (loading) {
+                    LinearWavyProgressIndicator(
+                        progress = { if (pageProgress in 1..99) pageProgress / 100f else 0.35f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp),
+                        color = bandAccent,
+                        trackColor = bandAccent.copy(alpha = 0.18f),
+                    )
+                }
+                Spacer(Modifier.height(if (loading) 8.dp else 10.dp))
             }
         }
 
@@ -628,6 +628,8 @@ private fun BrowserActionsMenu(
                     if (hasSource) {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(currentUrl)))
+                        }.onFailure {
+                            onNotice(context.getString(R.string.no_source_link))
                         }
                     }
                 },

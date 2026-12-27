@@ -1,6 +1,7 @@
 package com.karrar.downloadmanager.core.designsystem
 
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -28,6 +29,10 @@ fun Modifier.sharedMediaElement(key: Any): Modifier {
     val animatedScope = LocalNavAnimatedContentScope.current
     val state = with(shared) { rememberSharedContentState(key) }
     return with(shared) {
-        this@sharedMediaElement.sharedElement(state, animatedScope)
+        this@sharedMediaElement.sharedElement(
+            state,
+            animatedScope,
+            boundsTransform = { _, _ -> spring(dampingRatio = 0.92f, stiffness = 380f) },
+        )
     }
 }

@@ -45,7 +45,7 @@
     <string name="inspecting">Checking link…</string>
     <string name="inspect_error">Could not inspect this link</string>
     <string name="no_formats">No downloadable format was found</string>
-    <string name="choose_quality">Choose a format</string>
+    <string name="choose_quality">Choose the right resolution</string>
     <string name="formats_open_in_browser">Open in in-app browser</string>
     <string name="overlay_dismiss">Dismiss</string>
     <string name="overlay_open_library">Open library</string>

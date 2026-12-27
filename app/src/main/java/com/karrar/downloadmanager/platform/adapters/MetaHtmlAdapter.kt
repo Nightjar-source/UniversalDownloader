@@ -170,18 +170,27 @@ abstract class MetaHtmlAdapter(
         client: OkHttpClient,
         formats: List<MediaFormat>,
     ): List<MediaFormat> = coroutineScope {
-        formats.mapIndexed { index, format ->
+        val probed = formats.mapIndexed { index, format ->
             async {
                 if (index >= MAX_SIZE_PROBES || format.contentLength != null) {
-                    format
+                    format to false
                 } else {
-                    format.copy(contentLength = probeSize(client, format.directUrl))
+                    val probe = probeSize(client, format.directUrl)
+                    format.copy(contentLength = probe.length) to probe.dead
                 }
             }
         }.awaitAll()
+        // A CDN that already answers HTTP 416 to bytes=0-0 has an expired or
+        // unusable signed URL (often the 1080p variant). Never offer or recommend
+        // it: keep only live progressive links, falling back to all formats only
+        // if every single probe failed.
+        val alive = probed.filterNot { it.second }.map { it.first }
+        alive.ifEmpty { probed.map { it.first } }
     }
 
-    private suspend fun probeSize(client: OkHttpClient, url: String): Long? =
+    private data class SizeProbe(val length: Long?, val dead: Boolean)
+
+    private suspend fun probeSize(client: OkHttpClient, url: String): SizeProbe =
         withTimeoutOrNull(SIZE_PROBE_TIMEOUT_MS + 500L) {
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -197,15 +206,16 @@ abstract class MetaHtmlAdapter(
                     client.newCall(request).also {
                         it.timeout().timeout(SIZE_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                     }.execute().use { response ->
-                        response.header("Content-Range")
+                        val length = response.header("Content-Range")
                             ?.substringAfterLast('/')
                             ?.toLongOrNull()
                             ?.takeIf { it > 0L }
                             ?: response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+                        SizeProbe(length, dead = response.code == 416 && length == null)
                     }
-                }.getOrNull()
+                }.getOrDefault(SizeProbe(null, false))
             }
-        }
+        } ?: SizeProbe(null, false)
 
     private fun videoLabel(width: Int?, height: Int?): String {
         val shortest = listOfNotNull(width, height).filter { it > 0 }.minOrNull()
@@ -238,7 +248,7 @@ abstract class MetaHtmlAdapter(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
         private const val MAX_HTML_CHARS = 3 * 1024 * 1024
-        private const val MAX_SIZE_PROBES = 8
+        private const val MAX_SIZE_PROBES = 12
         private const val SIZE_PROBE_TIMEOUT_MS = 1_500L
     }
 }

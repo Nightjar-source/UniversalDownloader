@@ -25,6 +25,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -113,7 +115,19 @@ class ShareOverlayActivity : ComponentActivity() {
                         onClose = { finish() },
                     )
                 }
-                AppNoticeBar(message = notice, onDismiss = { notice = null })
+                val sheetHost by com.karrar.downloadmanager.core.designsystem.AppNotices.sheetHost.collectAsState()
+                if (sheetHost) {
+                    // The format sheet hosts the one global notice in its own
+                    // window; forward share feedback there instead of a Popup
+                    // that would be buried under the sheet.
+                    LaunchedEffect(notice) {
+                        val text = notice ?: return@LaunchedEffect
+                        com.karrar.downloadmanager.core.designsystem.AppNotices.show(text)
+                        notice = null
+                    }
+                } else {
+                    AppNoticeBar(message = notice, onDismiss = { notice = null })
+                }
             }
         }
 
