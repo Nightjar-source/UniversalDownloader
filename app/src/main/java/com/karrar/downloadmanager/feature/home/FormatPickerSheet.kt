@@ -184,7 +184,7 @@ fun FormatPickerSheet(
         scrimColor = androidx.compose.ui.graphics.Color.Transparent,
         // True edge-to-edge sheet: content and the top notice scroll/draw behind
         // the system bars (M3 Expressive), with insets applied by content padding.
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Box(Modifier.fillMaxWidth()) {
