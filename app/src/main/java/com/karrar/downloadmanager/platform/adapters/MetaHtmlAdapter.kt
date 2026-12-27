@@ -61,12 +61,19 @@ abstract class MetaHtmlAdapter(
     override suspend fun resolve(url: HttpUrl, client: OkHttpClient): Outcome<MediaInfo> =
         withContext(Dispatchers.IO) {
             val pageUrl = canonicalPage(url)
+            val cookie = runCatching { CookieManager.getInstance().getCookie(pageUrl) }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: runCatching { CookieManager.getInstance().getCookie(url.toString()) }.getOrNull()?.takeIf { it.isNotBlank() }
+            // The identity that fetched the page is persisted on every format,
+            // so the download request matches the one that verified each URL
+            // instead of falling back to a mismatched agent (416/403 cause).
+            val ua = if (!cookie.isNullOrBlank()) BROWSER_USER_AGENT else CRAWLER_USER_AGENT
+            val identityHeaders = mapOf(
+                "User-Agent" to ua,
+                "Referer" to "https://${url.host}/",
+            )
             val request = try {
-                val cookie = runCatching { CookieManager.getInstance().getCookie(pageUrl) }
-                    .getOrNull()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: runCatching { CookieManager.getInstance().getCookie(url.toString()) }.getOrNull()?.takeIf { it.isNotBlank() }
-                val ua = if (!cookie.isNullOrBlank()) BROWSER_USER_AGENT else CRAWLER_USER_AGENT
                 val builder = Request.Builder()
                     .url(pageUrl)
                     .header("User-Agent", ua)
@@ -119,6 +126,7 @@ abstract class MetaHtmlAdapter(
                                 itemKey = item.url,
                                 sourceUrl = finalUrl,
                                 thumbnailUrl = item.thumbnailUrl ?: item.url,
+                                headers = identityHeaders,
                             )
                         } else {
                             val extension = extensionOf(item.url)
@@ -135,6 +143,7 @@ abstract class MetaHtmlAdapter(
                                 itemKey = item.url,
                                 sourceUrl = finalUrl,
                                 thumbnailUrl = item.thumbnailUrl ?: item.url,
+                                headers = identityHeaders,
                             )
                         }
                     }

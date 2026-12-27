@@ -38,7 +38,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -185,7 +184,9 @@ fun FormatPickerSheet(
         // True edge-to-edge sheet: content and the top notice scroll/draw behind
         // the system bars (M3 Expressive), with insets applied by content padding.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        // A full-height sheet has no peek state to drag to, so the handle is
+        // dead space: the title starts right below the status bar instead.
+        dragHandle = null,
     ) {
         Box(Modifier.fillMaxWidth()) {
             AppNoticeBar(
@@ -203,7 +204,7 @@ fun FormatPickerSheet(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = statusBarsTop() + 48.dp,
+                    top = statusBarsTop() + 20.dp,
                     bottom = 24.dp + navigationBarsBottom(),
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -469,7 +470,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                     ),
                 )
                 .fillMaxWidth()
-                .padding(top = 10.dp, bottom = 6.dp),
+                .padding(top = 4.dp, bottom = 2.dp),
         ) {
             Row(
                 modifier = Modifier

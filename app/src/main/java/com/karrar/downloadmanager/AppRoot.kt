@@ -259,10 +259,16 @@ fun AppRoot(
                             transitionSpec = {
                                 val toPlayer = targetState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (toPlayer) {
-                                    // Let the shared card element do the motion: a plain
-                                    // fade avoids double-transform jank on video surfaces.
-                                    fadeIn(spring(dampingRatio = 0.94f, stiffness = 480f)) togetherWith
-                                        fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f))
+                                    // The player rises as a full layer from the bottom edge
+                                    // (سلايد طبقات): heavy video surfaces transform badly
+                                    // under a shared-element morph, so one spring slide
+                                    // keeps opening fluid; the outgoing screen barely dips.
+                                    (slideInVertically(
+                                        spring(dampingRatio = 0.94f, stiffness = 380f),
+                                    ) { it } + fadeIn(spring(dampingRatio = 0.9f, stiffness = 420f))) togetherWith
+                                        (slideOutVertically(
+                                            spring(dampingRatio = 0.96f, stiffness = 520f),
+                                        ) { -it / 12 } + fadeOut(spring(stiffness = 560f)))
                                 } else {
                                     // Slide navigation (tabs and detail screens) for a fluid feel.
                                     (slideInHorizontally(
@@ -276,8 +282,14 @@ fun AppRoot(
                             popTransitionSpec = {
                                 val fromPlayer = initialState.metadata[TRANSITION_KIND] == TRANSITION_PLAYER
                                 if (fromPlayer) {
-                                    fadeIn(spring(dampingRatio = 0.94f, stiffness = 480f)) togetherWith
-                                        fadeOut(spring(dampingRatio = 0.96f, stiffness = 520f))
+                                    // Closing mirrors the open: the player slides back
+                                    // down as a layer while the library settles in place.
+                                    (slideInVertically(
+                                        spring(dampingRatio = 0.92f, stiffness = 420f),
+                                    ) { -it / 12 } + fadeIn(spring(dampingRatio = 0.92f, stiffness = 460f))) togetherWith
+                                        (slideOutVertically(
+                                            spring(dampingRatio = 0.94f, stiffness = 400f),
+                                        ) { it } + fadeOut(spring(stiffness = 560f)))
                                 } else {
                                     (slideInHorizontally(
                                         spring(dampingRatio = 0.92f, stiffness = 420f)

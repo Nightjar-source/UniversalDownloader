@@ -7,11 +7,18 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +29,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -48,23 +54,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
 import com.karrar.downloadmanager.core.designsystem.FetchingPill
-import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.errorLabel
-import com.karrar.downloadmanager.core.designsystem.navigationBarsBottom
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.core.network.RequestIdentities
 import com.karrar.downloadmanager.feature.home.FormatPickerSheet
@@ -119,23 +127,32 @@ fun BrowserScreen(
     var recoverUrl by remember { mutableStateOf<String?>(null) }
     var menuNotice by remember { mutableStateOf<String?>(null) }
     val linkCopiedText = stringResource(R.string.link_copied)
-    // The address bar is 56dp tall with a tight 3dp air gap above and below it
-    // (62dp total). Reserve exactly that plus the device's real status-bar
-    // inset, so the first page pixels sit directly beneath the bar.
-    val browserBarHeight = 62.dp
-    val browserTopInset = statusBarsTop() + browserBarHeight
-    var pageScrollY by remember { mutableIntStateOf(0) }
-    var lastScrollY by remember { mutableIntStateOf(0) }
+    // Connected chrome geometry: the status strip and the address toolbar are
+    // one continuous block, and the page is a layer that slides beneath it —
+    // never a padding band — so scrolling keeps every edge attached.
+    val statusBarInset = statusBarsTop()
+    val toolbarHeight = 64.dp
+    val density = LocalDensity.current
+    val statusPx = with(density) { statusBarInset.toPx() }
+    val toolbarPx = with(density) { toolbarHeight.toPx() }
     var topInsetCollapsed by remember { mutableStateOf(false) }
-    val animatedTopInset by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (topInsetCollapsed) 0.dp else browserTopInset,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 320f),
-        label = "browserTopInset",
+    // The page's top edge follows the chrome: below the whole block at rest,
+    // below the status strip once the toolbar has slid away. Both springs run
+    // at the same speed, so the toolbar's bottom edge always meets the page's
+    // top edge with no background gap in between.
+    val pageShift by animateFloatAsState(
+        targetValue = if (topInsetCollapsed) statusPx else statusPx + toolbarPx,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
+        label = "browserPageShift",
     )
-    // A spring with damping < 1 overshoots past the 0dp target on the way in,
-    // and Modifier.padding() rejects negative values with a hard crash
-    // ("Padding must be non-negative"). Clamp before it reaches layout.
-    val dynamicTopInset = animatedTopInset.coerceAtLeast(0.dp)
+    val toolbarShift by animateFloatAsState(
+        targetValue = if (topInsetCollapsed) -toolbarPx else 0f,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
+        label = "browserToolbarShift",
+    )
+    // The page reports its own title; SPA sites rename it per video without a
+    // page load (YouTube Shorts), and the chrome follows instantly.
+    var pageTitle by remember { mutableStateOf<String?>(null) }
 
     // "Media found" is a real toast: it appears for two seconds and disappears.
     // It sits under the title bar, so it can never cover the download button.
@@ -153,8 +170,9 @@ fun BrowserScreen(
     val errorMessage = error?.let { errorLabel(it) } ?: ""
 
     // The page reports its own chrome colour (theme-color, or the solid colour
-    // painted under the status bar). The app never invents one: a photo header
-    // leaves the strip transparent instead of drawing a mismatched band.
+    // painted under the status bar). The chrome uses the page's colour when it
+    // declares one; a photo header keeps a page-informed neutral strip instead
+    // of drawing a mismatched band.
     var siteChrome by remember { mutableStateOf<SiteChrome?>(null) }
     LaunchedEffect(url) { siteChrome = null }
 
@@ -173,15 +191,24 @@ fun BrowserScreen(
         // never leaves white icons on a light screen.
         onDispose { insetsController?.isAppearanceLightStatusBars = appLightIcons }
     }
-    val statusTint by animateColorAsState(
-        targetValue = siteChrome?.barColor?.let { Color(it) } ?: Color.Transparent,
+    // One connected surface colour: the site's own colour when it declares
+    // one, a page-informed neutral when it only declares light/dark, and the
+    // app surface until the page reports anything.
+    val chromeBacking by animateColorAsState(
+        targetValue = siteChrome?.barColor?.let { Color(it) }
+            ?: when (siteChrome?.lightStatusIcons) {
+                true -> Color(0xFFFAFAFA)
+                false -> Color(0xFF101010)
+                null -> MaterialTheme.colorScheme.surfaceContainerLow
+            },
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-        label = "site-status-tint",
+        label = "browserChromeBacking",
     )
-    val siteOnBar = if (siteChrome?.lightStatusIcons == true) Color(0xFF1B1B1B) else Color.White
-    // While the tint is visible the single rounded header band owns the colour
-    // and the floating bar rides on it transparently: one surface, one colour.
-    val tintActive = statusTint.alpha > 0.01f
+    val chromeOn = when (siteChrome?.lightStatusIcons) {
+        true -> Color(0xFF1B1B1B)
+        false -> Color.White
+        null -> MaterialTheme.colorScheme.onSurface
+    }
 
     // All browser feedback uses the app's own top bar: it floats above the page
     // and above the format picker, and it can be swiped away. The old bottom
@@ -202,12 +229,15 @@ fun BrowserScreen(
         if (foundToastVisible) foundToastVisible = false
     }
 
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
         androidx.compose.runtime.key(rendererRecovery) {
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = dynamicTopInset)
+                // The page is a layer: it slides under the connected chrome
+                // with the same spring the chrome hides with, so no padding
+                // band and no background gap can appear mid-animation.
+                .graphicsLayer { translationY = pageShift }
                 .imePadding(),
             factory = { ctx ->
                 WebView(ctx).apply {
@@ -297,6 +327,7 @@ fun BrowserScreen(
                                 currentUrl = url
                                 sniff.pageUrl = url
                                 sniff.pageTitle = null
+                                pageTitle = null
                                 viewModel.onPageStarted(url)
                             }
                         }
@@ -356,6 +387,7 @@ fun BrowserScreen(
                             currentUrl = target
                             sniff.pageUrl = target
                             sniff.pageTitle = null
+                            pageTitle = null
                             siteChrome = null
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
                             viewModel.onSpaUrlChanged(target)
@@ -386,7 +418,11 @@ fun BrowserScreen(
                         }
 
                         override fun onReceivedTitle(view: WebView?, title: String?) {
+                            // Fires on SPA renames too, so every Shorts video
+                            // retitles the chrome the moment it flips.
                             sniff.pageTitle = title?.takeIf { it.isNotBlank() }
+                            pageTitle = sniff.pageTitle
+                            if (pageTitle != null) viewModel.recordTitle(currentUrl, pageTitle)
                         }
                     }
                     // The bridge only receives three short strings (theme/top/scheme),
@@ -414,42 +450,41 @@ fun BrowserScreen(
         )
         } // key(rendererRecovery)
 
-        // Site-coloured band under the address bar with softly rounded bottom
-        // corners; the loading progress rides inside its bottom edge where it is
-        // clearly visible instead of hiding behind the bar.
+        // Loading rides flush on the connected chrome's bottom edge.
         val loading = refreshing || pageProgress in 1..99
-        val bandAccent = if (tintActive) siteOnBar else MaterialTheme.colorScheme.primary
-        androidx.compose.material3.Surface(
+
+        // Fixed status-strip backing in the same colour as the toolbar: the
+        // strip stays continuous while the toolbar slides away beneath it.
+        Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(top = statusBarsTop() + browserBarHeight - 2.dp),
-            shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-            color = if (tintActive) statusTint.copy(alpha = 0.96f)
-                else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
-        ) {
-            Column {
-                if (loading) {
-                    LinearWavyProgressIndicator(
-                        progress = { if (pageProgress in 1..99) pageProgress / 100f else 0.35f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp),
-                        color = bandAccent,
-                        trackColor = bandAccent.copy(alpha = 0.18f),
-                    )
-                }
-                Spacer(Modifier.height(if (loading) 8.dp else 10.dp))
-            }
-        }
+                .height(statusBarInset)
+                .zIndex(3f)
+                .background(chromeBacking),
+        )
 
-        FloatingTopBar(
-            title = runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull()
-                ?.takeIf { it.isNotBlank() }
-                ?: stringResource(R.string.home_open_browser),
-            subtitle = currentUrl,
-            pill = true,
-            navigationIcon = {
+        // Connected chrome, X-style: status strip, address toolbar and the
+        // wavy progress are one continuous block in the page's own colour —
+        // no floating rounded band, no detached edges. It slides away on
+        // scroll-down and returns instantly on any upward scroll.
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .graphicsLayer { translationY = toolbarShift }
+                .zIndex(2f)
+                .background(chromeBacking),
+        ) {
+            Spacer(Modifier.height(statusBarInset).fillMaxWidth())
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(start = 6.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
                     tooltip = stringResource(R.string.close),
                     onClick = onBack,
@@ -459,11 +494,46 @@ fun BrowserScreen(
                         contentDescription = stringResource(R.string.close),
                     )
                 }
-            },
-            actions = {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 4.dp),
+                ) {
+                    AnimatedContent(
+                        targetState = pageTitle?.takeIf { it.isNotBlank() }
+                            ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull()
+                            ?: stringResource(R.string.home_open_browser),
+                        transitionSpec = {
+                            (slideInVertically(
+                                spring(dampingRatio = 0.9f, stiffness = 420f),
+                            ) { it / 4 } + fadeIn(spring(stiffness = 480f))) togetherWith
+                                (slideOutVertically(
+                                    spring(dampingRatio = 0.94f, stiffness = 520f),
+                                ) { -it / 4 } + fadeOut(spring(stiffness = 620f)))
+                        },
+                        label = "browserTitle",
+                    ) { title ->
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = chromeOn,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = runCatching { android.net.Uri.parse(currentUrl).host }
+                            .getOrNull().orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = chromeOn.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 BrowserActionsMenu(
                     currentUrl = currentUrl,
-                    title = sniff.pageTitle ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
+                    title = pageTitle
+                        ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
                     onReload = {
                         refreshing = true
                         webViewHolder[0]?.reload()
@@ -473,12 +543,21 @@ fun BrowserScreen(
                     linkCopiedText = linkCopiedText,
                     noSourceLinkText = stringResource(R.string.no_source_link),
                 )
-            },
-            modifier = Modifier.align(Alignment.TopCenter),
-            containerColor = if (tintActive) statusTint.copy(alpha = 0.96f) else null,
-            onContainerColor = if (tintActive) siteOnBar else null,
-            seamlessTint = false,
-        )
+            }
+            Spacer(Modifier.height(4.dp))
+            if (loading) {
+                LinearWavyProgressIndicator(
+                    progress = { if (pageProgress in 1..99) pageProgress / 100f else 0.35f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                    color = chromeOn,
+                    trackColor = chromeOn.copy(alpha = 0.18f),
+                )
+            } else {
+                Spacer(Modifier.height(4.dp).fillMaxWidth())
+            }
+        }
 
         // "Media found" is shown in the shared top bar (AppNoticeBar) so it sits
         // above the format sheet instead of behind it.
@@ -508,9 +587,15 @@ fun BrowserScreen(
             val downloadLabel = when {
                 m == null -> stringResource(R.string.browser_download_this_page)
                 else -> {
-                    val videos = m.formats.count { it.kind == com.karrar.downloadmanager.core.model.MediaKind.VIDEO }
-                    val images = m.formats.count { it.kind == com.karrar.downloadmanager.core.model.MediaKind.IMAGE }
-                    val audios = m.formats.count { it.kind == com.karrar.downloadmanager.core.model.MediaKind.AUDIO }
+                    // Count real media items, not format rows: one video with
+                    // 16 quality variants must read "video", not "videos (16)".
+                    fun distinctItems(kind: com.karrar.downloadmanager.core.model.MediaKind) =
+                        m.formats.filter { it.kind == kind }
+                            .distinctBy { it.itemKey?.takeIf { key -> key.isNotBlank() } ?: it.directUrl }
+                            .size
+                    val videos = distinctItems(com.karrar.downloadmanager.core.model.MediaKind.VIDEO)
+                    val images = distinctItems(com.karrar.downloadmanager.core.model.MediaKind.IMAGE)
+                    val audios = distinctItems(com.karrar.downloadmanager.core.model.MediaKind.AUDIO)
                     when {
                         images > 0 && videos == 0 && audios == 0 && images > 1 -> stringResource(R.string.browser_download_images, images)
                         images > 0 && videos == 0 && audios == 0 -> stringResource(R.string.browser_download_image)

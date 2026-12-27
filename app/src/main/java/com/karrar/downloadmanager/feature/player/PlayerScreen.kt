@@ -13,8 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -115,6 +113,7 @@ import com.karrar.downloadmanager.core.designsystem.centered
 import com.karrar.downloadmanager.core.designsystem.SourceActionsMenu
 import com.karrar.downloadmanager.core.designsystem.TooltipIconButton
 import com.karrar.downloadmanager.core.designsystem.formatDuration
+import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.mediaTransitionKey
 import com.karrar.downloadmanager.core.designsystem.sharedMediaElement
 import com.karrar.downloadmanager.core.model.LibraryItem
@@ -362,13 +361,13 @@ fun PlayerScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    // The shared card element owns the bounds motion into the player. Scaling
-    // the live video surface on top of it used to double-transform a heavy
-    // PlayerView and cause open/close lag, so it stays a clean shared element.
+    // The player opens and closes as one sliding layer (AppRoot transition):
+    // a SurfaceView cannot be smoothly shared-element-morphed, and the old
+    // double-transform made the open/close laggy. Photo items keep their own
+    // shared element below, where an AsyncImage morphs without jank.
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .sharedMediaElement(mediaTransitionKey(item.id))
             .background(Color.Black),
     ) {
         PinchZoomBox(
@@ -419,8 +418,11 @@ fun PlayerScreen(
         AnimatedVisibility(
             visible = controlsVisible && !inPip,
             modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            // Liquid M3E motion: the control layer (title bar, transport,
+            // translation/subtitle button) breathes in and out on springs
+            // instead of the old hard timed cross-fade.
+            enter = LiquidMotion.popEnter(),
+            exit = LiquidMotion.popExit(),
         ) {
             Box(Modifier.fillMaxSize()) {
                 Surface(

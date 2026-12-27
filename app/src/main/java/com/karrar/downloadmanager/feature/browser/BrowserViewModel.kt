@@ -90,6 +90,10 @@ class BrowserViewModel(
         job = scope.launch {
             _detecting.value = true
             _error.value = null
+            // A new page starts clean: formats from the previous video
+            // (YouTube Shorts swipes, SPA navigations) must never survive
+            // into this one or block its result from publishing.
+            _media.value = null
             // Keep an already-sniffed direct link visible while the extractor
             // runs; a failed extraction must not remove a real media URL. A
             // login/warning interstitial or an SPA URL tweak (query, /i/status
@@ -129,11 +133,27 @@ class BrowserViewModel(
                         fast.onAwait { Detection(isFast = true, outcome = it) }
                         full.onAwait { Detection(isFast = false, outcome = it) }
                     }
+                    val firstInfo = (first.outcome as? Outcome.Success)?.value
+                    val firstGrouped = firstInfo?.let { FormatClassifier.group(it.formats) }
+                    // Meta family (Instagram/Threads/Facebook): one complete,
+                    // progressive, direct MP4 set is the final honest result.
+                    // The slower pass only brings DASH renditions whose signed
+                    // CDN URLs frequently die with HTTP 416, so it is cancelled
+                    // instead of being allowed to replace working formats.
+                    if (firstInfo != null && firstGrouped != null &&
+                        isMetaFamilyUrl(url) && isCompleteDirectMp4Set(firstGrouped)
+                    ) {
+                        (if (first.isFast) full else fast).cancel()
+                        _media.value = firstInfo
+                        if (openWhenReady) {
+                            _sheetOpen.value = true
+                            openWhenReady = false
+                        }
+                        return@coroutineScope
+                    }
                     // Images only from the fast page reader: hold them until the
                     // engine answers, so an Instagram post opens on its video and
                     // not on the poster photos it briefly reports first.
-                    val firstGrouped = (first.outcome as? Outcome.Success)
-                        ?.value?.let { FormatClassifier.group(it.formats) }
                     val imageOnlyFast = first.isFast && firstGrouped != null &&
                         firstGrouped.videos.isEmpty() && firstGrouped.audios.isEmpty() &&
                         firstGrouped.images.isNotEmpty()
@@ -295,8 +315,17 @@ class BrowserViewModel(
         // poster images while the extracted video waited.
         val newPlayable = grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty()
         val currentPlayable = !currentGrouped?.videos.isNullOrEmpty() || !currentGrouped?.audios.isNullOrEmpty()
+        // A complete direct progressive set (every video a plain MP4 carrying
+        // both tracks) is the most downloadable list there is. A result without
+        // one — yt-dlp's DASH-only 1080p whose CDN links fail with HTTP 416 —
+        // must never displace it.
+        val newDirectSet = grouped.videos.isNotEmpty() && isCompleteDirectMp4Set(grouped)
+        val currentDirectSet = !currentGrouped?.videos.isNullOrEmpty() &&
+            isCompleteDirectMp4Set(currentGrouped)
         val better = when {
             current == null -> true
+            newDirectSet && !currentDirectSet -> true
+            !newDirectSet && currentDirectSet -> false
             newSpecific && !currentSpecific -> true
             !newSpecific && currentSpecific -> false
             newPlayable && !currentPlayable -> true
@@ -372,6 +401,49 @@ class BrowserViewModel(
 
     fun consumeNotice() {
         _notice.value = null
+    }
+
+    /**
+     * The WebView reported the page's real title (which for SPA sites such as
+     * YouTube Shorts changes per video without a page load). The history
+     * entry for the current URL is refreshed so it keeps the real name.
+     */
+    fun recordTitle(url: String, title: String?) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        val clean = title?.takeIf { it.isNotBlank() } ?: return
+        scope.launch { historyRepository.record(url, clean) }
+    }
+
+    /** Instagram, Threads and Facebook pages share Meta's CDN behaviour. */
+    internal fun isMetaFamilyUrl(raw: String): Boolean {
+        val host = runCatching { java.net.URI(raw).host?.lowercase().orEmpty() }
+            .getOrDefault("")
+            .removePrefix("www.")
+            .removePrefix("m.")
+            .removePrefix("l.")
+            .removePrefix("mobile.")
+        if (host.isBlank()) return false
+        return host == "instagram.com" || host.endsWith(".instagram.com") ||
+            host == "instagr.am" || host.endsWith(".instagr.am") ||
+            host == "threads.net" || host.endsWith(".threads.net") ||
+            host == "threads.com" || host.endsWith(".threads.com") ||
+            host == "facebook.com" || host.endsWith(".facebook.com") ||
+            host == "fb.watch" || host.endsWith(".fb.watch") ||
+            host == "fb.com" || host.endsWith(".fb.com")
+    }
+
+    /** Every video is a plain progressive MP4 with both audio and video. */
+    private fun isCompleteDirectMp4Set(
+        grouped: com.karrar.downloadmanager.core.model.GroupedFormats,
+    ): Boolean {
+        if (grouped.videos.isEmpty()) return false
+        return grouped.videos.all { f ->
+            val direct = f.directUrl.lowercase()
+            (direct.startsWith("https://") || direct.startsWith("http://")) &&
+                !direct.contains(".m3u8") && !direct.contains(".mpd") &&
+                f.container.equals("mp4", ignoreCase = true) &&
+                f.hasVideo && f.hasAudio
+        }
     }
 
     private companion object {

@@ -44,6 +44,9 @@ class AppContainer(context: Context) {
     // Instagram exposes its full carousel payload in the public HTML; the
     // yt-dlp engine took minutes here, so the fast parser runs first.
     val instagramAdapter = com.karrar.downloadmanager.platform.adapters.InstagramAdapter()
+    // Facebook pages ship the same Open Graph payload family, so the shared
+    // Meta parser covers public watch/reel/video pages before the engine.
+    val facebookAdapter = com.karrar.downloadmanager.platform.adapters.FacebookAdapter()
     // Public pages that expose their real audio in HTML/JSON. They run before
     // the generic page reader so a track page never degrades to poster images.
     val bandcampAdapter = com.karrar.downloadmanager.platform.adapters.BandcampAdapter()
@@ -52,6 +55,7 @@ class AppContainer(context: Context) {
         douyinAdapter = douyinAdapter,
         instagramAdapter = instagramAdapter,
         threadsAdapter = threadsAdapter,
+        facebookAdapter = facebookAdapter,
         bandcampAdapter = bandcampAdapter,
         soundCloudAdapter = soundCloudAdapter,
         ytDlpAdapter = ytDlpAdapter,

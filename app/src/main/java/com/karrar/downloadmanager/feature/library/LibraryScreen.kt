@@ -71,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -134,7 +135,9 @@ fun LibraryScreen(
 
     val gridState = rememberLazyGridState()
     val topInset = listTopInset()
-    val gridTopPadding = topInset + 8.dp
+    // Real measured header height keeps the first cards clear of the search
+    // field and chips; before it measures, the static inset is the floor.
+    var headerHeightPx by remember { mutableStateOf(0) }
     var headerHidden by remember { mutableStateOf(false) }
     LaunchedEffect(gridState) {
         // Hide search/chips on a downward swipe so the grid is edge-to-edge;
@@ -162,6 +165,8 @@ fun LibraryScreen(
         animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f),
         label = "libraryHeaderShift",
     )
+    val headerHeight = with(density) { headerHeightPx.toDp() }
+    val gridTopPadding = maxOf(topInset + 8.dp, headerHeight + 8.dp)
     val bottomInset = listBottomInset(withNavigationBar = true)
     val emptyText = when {
         query.isNotBlank() -> R.string.library_no_results
@@ -316,6 +321,7 @@ fun LibraryScreen(
             .fillMaxWidth()
             .graphicsLayer { translationY = -headerShiftPx }
             .zIndex(1f)
+            .onSizeChanged { headerHeightPx = it.height }
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
             .padding(start = 16.dp, end = 16.dp, top = topInset, bottom = 8.dp),
     ) {
