@@ -471,6 +471,7 @@ fun BrowserScreen(
                     onOpenHistory = onOpenHistory,
                     onNotice = { menuNotice = it },
                     linkCopiedText = linkCopiedText,
+                    noSourceLinkText = stringResource(R.string.no_source_link),
                 )
             },
             modifier = Modifier.align(Alignment.TopCenter),
@@ -576,6 +577,7 @@ private fun BrowserActionsMenu(
     onOpenHistory: () -> Unit,
     onNotice: (String) -> Unit,
     linkCopiedText: String,
+    noSourceLinkText: String,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember { mutableStateOf(false) }
@@ -629,7 +631,7 @@ private fun BrowserActionsMenu(
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(currentUrl)))
                         }.onFailure {
-                            onNotice(context.getString(R.string.no_source_link))
+                            onNotice(noSourceLinkText)
                         }
                     }
                 },

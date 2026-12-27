@@ -453,14 +453,13 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         }
                     }
                     val githubUrl = "https://github.com/Nightjar-source"
+                    val noBrowserText = stringResource(R.string.no_source_link)
                     androidx.compose.material3.OutlinedButton(
                         onClick = {
                             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(githubUrl))
                             runCatching { context.startActivity(intent) }
                                 .onFailure {
-                                    com.karrar.downloadmanager.core.designsystem.AppNotices.show(
-                                        context.getString(R.string.no_source_link),
-                                    )
+                                    com.karrar.downloadmanager.core.designsystem.AppNotices.show(noBrowserText)
                                 }
                         },
                         shape = MaterialTheme.shapes.large,
