@@ -74,8 +74,8 @@ fun resolveSiteChrome(theme: String?, top: String?, scheme: String?): SiteChrome
         )
     }
     return when (scheme?.trim()?.lowercase()) {
-        "dark" -> SiteChrome(barColor = 0xFF121212.toInt(), lightStatusIcons = false)
-        "light" -> SiteChrome(barColor = 0xFFFAFAFA.toInt(), lightStatusIcons = true)
+        "dark" -> SiteChrome(barColor = null, lightStatusIcons = false)
+        "light" -> SiteChrome(barColor = null, lightStatusIcons = true)
         else -> null
     }
 }
