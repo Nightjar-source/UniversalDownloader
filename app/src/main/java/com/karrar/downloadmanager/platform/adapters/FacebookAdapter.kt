@@ -18,10 +18,13 @@ class FacebookAdapter : MetaHtmlAdapter(
     limitation = "Public videos, reels and photos only; login-gated or private " +
         "content exposes no public file.",
 ) {
-    override fun canonicalPage(url: HttpUrl): String {
-        // Stripping the tracking query keeps the page request cache-friendly
-        // without changing the destination; the path (watch/reel/photo id)
-        // stays exactly as shared.
-        return url.newBuilder().query(null).fragment(null).build().toString()
+    public override fun canonicalPage(url: HttpUrl): String {
+        // Watch links identify the video in `?v=`, so keep that parameter and
+        // drop only tracking noise (fbclid, t, ...). Path-based reel/photo and
+        // fb.watch links need no query at all.
+        val videoId = url.queryParameter("v")
+        val builder = url.newBuilder().query(null).fragment(null)
+        if (!videoId.isNullOrBlank()) builder.addQueryParameter("v", videoId)
+        return builder.build().toString()
     }
 }
