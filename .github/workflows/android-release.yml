@@ -1,4 +1,4 @@
-name: Android Signed Release
+﻿name: Android Signed Release
 
 on:
   push:
@@ -134,9 +134,16 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ -n "${{ github.event.inputs.tag }}" ]; then TAG="${{ github.event.inputs.tag }}"; fi
+          # Keep exactly one public release at a time.
+          for old in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            if [ "$old" != "$TAG" ]; then
+              gh release delete "$old" --yes --cleanup-tag || true
+            fi
+          done
           gh release create "$TAG" \
             "$RUNNER_TEMP/app-arm64-v8a-release.apk" \
             "$RUNNER_TEMP/app-armeabi-v7a-release.apk" \
             --title "$TAG" \
             --generate-notes \
             --verify-tag
+
