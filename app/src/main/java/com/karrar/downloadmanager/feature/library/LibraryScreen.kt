@@ -339,13 +339,10 @@ fun LibraryScreen(
                     }
                 }
             }
-        }
-    }
-
-    FloatingTopBar(
-        title = stringResource(R.string.library_title),
-        modifier = Modifier.align(Alignment.TopCenter),
-    )
+        FloatingTopBar(
+            title = stringResource(R.string.library_title),
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 
     val details = detailsItem

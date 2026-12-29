@@ -226,10 +226,10 @@ object MetaMediaParser {
                     if (nodeIsVideo && nodeVideo != null) {
                         val clean = cleanUrl(nodeVideo) ?: return@forEach
                         if (looksLikePostVideo(clean) || isMetaCdn(clean.lowercase())) {
-                            found.putIfAbsent(clean, MetaMediaItem(true, clean, nw, nh, cleanUrl(nodeDisplay)))
+                            found.putIfAbsent(clean, MetaMediaItem(true, clean, nw, nh, cleanUrl(nodeDisplay ?: "")))
                         }
                     } else if (nodeDisplay != null) {
-                        val clean = cleanUrl(nodeDisplay) ?: return@forEach
+                        val clean = cleanUrl(nodeDisplay ?: "") ?: return@forEach
                         if (looksLikePostImage(clean) || isMetaCdn(clean.lowercase())) {
                             found.putIfAbsent(clean, MetaMediaItem(false, clean, nw, nh, clean))
                         }
@@ -245,11 +245,11 @@ object MetaMediaParser {
             if (cleanVideo != null) {
                 found.putIfAbsent(
                     cleanVideo,
-                    MetaMediaItem(true, cleanVideo, width, height, cleanUrl(displayUrl)),
+                    MetaMediaItem(true, cleanVideo, width, height, cleanUrl(displayUrl ?: "")),
                 )
             }
         } else if (!isVideo && displayUrl != null) {
-            val cleanImage = cleanUrl(displayUrl)
+            val cleanImage = cleanUrl(displayUrl ?: "")
             if (cleanImage != null && looksLikePostImage(cleanImage)) {
                 found.putIfAbsent(
                     cleanImage,
@@ -258,7 +258,7 @@ object MetaMediaParser {
             }
         } else if (displayUrl != null && found.isEmpty()) {
             // Fallback: treat as image post.
-            val cleanImage = cleanUrl(displayUrl)
+            val cleanImage = cleanUrl(displayUrl ?: "")
             if (cleanImage != null && looksLikePostImage(cleanImage)) {
                 found.putIfAbsent(cleanImage, MetaMediaItem(false, cleanImage, width, height, cleanImage))
             }

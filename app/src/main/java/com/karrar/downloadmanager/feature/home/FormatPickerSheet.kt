@@ -127,16 +127,6 @@ fun FormatPickerSheet(
         info.formats.mapNotNull { it.itemKey?.takeIf { key -> key.isNotBlank() } }.distinct()
     }
     val allFormats = remember(info) { preferredDownloadFormats(info) }
-    val selectedVideoCount = remember(grouped.videos, selectedVideoIds) {
-        grouped.videos.filter { it.id in selectedVideoIds }
-            .map { it.itemKey?.takeIf { k -> k.isNotBlank() } ?: it.directUrl }
-            .distinct().size
-    }
-    val selectedImageCount = remember(grouped.images, selectedImageIds) {
-        grouped.images.filter { it.id in selectedImageIds }
-            .map { it.itemKey?.takeIf { k -> k.isNotBlank() } ?: it.directUrl }
-            .distinct().size
-    }
     val sourceHeaders = remember(info) {
         info.formats.firstOrNull { it.headers.isNotEmpty() }?.headers.orEmpty()
     }
@@ -170,6 +160,16 @@ fun FormatPickerSheet(
     var imagesExpanded by rememberSaveable(info.sourceUrl) { mutableStateOf(false) }
     var selectedImageIds by remember(info.sourceUrl) { mutableStateOf(setOf<String>()) }
     var selectedVideoIds by remember(info.sourceUrl) { mutableStateOf(setOf<String>()) }
+    val selectedVideoCount = remember(grouped.videos, selectedVideoIds) {
+        grouped.videos.filter { it.id in selectedVideoIds }
+            .map { it.itemKey?.takeIf { k -> k.isNotBlank() } ?: it.directUrl }
+            .distinct().size
+    }
+    val selectedImageCount = remember(grouped.images, selectedImageIds) {
+        grouped.images.filter { it.id in selectedImageIds }
+            .map { it.itemKey?.takeIf { k -> k.isNotBlank() } ?: it.directUrl }
+            .distinct().size
+    }
 
     LaunchedEffect(notice, noticeKind) {
         val message = notice ?: return@LaunchedEffect
