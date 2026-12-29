@@ -135,38 +135,6 @@ fun LibraryScreen(
 
     val gridState = rememberLazyGridState()
     val topInset = listTopInset()
-    // Real measured header height keeps the first cards clear of the search
-    // field and chips; before it measures, the static inset is the floor.
-    var headerHeightPx by remember { mutableStateOf(0) }
-    var headerHidden by remember { mutableStateOf(false) }
-    LaunchedEffect(gridState) {
-        // Hide search/chips on a downward swipe so the grid is edge-to-edge;
-        // bring them back on any upward swipe, even from mid-list. The header
-        // slides over the grid instead of resizing it, so toggling never jumps.
-        var lastIndex = 0
-        var lastOffset = 0
-        snapshotFlow {
-            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
-            val delta = when {
-                index > lastIndex -> 1
-                index < lastIndex -> -1
-                else -> offset - lastOffset
-            }
-            if (delta > 4) headerHidden = true
-            else if (delta < -4) headerHidden = false
-            lastIndex = index
-            lastOffset = offset
-        }
-    }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val headerShiftPx by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (headerHidden && query.isBlank() && selectedIds.isEmpty()) with(density) { 220.dp.toPx() } else 0f,
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f),
-        label = "libraryHeaderShift",
-    )
-    val headerHeight = with(density) { headerHeightPx.toDp() }
-    val gridTopPadding = maxOf(topInset + 8.dp, headerHeight + 8.dp)
     val bottomInset = listBottomInset(withNavigationBar = true)
     val emptyText = when {
         query.isNotBlank() -> R.string.library_no_results
@@ -177,44 +145,103 @@ fun LibraryScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .imePadding()
-    ) {
-        if (items.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(emptyText),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
-                )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 340.dp),
+            state = gridState,
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topInset + 8.dp,
+                bottom = bottomInset,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "library-controls", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f)),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (selectedIds.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                stringResource(R.string.library_selected_count, selectedIds.size),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Row {
+                                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.clearSelection() }) {
+                                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.cancel))
+                                }
+                                Button(
+                                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                                    onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
+                                ) {
+                                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.delete))
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = viewModel::onQuery,
+                        label = { Text(stringResource(R.string.search)) },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.large,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = filter == null,
+                            onClick = { viewModel.onFilter(null) },
+                            label = { Text(stringResource(R.string.all)) },
+                            leadingIcon = { Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            shapes = FilterChipDefaults.shapes(),
+                        )
+                        kindChip(MediaKind.VIDEO, R.string.video, Icons.Filled.Movie, filter, viewModel)
+                        kindChip(MediaKind.AUDIO, R.string.audio, Icons.Filled.MusicNote, filter, viewModel)
+                        kindChip(MediaKind.IMAGE, R.string.image, Icons.Filled.Image, filter, viewModel)
+                    }
+                    Spacer(Modifier.size(2.dp))
+                }
             }
-        } else {
-            // Adaptive collection: one column on a phone, two or more on a
-            // tablet, unfolded foldable or landscape window. The grid itself is
-            // edge-to-edge: only content padding keeps the first and last cards
-            // clear of the floating chrome, so mid-scroll cards run underneath
-            // the status bar and the bottom navigation bar.
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 340.dp),
-                state = gridState,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = gridTopPadding,
-                    bottom = bottomInset,
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(items, key = { it.id }) { item ->
+            if (items.isEmpty()) {
+                item(key = "library-empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 56.dp, bottom = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(emptyText),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                        )
+                    }
+                }
+            }
+            items(items, key = { it.id }) { item ->
                     val isSelected = item.id in selectedIds
                     val cardShape = MaterialTheme.shapes.largeIncreased
                     Card(
@@ -315,70 +342,6 @@ fun LibraryScreen(
         }
     }
 
-    Column(
-        Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .graphicsLayer { translationY = -headerShiftPx }
-            .zIndex(1f)
-            .onSizeChanged { headerHeightPx = it.height }
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-            .padding(start = 16.dp, end = 16.dp, top = topInset, bottom = 8.dp),
-    ) {
-            if (selectedIds.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        stringResource(R.string.library_selected_count, selectedIds.size),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Row {
-                        TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { viewModel.clearSelection() }) {
-                            Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.cancel))
-                        }
-                        Button(shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                            onClick = { pendingDelete = PendingDelete(item = null, name = selectedName) },
-                        ) {
-                            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.delete))
-                        }
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::onQuery,
-                label = { Text(stringResource(R.string.search)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = filter == null,
-                    onClick = { viewModel.onFilter(null) },
-                    label = { Text(stringResource(R.string.all)) },
-                    leadingIcon = { Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    shapes = FilterChipDefaults.shapes(),
-                )
-                kindChip(MediaKind.VIDEO, R.string.video, Icons.Filled.Movie, filter, viewModel)
-                kindChip(MediaKind.AUDIO, R.string.audio, Icons.Filled.MusicNote, filter, viewModel)
-                kindChip(MediaKind.IMAGE, R.string.image, Icons.Filled.Image, filter, viewModel)
-            }
-    }
     FloatingTopBar(
         title = stringResource(R.string.library_title),
         modifier = Modifier.align(Alignment.TopCenter),

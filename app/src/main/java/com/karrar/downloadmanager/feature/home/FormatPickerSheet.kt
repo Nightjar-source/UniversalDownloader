@@ -127,6 +127,16 @@ fun FormatPickerSheet(
         info.formats.mapNotNull { it.itemKey?.takeIf { key -> key.isNotBlank() } }.distinct()
     }
     val allFormats = remember(info) { preferredDownloadFormats(info) }
+    val selectedVideoCount = remember(grouped.videos, selectedVideoIds) {
+        grouped.videos.filter { it.id in selectedVideoIds }
+            .map { it.itemKey?.takeIf { k -> k.isNotBlank() } ?: it.directUrl }
+            .distinct().size
+    }
+    val selectedImageCount = remember(grouped.images, selectedImageIds) {
+        grouped.images.filter { it.id in selectedImageIds }
+            .map { it.itemKey?.takeIf { k -> k.isNotBlank() } ?: it.directUrl }
+            .distinct().size
+    }
     val sourceHeaders = remember(info) {
         info.formats.firstOrNull { it.headers.isNotEmpty() }?.headers.orEmpty()
     }
@@ -345,17 +355,19 @@ fun FormatPickerSheet(
                 expanded = videoExpanded,
                 thumbnailUrl = info.thumbnailUrl,
                 itemKeys = itemKeys,
+                itemCount = grouped.videoItemCount,
                 onToggle = { videoExpanded = !videoExpanded },
                 onDownload = onDownload,
-                selectable = grouped.videos.size > 1,
+                selectable = grouped.videoItemCount > 1,
                 selectedIds = selectedVideoIds,
+                selectedItemCount = selectedVideoCount,
                 onToggleSelect = { f ->
                     selectedVideoIds = selectedVideoIds.toMutableSet().apply {
                         if (!add(f.id)) remove(f.id)
                     }
                 },
                 onDownloadSelected = { selected -> if (selected.isNotEmpty()) onDownloadAll(selected) },
-                onDownloadAll = if (grouped.videos.size > 1) ({ list -> onDownloadAll(list) }) else null,
+                onDownloadAll = if (grouped.videoItemCount > 1) ({ list -> onDownloadAll(list) }) else null,
             )
             section(
                 titleRes = R.string.formats_audio,
@@ -365,6 +377,7 @@ fun FormatPickerSheet(
                 expanded = audioExpanded,
                 thumbnailUrl = info.thumbnailUrl,
                 itemKeys = itemKeys,
+                itemCount = grouped.audioItemCount,
                 onToggle = { audioExpanded = !audioExpanded },
                 onDownload = onDownload,
             )
@@ -376,17 +389,19 @@ fun FormatPickerSheet(
                 expanded = imagesExpanded,
                 thumbnailUrl = info.thumbnailUrl,
                 itemKeys = itemKeys,
+                itemCount = grouped.imageItemCount,
                 onToggle = { imagesExpanded = !imagesExpanded },
                 onDownload = onDownload,
-                selectable = grouped.images.size > 1,
+                selectable = grouped.imageItemCount > 1,
                 selectedIds = selectedImageIds,
+                selectedItemCount = selectedImageCount,
                 onToggleSelect = { f ->
                     selectedImageIds = selectedImageIds.toMutableSet().apply {
                         if (!add(f.id)) remove(f.id)
                     }
                 },
                 onDownloadSelected = { selected -> if (selected.isNotEmpty()) onDownloadAll(selected) },
-                onDownloadAll = if (grouped.images.size > 1) ({ list -> onDownloadAll(list) }) else null,
+                onDownloadAll = if (grouped.imageItemCount > 1) ({ list -> onDownloadAll(list) }) else null,
             )
             if (grouped.others.isNotEmpty()) {
                 item {
@@ -436,10 +451,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
     expanded: Boolean,
     thumbnailUrl: String?,
     itemKeys: List<String>,
+    itemCount: Int,
     onToggle: () -> Unit,
     onDownload: (MediaFormat) -> Unit,
     selectable: Boolean = false,
     selectedIds: Set<String> = emptySet(),
+    selectedItemCount: Int = 0,
     onToggleSelect: (MediaFormat) -> Unit = {},
     onDownloadSelected: (List<MediaFormat>) -> Unit = {},
     onDownloadAll: ((List<MediaFormat>) -> Unit)? = null,
@@ -495,7 +512,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Text(
-                        text = formats.size.toString(),
+                        text = itemCount.coerceAtLeast(1).toString(),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
@@ -524,7 +541,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             exit = LiquidMotion.accordionExit(),
         ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (selectable && formats.size > 1) {
+                    if (selectable && itemCount > 1) {
                         val selected = formats.filter { selectedIds.contains(it.id) }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -539,7 +556,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                                 Text(
                                     stringResource(
                                         R.string.download_selected_count,
-                                        selected.size,
+                                        selectedItemCount,
                                     )
                                 )
                             }
@@ -549,9 +566,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
                                 }
                             }
                         }
-                    } else if (onDownloadAll != null && formats.size > 1) {
+                    } else if (onDownloadAll != null && itemCount > 1) {
                         TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onDownloadAll(formats) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.download_all_count, formats.size))
+                            Text(stringResource(R.string.download_all_count, itemCount))
                         }
                     }
                     formats.forEach { format ->

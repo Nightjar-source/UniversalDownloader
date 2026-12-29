@@ -1,4 +1,4 @@
-package com.karrar.downloadmanager.feature.browser
+﻿package com.karrar.downloadmanager.feature.browser
 
 import androidx.lifecycle.ViewModel
 import com.karrar.downloadmanager.R
@@ -300,6 +300,7 @@ class BrowserViewModel(
         if (grouped.isEmpty) return
         val current = _media.value
         val currentGrouped = current?.let { FormatClassifier.group(it.formats) }
+        val currentItemCount = currentGrouped?.mediaItemCount ?: -1
         val currentCount = currentGrouped?.mediaCount ?: -1
         // A real platform extractor (Instagram, Threads, the engine) knows the
         // post's own media list. The generic page reader only sees whatever URLs
@@ -332,6 +333,7 @@ class BrowserViewModel(
             !newPlayable && currentPlayable -> false
             grouped.videos.isNotEmpty() && currentGrouped?.videos.isNullOrEmpty() -> true
             grouped.videos.isEmpty() && !currentGrouped?.videos.isNullOrEmpty() -> false
+            grouped.mediaItemCount != currentItemCount -> grouped.mediaItemCount > currentItemCount
             else -> grouped.mediaCount >= currentCount
         }
         if (better) {

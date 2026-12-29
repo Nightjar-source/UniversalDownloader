@@ -11,8 +11,29 @@ data class GroupedFormats(
     val images: List<MediaFormat> = emptyList(),
     val others: List<MediaFormat> = emptyList(),
 ) {
+    /** Distinct real media items (one video with many quality variants counts as 1). */
+    val videoItemCount: Int get() = distinctItems(videos)
+    val audioItemCount: Int get() = distinctItems(audios)
+    val imageItemCount: Int get() = distinctItems(images)
+    val mediaItemCount: Int get() = videoItemCount + audioItemCount + imageItemCount
+
+    /** Format-row count (kept for internal ranking/debug; UI should prefer item counts). */
     val mediaCount: Int get() = videos.size + audios.size + images.size
     val isEmpty: Boolean get() = mediaCount == 0 && others.isEmpty()
+}
+
+private fun distinctItems(formats: List<MediaFormat>): Int {
+    if (formats.isEmpty()) return 0
+    val keyed = formats.mapNotNull { it.itemKey?.takeIf { key -> key.isNotBlank() } }.distinct()
+    return if (keyed.isNotEmpty()) {
+        // When item keys exist, count keyed items; formats without a key that
+        // belong to the same single-item source are folded into one item.
+        val hasUnkeyed = formats.any { it.itemKey.isNullOrBlank() }
+        (keyed.size + if (hasUnkeyed) 1 else 0).coerceAtMost(formats.size).coerceAtLeast(1)
+    } else {
+        // No keys at all (e.g. direct/sniffed single file): count unique URLs.
+        formats.map { it.directUrl.ifBlank { it.id } }.distinct().size
+    }
 }
 
 /**

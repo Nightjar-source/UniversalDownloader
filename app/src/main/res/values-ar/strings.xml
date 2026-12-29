@@ -37,7 +37,7 @@
     <string name="formats_other_title">صيغ أخرى</string>
     <string name="formats_other_desc">مسارات تقنية (HLS أو صيغ مدمجة أو حاويات غير شائعة). غالبًا تحتاج نفس المشغل الذي يستخدمه الموقع.</string>
     <string name="formats_best">الأفضل</string>
-    <string name="formats_count">%1$d صيغة</string>
+    <string name="formats_count">%1$d عنصر</string>
     <string name="format_change">تغيير الصيغة</string>
     <string name="download_best">تنزيل الأفضل</string>
     <string name="format_best_summary">الأفضل: %1$s · %2$s</string>
@@ -317,3 +317,4 @@
 </resources>
 
 
+    <string name="browser_open_in_app">فتح في التطبيق الأصلي</string>

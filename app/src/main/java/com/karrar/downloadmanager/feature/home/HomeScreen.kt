@@ -336,7 +336,7 @@ fun HomeScreen(
                                 shownMedia.uploader,
                                 shownMedia.durationMs?.takeIf { it > 0 }
                                     ?.let { formatDuration(it / 1000L) },
-                                stringResource(R.string.formats_count, shownGrouped.mediaCount),
+                                stringResource(R.string.formats_count, shownGrouped.mediaItemCount),
                             ).joinToString(" · ")
                             Text(
                                 text = meta,

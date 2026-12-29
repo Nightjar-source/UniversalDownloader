@@ -137,17 +137,15 @@ fun BrowserScreen(
     val statusPx = with(density) { statusBarInset.toPx() }
     val toolbarPx = with(density) { toolbarHeight.toPx() }
     var topInsetCollapsed by remember { mutableStateOf(false) }
-    // The page's top edge follows the chrome: below the whole block at rest,
-    // below the status strip once the toolbar has slid away. Both springs run
-    // at the same speed, so the toolbar's bottom edge always meets the page's
-    // top edge with no background gap in between.
+    // Toolbar overlays the page and hides on downward scroll. The page itself
+    // always stays below the status bar so site content is never hidden under it.
     val pageShift by animateFloatAsState(
-        targetValue = if (topInsetCollapsed) statusPx else statusPx + toolbarPx,
+        targetValue = statusPx + toolbarPx,
         animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
         label = "browserPageShift",
     )
     val toolbarShift by animateFloatAsState(
-        targetValue = if (topInsetCollapsed) -toolbarPx else 0f,
+        targetValue = if (topInsetCollapsed) -(toolbarPx + statusPx) else 0f,
         animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
         label = "browserToolbarShift",
     )
@@ -282,18 +280,24 @@ fun BrowserScreen(
                     settings.userAgentString = browserUserAgent
                     sniff.userAgent = browserUserAgent
                     viewModel.browserUserAgent = browserUserAgent
-                    setOnScrollChangeListener { _, _, scrollY, _, _ ->
-                        topInsetCollapsed = scrollY > 24
+                    setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+                        val dy = scrollY - oldScrollY
+                        topInsetCollapsed = when {
+                            scrollY <= 0 -> false
+                            dy > 6 -> true
+                            dy < -6 -> false
+                            else -> topInsetCollapsed
+                        }
                     }
                     // Reload is only triggered from the three-dot menu; a vertical
                     // swipe must never overscroll or reload the page.
                     overScrollMode = android.view.View.OVER_SCROLL_NEVER
                     webViewClient = object : WebViewClient() {
                         /**
-                         * Keep http(s) navigation inside the in-app browser;
-                         * hand external schemes (mailto:, tel:, market:, app
-                         * links…) to their installed app instead of showing
-                         * WebView's ERR_UNKNOWN_URL_SCHEME page.
+                         * Keep navigation inside the in-app browser. External app
+                         * schemes (intent://, fb://, instagram://, market://, mailto:,
+                         * tel: ...) are blocked here; the user can open the current page
+                         * in an external app explicitly from the three-dot menu.
                          */
                         override fun shouldOverrideUrlLoading(
                             view: WebView?,
@@ -302,21 +306,13 @@ fun BrowserScreen(
                             val uri = request?.url ?: return false
                             val scheme = uri.scheme?.lowercase().orEmpty()
                             if (scheme == "http" || scheme == "https" ||
-                                scheme == "about" || scheme == "javascript"
+                                scheme == "about" || scheme == "javascript" ||
+                                scheme == "blob" || scheme == "data"
                             ) return false
-                            return runCatching {
-                                val intent = if (scheme == "intent") {
-                                    Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
-                                        addCategory(Intent.CATEGORY_BROWSABLE)
-                                        component = null
-                                        selector = null
-                                    }
-                                } else {
-                                    Intent(Intent.ACTION_VIEW, uri)
-                                }
-                                context.startActivity(intent)
-                                true
-                            }.getOrDefault(true)
+                            // Block automatic app handoff. Returning true keeps the
+                            // WebView on the current page instead of launching Facebook/
+                            // Instagram/etc. unexpectedly.
+                            return true
                         }
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
@@ -588,15 +584,10 @@ fun BrowserScreen(
             val downloadLabel = when {
                 m == null -> stringResource(R.string.browser_download_this_page)
                 else -> {
-                    // Count real media items, not format rows: one video with
-                    // 16 quality variants must read "video", not "videos (16)".
-                    fun distinctItems(kind: com.karrar.downloadmanager.core.model.MediaKind) =
-                        m.formats.filter { it.kind == kind }
-                            .distinctBy { it.itemKey?.takeIf { key -> key.isNotBlank() } ?: it.directUrl }
-                            .size
-                    val videos = distinctItems(com.karrar.downloadmanager.core.model.MediaKind.VIDEO)
-                    val images = distinctItems(com.karrar.downloadmanager.core.model.MediaKind.IMAGE)
-                    val audios = distinctItems(com.karrar.downloadmanager.core.model.MediaKind.AUDIO)
+                    val g = com.karrar.downloadmanager.core.model.FormatClassifier.group(m.formats)
+                    val videos = g.videoItemCount
+                    val images = g.imageItemCount
+                    val audios = g.audioItemCount
                     when {
                         images > 0 && videos == 0 && audios == 0 && images > 1 -> stringResource(R.string.browser_download_images, images)
                         images > 0 && videos == 0 && audios == 0 -> stringResource(R.string.browser_download_image)
@@ -719,6 +710,23 @@ private fun BrowserActionsMenu(
                         }.onFailure {
                             onNotice(noSourceLinkText)
                         }
+                    }
+                },
+            )
+            ExpressiveMenuItem(
+                text = stringResource(R.string.browser_open_in_app),
+                icon = Icons.AutoMirrored.Filled.OpenInNew,
+                enabled = hasSource,
+                onClick = {
+                    expanded = false
+                    if (hasSource) {
+                        val opened = runCatching {
+                            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(currentUrl)).apply {
+                                addCategory(Intent.CATEGORY_BROWSABLE)
+                            }
+                            context.startActivity(intent)
+                        }.isSuccess
+                        if (!opened) onNotice(noSourceLinkText)
                     }
                 },
             )

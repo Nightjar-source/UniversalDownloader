@@ -73,94 +73,39 @@ abstract class MetaHtmlAdapter(
                 "User-Agent" to ua,
                 "Referer" to "https://${url.host}/",
             )
-            val request = try {
-                val builder = Request.Builder()
-                    .url(pageUrl)
-                    .header("User-Agent", ua)
-                    .header(
-                        "Accept",
-                        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                    )
-                    .header("Accept-Language", "en-US,en;q=0.9,ar;q=0.8")
-                    .header("Referer", "https://${url.host}/")
-                if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
-                builder.build()
-            } catch (t: Throwable) {
-                return@withContext Outcome.Failure(
-                    AppError.Engine(EngineErrorText.sanitize(t, "invalid $displayName request"))
-                )
-            }
 
             try {
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        return@withContext Outcome.Failure(AppError.Http(response.code))
-                    }
-                    val body = response.body
-                        ?: return@withContext Outcome.Failure(AppError.Engine("empty $displayName page"))
-                    val html = body.string().take(MAX_HTML_CHARS)
-                    val post = MetaMediaParser.parse(html)
-                    if (post.isEmpty) {
-                        return@withContext Outcome.Failure(
-                            AppError.Engine(
-                                "this $displayName post exposes no public media file " +
-                                    "(private, login-gated or expired)"
-                            )
-                        )
-                    }
+                val primary = fetchAndParse(
+                    client = client,
+                    pageUrl = pageUrl,
+                    referer = "https://${url.host}/",
+                    ua = ua,
+                    cookie = cookie,
+                    identityHeaders = identityHeaders,
+                )
+                if (primary is Outcome.Success) return@withContext primary
 
-                    val finalUrl = response.request.url.toString()
-                    val formats = post.items.mapIndexed { index, item ->
-                        if (item.isVideo) {
-                            MediaFormat(
-                                id = "$platformId-video-$index",
-                                label = videoLabel(item.width, item.height),
-                                mimeType = "video/mp4",
-                                directUrl = item.url,
-                                hasVideo = true,
-                                // Progressive Meta MP4s carry both tracks.
-                                hasAudio = true,
-                                container = "mp4",
-                                width = item.width,
-                                height = item.height,
-                                itemKey = item.url,
-                                sourceUrl = finalUrl,
-                                thumbnailUrl = item.thumbnailUrl ?: item.url,
-                                headers = identityHeaders,
-                            )
-                        } else {
-                            val extension = extensionOf(item.url)
-                            MediaFormat(
-                                id = "$platformId-image-$index",
-                                label = extension.uppercase(),
-                                mimeType = imageMime(extension),
-                                directUrl = item.url,
-                                hasVideo = false,
-                                hasAudio = false,
-                                container = extension,
-                                width = item.width,
-                                height = item.height,
-                                itemKey = item.url,
-                                sourceUrl = finalUrl,
-                                thumbnailUrl = item.thumbnailUrl ?: item.url,
-                                headers = identityHeaders,
-                            )
-                        }
-                    }
-
-                    Outcome.Success(
-                        MediaInfo(
-                            platformId = platformId,
-                            title = post.title ?: displayName,
-                            sourceUrl = finalUrl,
-                            thumbnailUrl = post.thumbnailUrl,
-                            formats = withRealSizes(client, formats),
-                            status = SupportStatus.EXPERIMENTAL,
-                            limitation = limitation,
-                            extractor = platformId,
-                        )
+                // Fallback: Instagram/Threads embeds often expose the full GraphQL
+                // media payload even when the normal page is login/JS-gated.
+                val fallbackUrls = embedFallbackUrls(url, pageUrl)
+                for (fallback in fallbackUrls) {
+                    val fallbackUa = CRAWLER_USER_AGENT
+                    val fallbackHeaders = mapOf(
+                        "User-Agent" to fallbackUa,
+                        "Referer" to "https://${url.host}/",
                     )
+                    val result = fetchAndParse(
+                        client = client,
+                        pageUrl = fallback,
+                        referer = "https://${url.host}/",
+                        ua = fallbackUa,
+                        cookie = null,
+                        identityHeaders = fallbackHeaders,
+                    )
+                    if (result is Outcome.Success) return@withContext result
                 }
+
+                primary
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -169,6 +114,136 @@ abstract class MetaHtmlAdapter(
                 )
             }
         }
+
+    private fun embedFallbackUrls(original: HttpUrl, canonical: String): List<String> {
+        val segments = original.pathSegments.filter { it.isNotBlank() }
+        val kind = segments.firstOrNull()?.lowercase().orEmpty()
+        return when {
+            original.host.lowercase().contains("instagram") && kind in setOf("p", "reel", "reels", "tv") && segments.size >= 2 -> {
+                val shortcode = segments[1]
+                val normalizedKind = if (kind == "reels") "reel" else kind
+                listOf(
+                    "https://www.instagram.com/$normalizedKind/$shortcode/embed/captioned/",
+                    "https://www.instagram.com/$normalizedKind/$shortcode/embed/",
+                )
+            }
+            original.host.lowercase().contains("threads") -> {
+                val code = segments.getOrNull(2)?.takeIf { segments.getOrNull(1) == "post" }
+                    ?: segments.getOrNull(1)?.takeIf { kind == "t" }
+                val user = segments.getOrNull(0)?.takeIf { it.startsWith("@") }
+                if (code != null && user != null) {
+                    listOf("https://www.threads.com/$user/post/$code/embed/")
+                } else emptyList()
+            }
+            original.host.lowercase().contains("facebook") -> {
+                val videoId = original.queryParameter("v")
+                if (!videoId.isNullOrBlank()) {
+                    listOf(
+                        "https://www.facebook.com/plugins/video.php?href=${java.net.URLEncoder.encode("https://www.facebook.com/watch/?v=$videoId", "UTF-8")}&show_text=false",
+                        "https://www.facebook.com/video/embed?video_id=$videoId",
+                    )
+                } else emptyList()
+            }
+            else -> emptyList()
+        }.filter { it != canonical }
+    }
+
+    private suspend fun fetchAndParse(
+        client: OkHttpClient,
+        pageUrl: String,
+        referer: String,
+        ua: String,
+        cookie: String?,
+        identityHeaders: Map<String, String>,
+    ): Outcome<MediaInfo> = withContext(Dispatchers.IO) {
+        val request = try {
+            val builder = Request.Builder()
+                .url(pageUrl)
+                .header("User-Agent", ua)
+                .header(
+                    "Accept",
+                    "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                )
+                .header("Accept-Language", "en-US,en;q=0.9,ar;q=0.8")
+                .header("Referer", referer)
+            if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
+            builder.build()
+        } catch (t: Throwable) {
+            return@withContext Outcome.Failure(
+                AppError.Engine(EngineErrorText.sanitize(t, "invalid $displayName request"))
+            )
+        }
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                return@withContext Outcome.Failure(AppError.Http(response.code))
+            }
+            val body = response.body
+                ?: return@withContext Outcome.Failure(AppError.Engine("empty $displayName page"))
+            val html = body.string().take(MAX_HTML_CHARS)
+            val post = MetaMediaParser.parse(html)
+            if (post.isEmpty) {
+                return@withContext Outcome.Failure(
+                    AppError.Engine(
+                        "this $displayName post exposes no public media file " +
+                            "(private, login-gated or expired)"
+                    )
+                )
+            }
+
+            val finalUrl = response.request.url.toString()
+            val formats = post.items.mapIndexed { index, item ->
+                if (item.isVideo) {
+                    MediaFormat(
+                        id = "$platformId-video-$index",
+                        label = videoLabel(item.width, item.height),
+                        mimeType = "video/mp4",
+                        directUrl = item.url,
+                        hasVideo = true,
+                        // Progressive Meta MP4s carry both tracks.
+                        hasAudio = true,
+                        container = "mp4",
+                        width = item.width,
+                        height = item.height,
+                        itemKey = item.url,
+                        sourceUrl = finalUrl,
+                        thumbnailUrl = item.thumbnailUrl ?: item.url,
+                        headers = identityHeaders,
+                    )
+                } else {
+                    val extension = extensionOf(item.url)
+                    MediaFormat(
+                        id = "$platformId-image-$index",
+                        label = extension.uppercase(),
+                        mimeType = imageMime(extension),
+                        directUrl = item.url,
+                        hasVideo = false,
+                        hasAudio = false,
+                        container = extension,
+                        width = item.width,
+                        height = item.height,
+                        itemKey = item.url,
+                        sourceUrl = finalUrl,
+                        thumbnailUrl = item.thumbnailUrl ?: item.url,
+                        headers = identityHeaders,
+                    )
+                }
+            }
+
+            Outcome.Success(
+                MediaInfo(
+                    platformId = platformId,
+                    title = post.title ?: displayName,
+                    sourceUrl = finalUrl,
+                    thumbnailUrl = post.thumbnailUrl,
+                    formats = withRealSizes(client, formats),
+                    status = SupportStatus.EXPERIMENTAL,
+                    limitation = limitation,
+                    extractor = platformId,
+                )
+            )
+        }
+    }
 
     /**
      * Fills the real byte size for the first few items, in parallel and with a
@@ -184,7 +259,7 @@ abstract class MetaHtmlAdapter(
                 if (index >= MAX_SIZE_PROBES || format.contentLength != null) {
                     format to false
                 } else {
-                    val probe = probeSize(client, format.directUrl)
+                    val probe = probeSize(client, format.directUrl, format.headers)
                     format.copy(contentLength = probe.length) to probe.dead
                 }
             }
@@ -199,7 +274,11 @@ abstract class MetaHtmlAdapter(
 
     private data class SizeProbe(val length: Long?, val dead: Boolean)
 
-    private suspend fun probeSize(client: OkHttpClient, url: String): SizeProbe =
+    private suspend fun probeSize(
+        client: OkHttpClient,
+        url: String,
+        headers: Map<String, String>,
+    ): SizeProbe =
         withTimeoutOrNull(SIZE_PROBE_TIMEOUT_MS + 500L) {
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -207,10 +286,14 @@ abstract class MetaHtmlAdapter(
                     // and works on CDNs that reject HEAD. The per-call timeout
                     // bounds even a stalled socket, so a dead CDN never blocks
                     // the picker.
+                    val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
+                        ?: CRAWLER_USER_AGENT
+                    val referer = headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value
                     val request = Request.Builder()
                         .url(url)
-                        .header("User-Agent", CRAWLER_USER_AGENT)
+                        .header("User-Agent", ua)
                         .header("Range", "bytes=0-0")
+                        .apply { if (!referer.isNullOrBlank()) header("Referer", referer) }
                         .build()
                     client.newCall(request).also {
                         it.timeout().timeout(SIZE_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)

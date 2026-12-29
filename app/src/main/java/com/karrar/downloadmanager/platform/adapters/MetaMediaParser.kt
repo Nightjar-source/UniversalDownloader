@@ -58,13 +58,21 @@ object MetaMediaParser {
 
     fun parse(html: String): MetaPost {
         val decoded = decode(html)
-        val title = metaContent(decoded, "og:title")?.let(::decodeEntities)
+        var title = metaContent(decoded, "og:title")?.let(::decodeEntities)
             ?: metaContent(decoded, "twitter:title")?.let(::decodeEntities)
             ?: TITLE_TAG.find(decoded)?.groupValues?.getOrNull(1)?.let(::decodeEntities)
         val ogImage = metaContent(decoded, "og:image")?.let(::cleanUrl)
             ?: metaContent(decoded, "twitter:image")?.let(::cleanUrl)
+        if (title.isNullOrBlank() || title == "Instagram" || title == "Facebook") {
+            title = extractContextCaptionOrOwner(html) ?: title
+        }
 
         val found = LinkedHashMap<String, MetaMediaItem>()
+
+        // 0) Instagram embed payload: contextJSON contains GraphQL shortcode_media
+        // with the real video_url/display_url. This is the most reliable public
+        // source for Instagram posts/reels when the normal page is login/JS-gated.
+        parseInstagramContextJson(html, found)
 
         // 1) Structured carousel: the exact, ordered list of post media.
         val carousel = findArray(decoded, "carousel_media")?.first
@@ -156,16 +164,309 @@ object MetaMediaParser {
             }
         }
 
-        // 3) Last resort: filtered URL scan of the page.
+        // 3) Facebook public video fields (hd_src/sd_src/playable_url).
+        if (found.isEmpty() || found.values.none { it.isVideo }) {
+            scanFacebookVideoFields(decoded, found)
+        }
+
+        // 4) Last resort: filtered URL scan of the page.
         if (found.isEmpty()) {
             scanUrls(decoded, found)
         }
 
         return MetaPost(
-            title = title?.trim()?.takeIf { it.isNotBlank() },
-            thumbnailUrl = ogImage ?: found.keys.firstOrNull(),
+            title = title?.trim()?.takeIf { it.isNotBlank() && it != "Instagram" && it != "Facebook" },
+            thumbnailUrl = ogImage ?: found.values.firstOrNull()?.thumbnailUrl ?: found.keys.firstOrNull(),
             items = found.values.toList(),
         )
+    }
+
+    // -------------------------------------------------------- instagram embed
+
+    /**
+     * Instagram embed pages expose `contextJSON":"{...}"` (a JSON string literal)
+     * containing GraphQL `shortcode_media`. This is public and includes the real
+     * MP4 URL for non-copyright-blocked videos and all image URLs for sidecars.
+     */
+    private fun parseInstagramContextJson(html: String, found: MutableMap<String, MetaMediaItem>) {
+        val raw = extractJsonStringLiteral(html, "\"contextJSON\"") ?: return
+        val unescaped = decodeJsJsonString(raw)
+        val nodeStart = unescaped.indexOf("\"shortcode_media\"")
+        if (nodeStart < 0) return
+        // Parse a focused window around shortcode_media to avoid scanning megabytes.
+        val windowStart = (nodeStart - 2000).coerceAtLeast(0)
+        val window = unescaped.substring(windowStart)
+        val mediaObjIndex = window.indexOf("\"shortcode_media\"")
+        if (mediaObjIndex < 0) return
+        val brace = window.indexOf('{', mediaObjIndex)
+        if (brace < 0) return
+        val mediaObj = sliceBalanced(window, brace, '{', '}') ?: return
+
+        val typename = stringField(mediaObj, "__typename")
+        val isVideo = boolField(mediaObj, "is_video") == true || typename == "GraphVideo" || typename == "XDTGraphVideo"
+        val owner = extractOwnerUsername(mediaObj)
+        val caption = extractCaption(mediaObj)
+        val width = intField(mediaObj, "original_width") ?: dimField(mediaObj, "width")
+        val height = intField(mediaObj, "original_height") ?: dimField(mediaObj, "height")
+        val displayUrl = stringField(mediaObj, "display_url") ?: stringField(mediaObj, "thumbnail_src")
+        val videoUrl = stringField(mediaObj, "video_url")
+
+        // Sidecar (carousel)
+        if (typename == "GraphSidecar" || typename == "XDTGraphSidecar") {
+            val sidecarIdx = mediaObj.indexOf("\"edge_sidecar_to_children\"")
+            val edgesArray = if (sidecarIdx >= 0) findArray(mediaObj, "edges", sidecarIdx)?.first else null
+            if (edgesArray != null) {
+                splitObjects(edgesArray).forEach { edge ->
+                    val node = extractNestedNode(edge) ?: edge
+                    val nodeVideo = stringField(node, "video_url")
+                    val nodeDisplay = stringField(node, "display_url") ?: bestImageUrl(node)
+                    val nodeIsVideo = boolField(node, "is_video") == true || nodeVideo != null
+                    val nw = intField(node, "original_width") ?: dimField(node, "width")
+                    val nh = intField(node, "original_height") ?: dimField(node, "height")
+                    if (nodeIsVideo && nodeVideo != null) {
+                        val clean = cleanUrl(nodeVideo) ?: return@forEach
+                        if (looksLikePostVideo(clean) || isMetaCdn(clean.lowercase())) {
+                            found.putIfAbsent(clean, MetaMediaItem(true, clean, nw, nh, cleanUrl(nodeDisplay)))
+                        }
+                    } else if (nodeDisplay != null) {
+                        val clean = cleanUrl(nodeDisplay) ?: return@forEach
+                        if (looksLikePostImage(clean) || isMetaCdn(clean.lowercase())) {
+                            found.putIfAbsent(clean, MetaMediaItem(false, clean, nw, nh, clean))
+                        }
+                    }
+                }
+            }
+            // If sidecar parsing yielded nothing, fall through to single-media logic.
+            if (found.isNotEmpty()) return
+        }
+
+        if (isVideo && videoUrl != null) {
+            val cleanVideo = cleanUrl(videoUrl)
+            if (cleanVideo != null) {
+                found.putIfAbsent(
+                    cleanVideo,
+                    MetaMediaItem(true, cleanVideo, width, height, cleanUrl(displayUrl)),
+                )
+            }
+        } else if (!isVideo && displayUrl != null) {
+            val cleanImage = cleanUrl(displayUrl)
+            if (cleanImage != null && looksLikePostImage(cleanImage)) {
+                found.putIfAbsent(
+                    cleanImage,
+                    MetaMediaItem(false, cleanImage, width, height, cleanImage),
+                )
+            }
+        } else if (displayUrl != null && found.isEmpty()) {
+            // Fallback: treat as image post.
+            val cleanImage = cleanUrl(displayUrl)
+            if (cleanImage != null && looksLikePostImage(cleanImage)) {
+                found.putIfAbsent(cleanImage, MetaMediaItem(false, cleanImage, width, height, cleanImage))
+            }
+        }
+
+        // Keep caption/owner out of found map; title resolution happens in parse().
+        // (caption is used by title fallback below via context.)
+        if (found.isNotEmpty() && caption != null) {
+            // no-op: title handled by caller; we only needed media
+        }
+        if (owner != null) {
+            // no-op
+        }
+    }
+
+    private fun extractNestedNode(edge: String): String? {
+        val nodeIdx = edge.indexOf("\"node\"")
+        if (nodeIdx < 0) return null
+        val brace = edge.indexOf('{', nodeIdx)
+        if (brace < 0) return null
+        return sliceBalanced(edge, brace, '{', '}')
+    }
+
+    private fun extractOwnerUsername(mediaObj: String): String? {
+        val ownerIdx = mediaObj.indexOf("\"owner\"")
+        if (ownerIdx < 0) return null
+        val brace = mediaObj.indexOf('{', ownerIdx)
+        if (brace < 0) return null
+        val owner = sliceBalanced(mediaObj, brace, '{', '}') ?: return null
+        return stringField(owner, "username")
+    }
+
+    private fun extractCaption(mediaObj: String): String? {
+        // edge_media_to_caption.edges[0].node.text
+        val capIdx = mediaObj.indexOf("\"edge_media_to_caption\"")
+        if (capIdx < 0) return null
+        val window = mediaObj.substring(capIdx, minOf(mediaObj.length, capIdx + 8000))
+        return stringField(window, "text")
+    }
+
+    private fun extractContextCaptionOrOwner(html: String): String? {
+        val raw = extractJsonStringLiteral(html, "\"contextJSON\"") ?: return null
+        val unescaped = decodeJsJsonString(raw)
+        val nodeStart = unescaped.indexOf("\"shortcode_media\"")
+        if (nodeStart < 0) return null
+        val brace = unescaped.indexOf('{', nodeStart)
+        if (brace < 0) return null
+        val mediaObj = sliceBalanced(unescaped, brace, '{', '}') ?: return null
+        val caption = extractCaption(mediaObj)?.trim()?.takeIf { it.isNotBlank() }
+        if (!caption.isNullOrBlank()) {
+            return caption.lineSequence().firstOrNull()?.trim()?.take(120)
+        }
+        val owner = extractOwnerUsername(mediaObj)?.trim()?.takeIf { it.isNotBlank() }
+        return owner?.let { "@$it" }
+    }
+
+    private fun dimField(text: String, key: String): Int? {
+        val dimsIdx = text.indexOf("\"dimensions\"")
+        if (dimsIdx < 0) return null
+        val brace = text.indexOf('{', dimsIdx)
+        if (brace < 0) return null
+        val dims = sliceBalanced(text, brace, '{', '}') ?: return null
+        return intField(dims, key)
+    }
+
+    private fun boolField(text: String, key: String): Boolean? {
+        val token = "\"$key\":"
+        val index = text.indexOf(token)
+        if (index < 0) return null
+        val tail = text.substring(index + token.length, minOf(text.length, index + token.length + 20)).trimStart()
+        return when {
+            tail.startsWith("true") -> true
+            tail.startsWith("false") -> false
+            else -> null
+        }
+    }
+
+    /**
+     * Extracts the raw value of a JSON string field (`"key":"..."`) without
+     * JSON-decoding it; returns the escaped content.
+     */
+    private fun extractJsonStringLiteral(text: String, keyToken: String): String? {
+        val idx = text.indexOf(keyToken)
+        if (idx < 0) return null
+        val colon = text.indexOf(':', idx + keyToken.length)
+        if (colon < 0) return null
+        var i = colon + 1
+        while (i < text.length && text[i].isWhitespace()) i++
+        if (i >= text.length || text[i] != '"') return null
+        i++
+        val out = StringBuilder()
+        var escaped = false
+        while (i < text.length) {
+            val c = text[i]
+            if (escaped) {
+                out.append('\\')
+                out.append(c)
+                escaped = false
+            } else if (c == '\\') {
+                escaped = true
+            } else if (c == '"') {
+                return out.toString()
+            } else {
+                out.append(c)
+            }
+            i++
+        }
+        return null
+    }
+
+    /** Decodes a JS/JSON-escaped string content (without surrounding quotes). */
+    private fun decodeJsJsonString(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c != '\\') {
+                sb.append(c)
+                i++
+                continue
+            }
+            if (i + 1 >= raw.length) {
+                sb.append(c)
+                break
+            }
+            val n = raw[i + 1]
+            when (n) {
+                '"', '\\', '/' -> {
+                    sb.append(n)
+                    i += 2
+                }
+                'u' -> {
+                    if (i + 5 < raw.length) {
+                        val hex = raw.substring(i + 2, i + 6)
+                        val code = hex.toIntOrNull(16)
+                        if (code != null) {
+                            sb.append(code.toChar())
+                            i += 6
+                        } else {
+                            sb.append(n)
+                            i += 2
+                        }
+                    } else {
+                        sb.append(n)
+                        i += 2
+                    }
+                }
+                'n' -> { sb.append('\n'); i += 2 }
+                'r' -> { sb.append('\r'); i += 2 }
+                't' -> { sb.append('\t'); i += 2 }
+                'b' -> { sb.append('\b'); i += 2 }
+                'f' -> { sb.append('\u000c'); i += 2 }
+                else -> {
+                    sb.append(n)
+                    i += 2
+                }
+            }
+        }
+        return sb.toString()
+    }
+
+    // --------------------------------------------------------- facebook fields
+
+    private fun scanFacebookVideoFields(decoded: String, found: MutableMap<String, MetaMediaItem>) {
+        // Facebook plugin/embed pages expose hd_src/sd_src; some pages expose
+        // playable_url_quality_hd/playable_url/browser_native_hd_url.
+        val candidates = linkedSetOf<Pair<String, String>>()
+        fun add(label: String, value: String?) {
+            val clean = cleanUrl(value ?: return) ?: return
+            if (clean.contains(".mp4", ignoreCase = true) || clean.contains("video", ignoreCase = true)) {
+                candidates += label to clean
+            }
+        }
+        for (key in listOf("hd_src", "browser_native_hd_url", "playable_url_quality_hd", "playable_url")) {
+            add(key, stringField(decoded, key))
+        }
+        add("sd_src", stringField(decoded, "sd_src"))
+        add("browser_native_sd_url", stringField(decoded, "browser_native_sd_url"))
+        add("playable_url_quality_sd", stringField(decoded, "playable_url_quality_sd"))
+
+        // og:video meta
+        metaContent(decoded, "og:video")?.let { add("og:video", it) }
+        metaContent(decoded, "og:video:url")?.let { add("og:video:url", it) }
+        metaContent(decoded, "og:video:secure_url")?.let { add("og:video:secure_url", it) }
+
+        // Prefer HD over SD.
+        val ordered = candidates.sortedBy { (label, _) ->
+            when {
+                label.contains("hd", ignoreCase = true) -> 0
+                label.contains("sd", ignoreCase = true) -> 2
+                else -> 1
+            }
+        }
+        ordered.forEach { (_, url) ->
+            if (found.containsKey(url)) return@forEach
+            val isMeta = isMetaCdn(url.lowercase()) || url.contains("fbcdn.net", ignoreCase = true)
+            if (!isMeta && !looksLikePostVideo(url)) return@forEach
+            found.putIfAbsent(
+                url,
+                MetaMediaItem(
+                    isVideo = true,
+                    url = url,
+                    width = null,
+                    height = null,
+                    thumbnailUrl = metaContent(decoded, "og:image")?.let(::cleanUrl),
+                ),
+            )
+        }
     }
 
     // ---------------------------------------------------------------- scanning

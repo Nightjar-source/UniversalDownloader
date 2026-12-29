@@ -247,6 +247,7 @@ class HomeViewModel(
         if (grouped.isEmpty) return _media.value != null
         val current = _media.value
         val currentGrouped = current?.let { FormatClassifier.group(it.formats) }
+        val currentItemCount = currentGrouped?.mediaItemCount ?: -1
         val currentCount = currentGrouped?.mediaCount ?: -1
         // A real video always outranks an image-only first pass, even when the
         // image post carries more items: the page reader sees og:image long
@@ -260,6 +261,7 @@ class HomeViewModel(
             !sniffPlayable && currentPlayable -> false
             grouped.videos.isNotEmpty() && currentGrouped?.videos.isNullOrEmpty() -> true
             grouped.videos.isEmpty() && !currentGrouped?.videos.isNullOrEmpty() -> false
+            grouped.mediaItemCount != currentItemCount -> grouped.mediaItemCount > currentItemCount
             else -> grouped.mediaCount >= currentCount
         }
         if (better) _media.value = outcome.value

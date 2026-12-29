@@ -37,7 +37,7 @@
     <string name="formats_other_title">Other formats</string>
     <string name="formats_other_desc">Technical streams (HLS, merged or uncommon containers). They usually need the exact player the site uses.</string>
     <string name="formats_best">Best</string>
-    <string name="formats_count">%1$d formats</string>
+    <string name="formats_count">%1$d items</string>
     <string name="format_change">Change format</string>
     <string name="download_best">Download best</string>
     <string name="format_best_summary">Best: %1$s · %2$s</string>
@@ -317,3 +317,4 @@
 </resources>
 
 
+    <string name="browser_open_in_app">Open in original app</string>

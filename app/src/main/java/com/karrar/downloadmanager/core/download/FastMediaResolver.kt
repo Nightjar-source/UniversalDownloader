@@ -168,6 +168,9 @@ class FastMediaResolver(
         if (newGroup.videos.isNotEmpty() != currentGroup.videos.isNotEmpty()) {
             return newGroup.videos.isNotEmpty()
         }
+        if (newGroup.mediaItemCount != currentGroup.mediaItemCount) {
+            return newGroup.mediaItemCount > currentGroup.mediaItemCount
+        }
         return newGroup.mediaCount >= currentGroup.mediaCount
     }
 
