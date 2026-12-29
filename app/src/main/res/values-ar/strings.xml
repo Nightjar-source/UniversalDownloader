@@ -314,7 +314,5 @@
     <string name="download_failed_notice">فشل التحميل</string>
     <string name="settings_developer">المطوّر</string>
     <string name="settings_developer_name">مطوّر التطبيق</string>
-</resources>
-
-
     <string name="browser_open_in_app">فتح في التطبيق الأصلي</string>
+</resources>
