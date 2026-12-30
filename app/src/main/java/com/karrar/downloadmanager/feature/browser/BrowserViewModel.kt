@@ -342,7 +342,14 @@ class BrowserViewModel(
      */
     private fun publish(outcome: Outcome<MediaInfo>?) {
         if (outcome !is Outcome.Success) return
-        val grouped = FormatClassifier.group(outcome.value.formats)
+        val sanitizedFormats = FormatClassifier.filterPlayableMetaFormats(
+            outcome.value.sourceUrl.ifBlank { lastUrl },
+            outcome.value.formats,
+        )
+        val sanitizedInfo = if (sanitizedFormats.size != outcome.value.formats.size) {
+            outcome.value.copy(formats = sanitizedFormats)
+        } else outcome.value
+        val grouped = FormatClassifier.group(sanitizedInfo.formats)
         if (grouped.isEmpty) return
         val current = _media.value
         val currentGrouped = current?.let { FormatClassifier.group(it.formats) }
@@ -383,7 +390,7 @@ class BrowserViewModel(
             else -> grouped.mediaCount >= currentCount
         }
         if (better) {
-            _media.value = outcome.value
+            _media.value = sanitizedInfo
         }
     }
 

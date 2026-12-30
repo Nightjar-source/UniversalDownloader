@@ -166,4 +166,38 @@ object FormatClassifier {
             seen.add(if (item == null) container else "$item|$container")
         }
     }
+
+    /**
+     * For Meta platforms (Instagram, Threads, Facebook), Snaptube shows only
+     * working direct progressive MP4 formats (video + audio together) because
+     * Meta's separate HD/DASH video-only streams frequently fail with HTTP 416/403.
+     * If at least one direct progressive MP4 exists, drop all video-only/non-MP4
+     * video rows while preserving audio-only and image items.
+     */
+    fun filterPlayableMetaFormats(sourceUrl: String?, formats: List<MediaFormat>): List<MediaFormat> {
+        if (!isMetaFamilyUrl(sourceUrl)) return formats
+        val directMp4Videos = formats.filter { f ->
+            f.hasVideo && f.hasAudio && !f.audioOnly &&
+                (f.container.equals("mp4", ignoreCase = true) || f.mimeType.equals("video/mp4", ignoreCase = true)) &&
+                f.directUrl.isNotBlank() &&
+                !f.directUrl.lowercase().contains(".m3u8") &&
+                !f.directUrl.lowercase().contains(".mpd")
+        }
+        if (directMp4Videos.isEmpty()) return formats
+        return formats.filter { f ->
+            val isVideoRow = f.hasVideo || (f.mimeType.startsWith("video/") && !f.audioOnly)
+            if (!isVideoRow) true else f in directMp4Videos
+        }
+    }
+
+    fun isMetaFamilyUrl(raw: String?): Boolean {
+        if (raw.isNullOrBlank()) return false
+        val host = runCatching { java.net.URI(raw).host }.getOrNull()?.lowercase()?.removePrefix("www.") ?: return false
+        return host == "instagram.com" || host.endsWith(".instagram.com") ||
+            host == "threads.net" || host.endsWith(".threads.net") ||
+            host == "threads.com" || host.endsWith(".threads.com") ||
+            host == "facebook.com" || host.endsWith(".facebook.com") ||
+            host == "fb.watch" || host == "fb.com" || host.endsWith(".fb.com")
+    }
+
 }
