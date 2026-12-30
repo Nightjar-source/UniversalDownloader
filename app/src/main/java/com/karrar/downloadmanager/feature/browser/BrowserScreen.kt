@@ -487,6 +487,7 @@ fun BrowserScreen(
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.close),
+                        tint = chromeOn,
                     )
                 }
                 Column(
