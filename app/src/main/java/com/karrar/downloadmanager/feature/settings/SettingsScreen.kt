@@ -67,6 +67,10 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     var showClearBrowserConfirm by remember { mutableStateOf(false) }
 
     val clearDoneText = stringResource(R.string.clear_browser_data_done)
+    // The Smear engine row appears only when its binary is really bundled and
+    // runnable on this device; elsewhere the switch would be dead UI.
+    val smearAvailable = com.karrar.downloadmanager.core.download.SmearProcessor
+        .isAvailable(LocalContext.current.applicationContext)
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -157,6 +161,9 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         item { HorizontalDivider(Modifier.padding(vertical = 12.dp)) }
         item { SectionTitle(R.string.settings_download_engine, Icons.Filled.Settings) }
         item { SwitchRow(stringResource(R.string.settings_aria2c), stringResource(R.string.settings_aria2c_desc), settings.aria2cEnabled, viewModel::setAria2cEnabled) }
+        if (smearAvailable) {
+            item { SwitchRow(stringResource(R.string.settings_smear), stringResource(R.string.settings_smear_desc), settings.smearEngineEnabled, viewModel::setSmearEngineEnabled) }
+        }
         item { SwitchRow(stringResource(R.string.settings_embed_metadata), stringResource(R.string.settings_embed_metadata_desc), settings.embedMetadata, viewModel::setEmbedMetadata) }
         item { SwitchRow(stringResource(R.string.settings_embed_thumbnail), stringResource(R.string.settings_embed_thumbnail_desc), settings.embedThumbnail, viewModel::setEmbedThumbnail) }
         item {

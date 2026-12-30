@@ -934,12 +934,30 @@ class DownloadManager(
         )
         // MP3 conversion needs FFmpeg; when it fails, fall back to the original
         // best audio stream (usually m4a/webm) so the user still gets the audio.
+        var mp3FellBackToStream = false
         if (result is DownloadResult.Failure && item.formatId == "extract_mp3") {
             withContext(Dispatchers.IO) { work.listFiles()?.forEach { it.delete() } }
+            mp3FellBackToStream = true
             result = engine.download(
                 request = request("bestaudio/best"),
                 onProgress = engineProgress(item, onProgress),
             )
+        }
+        // Last resort: the engine fetched the raw audio stream, but its own MP3
+        // conversion step failed. Convert locally with the bundled Smear
+        // processor — which itself passes anything it cannot handle to the
+        // bundled FFmpeg — so an explicit MP3 request still yields an MP3.
+        val rawStream = (result as? DownloadResult.Success)?.takeIf { mp3FellBackToStream }
+        if (rawStream != null &&
+            appSettings.smearEngineEnabled &&
+            SmearProcessor.isAvailable(context)
+        ) {
+            val rawAudio = File(rawStream.path)
+            val converted = SmearProcessor.toMp3(context, rawAudio)
+            if (converted != null && converted != rawAudio) {
+                withContext(Dispatchers.IO) { runCatching { rawAudio.delete() } }
+                result = DownloadResult.Success(rawStream.item, converted.absolutePath)
+            }
         }
         // Some IG/FB/Threads formats need merge/ffmpeg and fail on devices without it.
         // Fall back to the best ready-to-play progressive format instead of failing hard.

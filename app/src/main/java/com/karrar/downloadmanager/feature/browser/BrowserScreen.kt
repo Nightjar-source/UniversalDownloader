@@ -10,7 +10,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,7 +33,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -128,27 +126,15 @@ fun BrowserScreen(
     var recoverUrl by remember { mutableStateOf<String?>(null) }
     var menuNotice by remember { mutableStateOf<String?>(null) }
     val linkCopiedText = stringResource(R.string.link_copied)
-    // Connected chrome geometry: the status strip and the address toolbar are
-    // one continuous block, and the page is a layer that slides beneath it —
-    // never a padding band — so scrolling keeps every edge attached.
+    // Solid connected chrome (status strip + 56 dp toolbar + 4 dp progress).
+    // It stays put: the page starts exactly below it so site content is never
+    // hidden under the status bar and the bar never returns half-clipped.
     val statusBarInset = statusBarsTop()
-    val toolbarHeight = 64.dp
+    val toolbarHeight = 60.dp
     val density = LocalDensity.current
     val statusPx = with(density) { statusBarInset.toPx() }
     val toolbarPx = with(density) { toolbarHeight.toPx() }
-    var topInsetCollapsed by remember { mutableStateOf(false) }
-    // Toolbar overlays the page and hides on downward scroll. The page itself
-    // always stays below the status bar so site content is never hidden under it.
-    val pageShift by animateFloatAsState(
-        targetValue = statusPx + toolbarPx,
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
-        label = "browserPageShift",
-    )
-    val toolbarShift by animateFloatAsState(
-        targetValue = if (topInsetCollapsed) -(toolbarPx + statusPx) else 0f,
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
-        label = "browserToolbarShift",
-    )
+    val pageShift = statusPx + toolbarPx
     // The page reports its own title; SPA sites rename it per video without a
     // page load (YouTube Shorts), and the chrome follows instantly.
     var pageTitle by remember { mutableStateOf<String?>(null) }
@@ -228,6 +214,28 @@ fun BrowserScreen(
         if (foundToastVisible) foundToastVisible = false
     }
 
+    // SPA route change (Shorts/Reels/TikTok swipe): switch the page and clear
+    // the previous video's formats immediately, then debounce re-detection.
+    fun syncSpaNavigation(target: String, tabTitle: String? = null) {
+        if (!target.startsWith("http://") && !target.startsWith("https://")) return
+        val titleNow = tabTitle?.takeIf { it.isNotBlank() }
+        if (titleNow != null) {
+            sniff.pageTitle = titleNow
+            pageTitle = titleNow
+            viewModel.recordTitle(target, titleNow)
+        }
+        if (target == currentUrl) return
+        currentUrl = target
+        sniff.pageUrl = target
+        if (titleNow == null) {
+            sniff.pageTitle = null
+            pageTitle = null
+        }
+        siteChrome = null
+        webViewHolder[0]?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
+        viewModel.onSpaUrlChanged(target)
+    }
+
         Box(Modifier.fillMaxSize().clipToBounds()) {
         androidx.compose.runtime.key(rendererRecovery) {
         AndroidView(
@@ -280,15 +288,6 @@ fun BrowserScreen(
                     settings.userAgentString = browserUserAgent
                     sniff.userAgent = browserUserAgent
                     viewModel.browserUserAgent = browserUserAgent
-                    setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
-                        val dy = scrollY - oldScrollY
-                        topInsetCollapsed = when {
-                            scrollY <= 0 -> false
-                            dy > 6 -> true
-                            dy < -6 -> false
-                            else -> topInsetCollapsed
-                        }
-                    }
                     // Reload is only triggered from the three-dot menu; a vertical
                     // swipe must never overscroll or reload the page.
                     overScrollMode = android.view.View.OVER_SCROLL_NEVER
@@ -357,8 +356,10 @@ fun BrowserScreen(
 
                         override fun onPageCommitVisible(view: WebView?, url: String?) {
                             // First paint: ask the page for its chrome colour
-                            // before the full load finishes.
+                            // before the full load finishes, and install the
+                            // SPA URL watcher so route flips are instant.
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
+                            view?.evaluateJavascript(SITE_NAV_SCRIPT, null)
                         }
 
                         override fun onPageFinished(view: WebView?, finishedUrl: String?) {
@@ -368,26 +369,18 @@ fun BrowserScreen(
                             currentUrl = target
                             sniff.pageUrl = target
                             view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
+                            view?.evaluateJavascript(SITE_NAV_SCRIPT, null)
                             CookieManager.getInstance().flush()
                             viewModel.onPageFinished(target, view?.title)
                         }
 
                         override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                             val target = url ?: return
-                            if (!target.startsWith("http")) return
-                            // Only SPA history updates happen after the page has
-                            // finished; a normal navigation is handled by
-                            // onPageFinished. This keeps YouTube/Instagram
-                            // detection in sync without double work.
+                            // SPA route updates after the page finished; the
+                            // injected KarrarNav bridge also catches flips
+                            // while a progress indicator is still running.
                             if (pageProgress < 100) return
-                            if (target == currentUrl) return
-                            currentUrl = target
-                            sniff.pageUrl = target
-                            sniff.pageTitle = null
-                            pageTitle = null
-                            siteChrome = null
-                            view?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
-                            viewModel.onSpaUrlChanged(target)
+                            syncSpaNavigation(target)
                         }
 
                         /**
@@ -427,6 +420,12 @@ fun BrowserScreen(
                     addJavascriptInterface(
                         SiteThemeBridge(this) { chrome -> siteChrome = chrome },
                         "KarrarTheme",
+                    )
+                    addJavascriptInterface(
+                        BrowserNavBridge(this) { target, title ->
+                            syncSpaNavigation(target, title)
+                        },
+                        "KarrarNav",
                     )
                     loadUrl(recoverUrl?.takeIf { it.startsWith("http") } ?: url)
                     webViewHolder[0] = this
@@ -469,8 +468,7 @@ fun BrowserScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .graphicsLayer { translationY = toolbarShift }
-                .zIndex(2f)
+                .zIndex(4f)
                 .background(chromeBacking),
         ) {
             Spacer(Modifier.height(statusBarInset).fillMaxWidth())
@@ -605,7 +603,12 @@ fun BrowserScreen(
                     onRequestNotifications()
                     if (media != null) viewModel.openSheet() else viewModel.detectNow(currentUrl)
                 },
-                icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                icon = {
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_browser_download_custom),
+                        contentDescription = null,
+                    )
+                },
                 text = {
                     Text(
                         text = downloadLabel,

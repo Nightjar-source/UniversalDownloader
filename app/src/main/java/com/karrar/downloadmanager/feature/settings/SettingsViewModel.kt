@@ -47,6 +47,7 @@ class SettingsViewModel(
     fun setEmbedThumbnail(value: Boolean) = scope.launch { repository.setEmbedThumbnail(value) }
     fun setEmbedSubtitles(value: Boolean) = scope.launch { repository.setEmbedSubtitles(value) }
     fun setSubtitleLangs(value: String) = scope.launch { repository.setSubtitleLangs(value) }
+    fun setSmearEngineEnabled(value: Boolean) = scope.launch { repository.setSmearEngineEnabled(value) }
     fun saveCommandTemplate(name: String, template: String) = scope.launch { repository.saveCommandTemplate(name, template) }
     fun deleteCommandTemplate(id: String) = scope.launch { repository.deleteCommandTemplate(id) }
     fun refreshProxies() = proxyRepository.refresh()

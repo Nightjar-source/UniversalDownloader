@@ -96,6 +96,63 @@ internal class SiteThemeBridge(
 }
 
 /**
+ * Navigation bridge for single-page feeds (Shorts, Reels, TikTok). Only the
+ * current URL and document title cross the bridge, both validated on Kotlin
+ * side; no page data or credentials are exposed.
+ */
+internal class BrowserNavBridge(
+    private val view: WebView,
+    private val onChanged: (String, String?) -> Unit,
+) {
+    @JavascriptInterface
+    fun nav(url: String?, title: String?) {
+        val clean = url?.take(2048)?.trim() ?: return
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) return
+        val safeTitle = title?.take(300)?.takeIf { it.isNotBlank() }
+        view.post { onChanged(clean, safeTitle) }
+    }
+}
+
+/**
+ * Mirrors pushState/replaceState/popstate and periodic location/title checks
+ * to [BrowserNavBridge]. The 250 ms check catches players that keep a captured
+ * reference to the original history methods; it is a string compare and stops
+ * reporting when nothing changed.
+ */
+const val SITE_NAV_SCRIPT: String = """
+(function () {
+  function report() {
+    try {
+      var href = String(location.href || '');
+      if (href.indexOf('http') !== 0) return;
+      var title = String(document.title || '');
+      if (window.__karrarLastHref === href && window.__karrarLastTitle === title) return;
+      window.__karrarLastHref = href;
+      window.__karrarLastTitle = title;
+      if (window.KarrarNav) window.KarrarNav.nav(href, title);
+    } catch (e) {}
+  }
+  if (!window.__karrarNavHooked) {
+    window.__karrarNavHooked = true;
+    var wrap = function (name) {
+      var original = history[name];
+      if (!original) return;
+      history[name] = function () {
+        var result = original.apply(this, arguments);
+        setTimeout(report, 0);
+        return result;
+      };
+    };
+    try { wrap('pushState'); wrap('replaceState'); } catch (e) {}
+    try { window.addEventListener('popstate', function () { setTimeout(report, 0); }); } catch (e) {}
+    try { window.addEventListener('hashchange', function () { setTimeout(report, 0); }); } catch (e) {}
+    try { setInterval(report, 250); } catch (e) {}
+  }
+  report();
+})();
+"""
+
+/**
  * Runs inside the page. The page itself is not trusted, so receipts are
  * parsed defensively on the Kotlin side.
  *

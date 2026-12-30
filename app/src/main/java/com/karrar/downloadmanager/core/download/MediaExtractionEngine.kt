@@ -41,6 +41,12 @@ data class DownloadRequest(
     /** No DRM/paywall/login/private-account/anti-bot/rate-limit bypass; permitted public content only. */
     val permittedPublicContentOnly: Boolean = true,
     val audioOnly: Boolean = false,
+    /**
+     * Only the explicit MP3 pseudo-format converts with FFmpeg. A normal audio
+     * format (m4a/webm/opus) is downloaded untouched, so a broken post-processor
+     * can never break an otherwise working audio stream.
+     */
+    val convertAudioToMp3: Boolean = true,
     val maxHeight: Int? = null,
     /** True when the chosen format has no audio track and must be merged. */
     val needsAudioMerge: Boolean = false,

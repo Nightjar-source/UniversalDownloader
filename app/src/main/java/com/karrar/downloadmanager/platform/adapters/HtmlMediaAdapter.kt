@@ -262,7 +262,9 @@ object HtmlMediaParser {
     )
     private val EMBEDDED_AVATAR_HINTS = listOf(
         "avatar", "profile_pic", "profilepic", "headimg", "emoji", "favicon",
-        "/icon/", "icon_",
+        "/icon/", "icon_", "logo", "sprite", "sticker", "badge", "banner",
+        "placeholder", "1x1", "pixel", "spacer", "transparent", "watermark",
+        "loading", "spinner", "thumbs-up", "reaction",
     )
 
     private fun embeddedMedia(

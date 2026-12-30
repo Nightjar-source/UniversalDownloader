@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,6 +69,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -145,6 +147,15 @@ fun LibraryScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
+        // Search and category chips are part of the grid's own scroll content
+        // and clip at the bottom edge of the title bar, so they can never rise
+        // above the bar or sit at the very top edge of the screen.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topInset)
+                .clipToBounds(),
+        ) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 340.dp),
             state = gridState,
@@ -154,7 +165,7 @@ fun LibraryScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = topInset + 8.dp,
+                top = 8.dp,
                 bottom = bottomInset,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -339,6 +350,15 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
+        // Opaque chrome behind the floating title bar and status strip.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(topInset)
+                .background(MaterialTheme.colorScheme.background),
+        )
         FloatingTopBar(
             title = stringResource(R.string.library_title),
             modifier = Modifier.align(Alignment.TopCenter),

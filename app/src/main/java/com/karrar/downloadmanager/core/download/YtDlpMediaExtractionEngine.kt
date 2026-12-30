@@ -199,24 +199,27 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             }
 
             if (request.audioOnly) {
-                // Honour the audio format the user picked; explicit MP3 extraction
-                // always starts from bestaudio with best combined fallback. FFmpeg
-                // then re-encodes either to MP3. `formatId` pseudo-ids are safe.
+                // Honour the audio format the user picked. Only the explicit
+                // MP3 pseudo-format converts with FFmpeg; m4a/webm/opus rows are
+                // downloaded untouched with no post-processing dependency.
+                val wantsMp3 = formatId == "extract_mp3" && request.convertAudioToMp3
                 val f = when {
-                    formatId == "extract_mp3" -> "bestaudio/best"
-                    formatId.isBlank() || formatId == "best" || formatId == "bestaudio" ->
+                    formatId == "extract_mp3" || formatId.isBlank() || formatId == "best" ||
+                        formatId == "bestaudio" || formatId == "bestaudio/best" ->
                         "bestaudio/best"
                     formatId.contains('+') -> formatId
                     else -> "$formatId/bestaudio/best"
                 }
                 ytRequest.addOption("-f", f)
-                ytRequest.addOption("--extract-audio")
-                    .addOption("--audio-format", "mp3")
-                    .addOption("--audio-quality", "0")
-                if (request.embedMetadata) ytRequest.addOption("--embed-metadata")
-                if (request.embedThumbnail) {
-                    ytRequest.addOption("--embed-thumbnail")
-                    ytRequest.addOption("--convert-thumbnails", "jpg")
+                if (wantsMp3) {
+                    ytRequest.addOption("--extract-audio")
+                        .addOption("--audio-format", "mp3")
+                        .addOption("--audio-quality", "0")
+                    if (request.embedMetadata) ytRequest.addOption("--embed-metadata")
+                    if (request.embedThumbnail) {
+                        ytRequest.addOption("--embed-thumbnail")
+                        ytRequest.addOption("--convert-thumbnails", "jpg")
+                    }
                 }
             } else {
                 // Prefer progressive or merge video+audio to avoid failures on video-only format ids.
@@ -468,6 +471,24 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
         val hasVideo = vcodec != null || height > 0
         val hasAudio = acodec != null
         val audioOnly = hasAudio && !hasVideo
+        // yt-dlp supplies per-format request headers (User-Agent, Referer,
+        // Origin) that signed CDN URLs require. Keep only public ones; cookies
+        // and credentials are never persisted.
+        val formatHeaders = buildMap {
+            val headers = obj.optJSONObject("http_headers") ?: return@buildMap
+            val keys = headers.keys()
+            while (keys.hasNext()) {
+                val name = keys.next().trim()
+                val value = headers.optString(name).trim()
+                val blocked = name.isBlank() || value.isBlank() ||
+                    name.equals("Cookie", true) || name.equals("Authorization", true) ||
+                    name.equals("Proxy-Authorization", true) ||
+                    name.equals("Set-Cookie", true) ||
+                    name.any { it == '\r' || it == '\n' || it == ':' } ||
+                    value.any { it == '\r' || it == '\n' }
+                if (!blocked) put(name, value)
+            }
+        }
         return MediaFormat(
             id = id,
             label = formatLabel(id, width, height, fps, bitrate, ext),
@@ -485,6 +506,7 @@ class YtDlpMediaExtractionEngine(private val context: Context) : MediaExtraction
             hasAudio = hasAudio,
             itemKey = itemKey,
             sourceUrl = sourceUrl,
+            headers = formatHeaders,
         )
     }
 

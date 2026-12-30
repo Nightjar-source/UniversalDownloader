@@ -185,6 +185,12 @@ data class AppSettings(
     val embedThumbnail: Boolean = true,
     /** Embed subtitles into video outputs when subtitles are available/selected. */
     val embedSubtitles: Boolean = false,
+    /**
+     * Use the bundled Smear processor as the last resort for local media
+     * conversions (it falls back to the bundled FFmpeg for what it cannot
+     * handle). No effect on devices without the Smear binary.
+     */
+    val smearEngineEnabled: Boolean = true,
     /** Subtitle languages passed to yt-dlp (e.g. "en,ar" or "all"). */
     val subtitleLangs: String = "en,ar",
 )

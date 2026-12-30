@@ -38,12 +38,13 @@ class FastMediaResolver(
 
         fun offer(info: MediaInfo?) {
             if (info == null) return
-            val grouped = FormatClassifier.group(info.formats)
+            val cleaned = sanitize(info)
+            val grouped = FormatClassifier.group(cleaned.formats)
             if (grouped.isEmpty) return
             val current = best
-            if (current == null || isBetter(info, current)) {
-                best = info
-                onUpdate(info)
+            if (current == null || isBetter(cleaned, current)) {
+                best = cleaned
+                onUpdate(cleaned)
             }
         }
 
@@ -113,8 +114,8 @@ class FastMediaResolver(
             offer((second as? Outcome.Success)?.value)
         }
 
-        val result = best ?: pendingImageOnly
-        if (result != null) {
+        val result = best ?: pendingImageOnly?.let(::sanitize)
+        if (result != null && result.formats.isNotEmpty()) {
             Outcome.Success(result)
         } else {
             val failures = outcomes
@@ -179,6 +180,35 @@ class FastMediaResolver(
         return grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty()
     }
 
+    /**
+     * Drops obvious UI assets (icons/emoji/sprites/logos/banners) that page
+     * parsers can surface. Real post media is kept. When playable media exists,
+     * junk images are removed so share detection never offers decorative assets.
+     */
+    private fun sanitize(info: MediaInfo): MediaInfo {
+        val formats = info.formats.filterNot { f ->
+            val url = (f.directUrl + " " + (f.thumbnailUrl ?: "")).lowercase()
+            JUNK_URL_HINTS.any { url.contains(it) }
+        }
+        val grouped = FormatClassifier.group(formats)
+        val cleaned = if (grouped.videos.isNotEmpty() || grouped.audios.isNotEmpty()) {
+            formats.filter { it.hasVideo || it.hasAudio || it.mimeType.startsWith("video/") || it.mimeType.startsWith("audio/") }
+        } else {
+            formats
+        }
+        return info.copy(formats = cleaned.ifEmpty { formats })
+    }
+
+    private companion object {
+        const val FAST_PAGE_ID = "page"
+        val JUNK_URL_HINTS = listOf(
+            "favicon", "emoji", "emoticon", "sprite", "logo", "avatar",
+            "badge", "banner", "placeholder", "1x1", "pixel", "spacer",
+            "transparent", "sticker", "reaction", "loading", "spinner",
+            "preloader", "/icon", "icon_", "_icon", "thumbs-up",
+        )
+    }
+
     private fun isCompleteDirectMp4Set(grouped: com.karrar.downloadmanager.core.model.GroupedFormats): Boolean {
         if (grouped.videos.isEmpty()) return false
         return grouped.videos.all { f ->
@@ -217,7 +247,4 @@ class FastMediaResolver(
         data class Sniff(val info: MediaInfo?) : Step
     }
 
-    private companion object {
-        const val FAST_PAGE_ID = "page"
-    }
 }

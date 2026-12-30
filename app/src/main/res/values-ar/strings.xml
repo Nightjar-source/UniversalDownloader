@@ -140,6 +140,8 @@
     <string name="settings_download_engine">محرك التنزيل</string>
     <string name="settings_aria2c">استخدام مسرّع aria2c</string>
     <string name="settings_aria2c_desc">استخدام aria2c المدمج لتنزيل أسرع بعدة اتصالات عند توفره.</string>
+    <string name="settings_smear">معالجة Smear المحلية (الملاذ الأخير)</string>
+    <string name="settings_smear_desc">عند تعذّر تحويل المحرك، تُستكمل المعالجة محليًا بأداة Smear المدمجة، وهي بدورها تعود تلقائيًا إلى FFmpeg.</string>
     <string name="settings_embed_metadata">تضمين البيانات الوصفية</string>
     <string name="settings_embed_metadata_desc">إضافة العنوان/الناشر إلى الملف عند توفر الدعم.</string>
     <string name="settings_embed_thumbnail">تضمين الصورة المصغرة</string>

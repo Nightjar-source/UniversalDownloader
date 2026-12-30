@@ -57,6 +57,8 @@ class BrowserViewModel(
     private var lastUrl: String? = null
     private var job: Job? = null
     private var spaJob: Job? = null
+    /** Guards state writes so a cancelled detection can never overwrite a newer page. */
+    private var generation: Long = 0L
 
     /**
      * Media the WebView itself requested for the current page. The page's own
@@ -87,6 +89,7 @@ class BrowserViewModel(
         if (url == lastUrl) return
         lastUrl = url
         job?.cancel()
+        val token = ++generation
         job = scope.launch {
             _detecting.value = true
             _error.value = null
@@ -193,28 +196,52 @@ class BrowserViewModel(
                     EngineErrorText.sanitize(t, "browser detection failed")
                 )
             } finally {
-                _detecting.value = false
-                // A failed forced detection must not leave the button armed.
-                if (openWhenReady && _media.value == null) openWhenReady = false
+                if (token == generation) {
+                    _detecting.value = false
+                    // A failed forced detection must not leave the button armed.
+                    if (openWhenReady && _media.value == null) openWhenReady = false
+                }
             }
         }
+    }
+
+    /**
+     * Drops everything tied to the old page the instant the WebView leaves it.
+     * Keeping the previous video visible until the next extraction finishes is
+     * what put the old video under the new page's download button.
+     */
+    @Synchronized
+    private fun clearIfDifferentPage(url: String): Boolean {
+        val currentSource = sniffed?.sourceUrl ?: _media.value?.sourceUrl ?: lastUrl
+        val keep = currentSource != null && (
+            sameSniffTarget(currentSource, url) ||
+                ((isInterstitial(url) || isInterstitial(currentSource)) &&
+                    System.currentTimeMillis() - sniffedAt < INTERSTITIAL_GRACE_MS)
+            )
+        if (keep) return false
+        sniffed = null
+        sniffedUrls.clear()
+        sniffedAt = 0L
+        _media.value = null
+        _sheetOpen.value = false
+        _error.value = null
+        return true
     }
 
     /**
      * The WebView started loading a different page: sniffed media from the old
      * page is irrelevant and must not leak into the new one.
      */
-    @Synchronized
     fun onPageStarted(url: String) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
-        val current = sniffed ?: return
-        val keep = sameSniffTarget(current.sourceUrl, url) ||
-            ((isInterstitial(url) || isInterstitial(current.sourceUrl)) &&
-                System.currentTimeMillis() - sniffedAt < INTERSTITIAL_GRACE_MS)
-        if (!keep) {
-            sniffed = null
-            sniffedUrls.clear()
-        }
+        val cleared = synchronized(this) { clearIfDifferentPage(url) }
+        job?.cancel()
+        spaJob?.cancel()
+        generation++
+        lastUrl = null
+        _detecting.value = true
+        _error.value = null
+        if (!cleared) _sheetOpen.value = false
     }
 
     /**
@@ -242,13 +269,22 @@ class BrowserViewModel(
 
         val base = sniffed?.takeIf { sameSniffTarget(it.sourceUrl, info.sourceUrl) }
         val merged = info.copy(
+            title = base?.title?.takeIf { it.isNotBlank() } ?: info.title,
             formats = (base?.formats.orEmpty() + format).distinctBy { it.directUrl },
         )
         sniffed = merged
         sniffedAt = System.currentTimeMillis()
         // Instant result: the browser shows the direct download as soon as the
         // page requests it, without waiting for a slow (or blocked) extractor.
-        if (_media.value == null) _media.value = merged
+        // A page switch replaces the old media immediately; only a richer
+        // platform extraction of the same page outranks the sniffed list.
+        val current = _media.value
+        val sameTarget = current != null && sameSniffTarget(current.sourceUrl, info.sourceUrl)
+        val currentIsSniff = current?.platformId == BrowserMediaSniffer.PLATFORM_ID
+        if (current == null || !sameTarget || currentIsSniff) {
+            _media.value = merged
+            _error.value = null
+        }
     }
 
     /**
@@ -259,12 +295,22 @@ class BrowserViewModel(
      */
     fun onSpaUrlChanged(url: String) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        // Clear the previous video synchronously, before the debounce, so the
+        // floating button and sheet can never offer the old video's links.
+        val cleared = synchronized(this) { clearIfDifferentPage(url) }
+        job?.cancel()
         spaJob?.cancel()
+        generation++
+        if (cleared) {
+            _detecting.value = true
+            _error.value = null
+        }
         spaJob = scope.launch {
             delay(SPA_DEBOUNCE_MS)
             if (url == lastUrl) return@launch
             lastUrl = null
             onPageFinished(url)
+            if (url != lastUrl && job?.isActive != true) _detecting.value = false
         }
     }
 
@@ -471,6 +517,13 @@ internal fun sameSniffTarget(first: String, second: String): Boolean {
     if (hostFamily(a.host) != hostFamily(b.host)) return false
     val pathA = a.encodedPath.trimEnd('/').lowercase()
     val pathB = b.encodedPath.trimEnd('/').lowercase()
+    // Query-keyed watch pages (YouTube `/watch?v=`, Facebook `/watch/?v=`)
+    // share one path for every video; the id lives in the query string.
+    val videoA = a.queryParameter("v")
+    val videoB = b.queryParameter("v")
+    if (!videoA.isNullOrBlank() || !videoB.isNullOrBlank()) {
+        return !videoA.isNullOrBlank() && videoA == videoB
+    }
     if (pathA == pathB) return true
     val idA = SNIFF_STATUS_ID.find(a.encodedPath)?.groupValues?.getOrNull(1)
     val idB = SNIFF_STATUS_ID.find(b.encodedPath)?.groupValues?.getOrNull(1)

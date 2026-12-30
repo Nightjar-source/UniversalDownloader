@@ -30,6 +30,7 @@ class SettingsRepository(private val context: Context) {
     private val embedMetadataKey = booleanPreferencesKey("embed_metadata")
     private val embedThumbnailKey = booleanPreferencesKey("embed_thumbnail")
     private val embedSubtitlesKey = booleanPreferencesKey("embed_subtitles")
+    private val smearEngineEnabledKey = booleanPreferencesKey("smear_engine_enabled")
     private val subtitleLangsKey = stringPreferencesKey("subtitle_langs")
     private val commandTemplatesKey = stringPreferencesKey("command_templates_json")
 
@@ -48,6 +49,7 @@ class SettingsRepository(private val context: Context) {
             embedMetadata = prefs[embedMetadataKey] ?: true,
             embedThumbnail = prefs[embedThumbnailKey] ?: true,
             embedSubtitles = prefs[embedSubtitlesKey] ?: false,
+            smearEngineEnabled = prefs[smearEngineEnabledKey] ?: true,
             subtitleLangs = prefs[subtitleLangsKey]?.takeIf { it.isNotBlank() } ?: "en,ar",
         )
     }
@@ -67,6 +69,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setEmbedMetadata(value: Boolean) = context.settingsDataStore.edit { it[embedMetadataKey] = value }
     suspend fun setEmbedThumbnail(value: Boolean) = context.settingsDataStore.edit { it[embedThumbnailKey] = value }
     suspend fun setEmbedSubtitles(value: Boolean) = context.settingsDataStore.edit { it[embedSubtitlesKey] = value }
+    suspend fun setSmearEngineEnabled(value: Boolean) = context.settingsDataStore.edit { it[smearEngineEnabledKey] = value }
     suspend fun setSubtitleLangs(value: String) = context.settingsDataStore.edit { it[subtitleLangsKey] = value.trim().ifBlank { "all" } }
 
     val commandTemplates: Flow<List<CommandTemplate>> = context.settingsDataStore.data.map { prefs ->

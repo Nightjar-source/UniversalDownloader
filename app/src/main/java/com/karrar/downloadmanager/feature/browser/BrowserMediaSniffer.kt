@@ -33,6 +33,13 @@ object BrowserMediaSniffer {
         ".css", ".js", ".json", ".html", ".woff", ".woff2", ".ttf",
     )
 
+    /** Obvious UI/decoration assets that are not the page's real media. */
+    private val JUNK_MEDIA_HINTS = listOf(
+        "sprite", "emoji", "emoticon", "sticker", "reaction", "favicon",
+        "/icon", "icon_", "_icon", "logo", "avatar", "badge", "banner",
+        "placeholder", "loading", "spinner", "preloader", "anim_", "lottie",
+    )
+
     /** Whole-file media extensions mapped to the container and MIME type. */
     private val MEDIA_SUFFIXES: List<Triple<String, String, String>> = listOf(
         Triple(".mp4", "mp4", "video/mp4"),
@@ -98,6 +105,8 @@ object BrowserMediaSniffer {
         val path = url.encodedPath.lowercase()
         val query = url.encodedQuery.orEmpty().lowercase()
         if (REJECT_SUFFIXES.any { path.endsWith(it) }) return null
+        val compact = "$path?$query"
+        if (JUNK_MEDIA_HINTS.any { compact.contains(it) }) return null
         // Range requests are how players stream one file; the URL is still the
         // whole file, so they are kept, never treated as fragments.
 
