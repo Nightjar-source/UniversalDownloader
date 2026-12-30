@@ -53,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,6 +72,9 @@ import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
 import com.karrar.downloadmanager.core.designsystem.FetchingPill
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
+import com.karrar.downloadmanager.core.designsystem.materialGlassSheen
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.core.network.RequestIdentities
@@ -599,26 +603,68 @@ fun BrowserScreen(
                     }
                 }
             }
+            val fabShape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val accent = MaterialTheme.colorScheme.primary
             ExtendedFloatingActionButton(
                 onClick = {
                     onRequestNotifications()
                     if (media != null) viewModel.openSheet() else viewModel.detectNow(currentUrl)
                 },
-                icon = {
-                    Icon(
-                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_browser_download_custom),
-                        contentDescription = null,
+                shape = fabShape,
+                modifier = Modifier
+                    .clip(fabShape)
+                    .border(
+                        com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults.noticeBorder(
+                            accent = accent,
+                            dark = isDark,
+                            width = 1.2.dp,
+                        ),
+                        fabShape,
                     )
+                    .materialGlassSheen(
+                        shape = fabShape,
+                        accent = accent,
+                        dark = isDark,
+                        strokeWidth = 0.75.dp,
+                    ),
+                icon = {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.16f),
+                                androidx.compose.foundation.shape.CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_browser_download_custom),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 },
                 text = {
-                    Text(
-                        text = downloadLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = downloadLabel,
+                        label = "fab-download-label",
+                    ) { label ->
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(
+                    alpha = if (isDark) 0.90f else 0.95f,
+                ),
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 10.dp,
+                    pressedElevation = 4.dp,
+                ),
             )
         }
     }

@@ -550,16 +550,25 @@ private fun BottomBarNavigator(
     current: Route,
     main: MainViewModel,
 ) {
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val navShape = MaterialTheme.shapes.extraExtraLarge
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.extraExtraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = navShape,
+        color = com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults.containerColor(
+            base = MaterialTheme.colorScheme.surfaceContainer,
+            dark = isDark,
+        ),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
+        tonalElevation = 6.dp,
+        shadowElevation = 14.dp,
+        border = com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults.glassBorder(
+            dark = isDark,
+            width = 1.dp,
+        ),
     ) {
         NavigationBar(
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),

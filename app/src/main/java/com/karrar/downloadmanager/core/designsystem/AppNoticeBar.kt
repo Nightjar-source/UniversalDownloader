@@ -10,7 +10,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -187,6 +190,10 @@ private fun NoticeSurface(
     val threshold = with(density) { 72.dp.toPx() }
     val edge = with(density) { 900.dp.toPx() }
 
+    val isDark = isSystemInDarkTheme()
+    val pillShape = RoundedCornerShape(50)
+    val accent = kind.tint()
+    val baseColor = kind.containerColor()
     Surface(
         modifier = Modifier
             .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
@@ -240,27 +247,38 @@ private fun NoticeSurface(
                 scaleX = s
                 scaleY = s
             },
-        shape = RoundedCornerShape(50),
-        color = kind.containerColor(),
+        shape = pillShape,
+        color = baseColor.copy(alpha = if (isDark) 0.90f else 0.96f),
         contentColor = kind.contentColor(),
-        shadowElevation = 22.dp,
-        tonalElevation = 10.dp,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            kind.tint().copy(alpha = 0.28f),
-        ),
+        shadowElevation = 24.dp,
+        tonalElevation = 12.dp,
+        border = MaterialGlassDefaults.noticeBorder(accent = accent, dark = isDark, width = 1.25.dp),
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 18.dp, top = 11.dp, bottom = 11.dp),
+            modifier = Modifier
+                .materialGlassSheen(
+                    shape = pillShape,
+                    accent = accent,
+                    dark = isDark,
+                    strokeWidth = 0.8.dp,
+                )
+                .padding(start = 10.dp, end = 18.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(
-                imageVector = kind.icon(),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = kind.tint(),
-            )
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .background(accent.copy(alpha = if (isDark) 0.18f else 0.14f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = kind.icon(),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = accent,
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium.centered(),

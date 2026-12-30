@@ -163,16 +163,27 @@ fun HomeScreen(
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
                         onClick = { viewModel.onInput(clipboard.getText()?.text ?: "") },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                     ) {
                         ButtonGlyph(Icons.Filled.ContentPaste)
                         Text(stringResource(R.string.home_paste), maxLines = 1, softWrap = false)
                     }
-                    OutlinedButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
+                    OutlinedButton(
                         onClick = viewModel::clearInput,
                         enabled = input.isNotEmpty(),
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                     ) {
                         ButtonGlyph(Icons.Filled.Clear)
                         Text(stringResource(R.string.home_clear), maxLines = 1, softWrap = false)
