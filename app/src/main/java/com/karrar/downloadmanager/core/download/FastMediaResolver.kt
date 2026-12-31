@@ -57,7 +57,11 @@ class FastMediaResolver(
         }
         outcomes += first.outcome
 
-        val firstInfo = (first.outcome as? Outcome.Success)?.value
+        val rawFirstInfo = (first.outcome as? Outcome.Success)?.value
+        val firstInfo = rawFirstInfo?.let { info ->
+            val filtered = FormatClassifier.filterPlayableMetaFormats(url, info.formats)
+            if (filtered.size != info.formats.size) info.copy(formats = filtered) else info
+        }
         val firstGrouped = firstInfo?.let { FormatClassifier.group(it.formats) }
         val imageOnlyFast = first.isFast && firstGrouped != null &&
             firstGrouped.videos.isEmpty() && firstGrouped.audios.isEmpty() &&
