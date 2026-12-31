@@ -17,8 +17,8 @@ android {
         applicationId = "com.karrar.downloadmanager"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 220
-        versionName = "1.8.43"
+        versionCode = 221
+        versionName = "1.8.44"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // App ships English + Arabic only; drop unused locale resources from deps.
         resourceConfigurations += listOf("en", "ar")

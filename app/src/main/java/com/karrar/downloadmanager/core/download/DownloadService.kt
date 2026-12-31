@@ -72,6 +72,7 @@ class DownloadService : Service() {
 
         /** Android notification group: one per-download child + one summary. */
         const val GROUP_KEY = "com.karrar.downloadmanager.DOWNLOADS"
+        const val RESULT_GROUP_KEY = "com.karrar.downloadmanager.DOWNLOAD_RESULTS"
         const val EXTRA_DOWNLOAD_ID = "com.karrar.downloadmanager.DOWNLOAD_ID"
 
         const val ACTION_PAUSE = "com.karrar.downloadmanager.ACTION_PAUSE_DOWNLOAD"
@@ -94,35 +95,6 @@ class DownloadService : Service() {
 
         /** Extra understood by [MainActivity]: open the Library tab. */
         const val EXTRA_OPEN_LIBRARY = "com.karrar.downloadmanager.OPEN_LIBRARY"
-
-        /**
-         * The full-color app emblem for one-shot notifications and the header
-         * slot on skins that prefer a branded bitmap. Decoded once at a small
-         * size; never re-decoded per progress tick. The *small* icon stays a
-         * monochrome silhouette for status bar + promoted rendering.
-         */
-        @Volatile
-        private var cachedAppIcon: android.graphics.Bitmap? = null
-
-        private fun appLargeIcon(context: Context): android.graphics.Bitmap? {
-            cachedAppIcon?.let { return it }
-            return runCatching {
-                val density = context.resources.displayMetrics.density
-                val targetPx = (96 * density).toInt().coerceAtLeast(96)
-                val source = android.graphics.BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.ic_app_foreground_transparent,
-                ) ?: return null
-                val scaled = if (source.width > targetPx * 2) {
-                    android.graphics.Bitmap.createScaledBitmap(source, targetPx, targetPx, true)
-                        .also { source.recycle() }
-                } else {
-                    source
-                }
-                cachedAppIcon = scaled
-                scaled
-            }.getOrNull()
-        }
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
@@ -215,6 +187,8 @@ class DownloadService : Service() {
                 .setOngoing(true)
                 .setSilent(true)
                 .setGroup(GROUP_KEY)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .addAction(
@@ -285,6 +259,8 @@ class DownloadService : Service() {
                 .setOngoing(false)
                 .setSilent(true)
                 .setGroup(GROUP_KEY)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .addAction(
                     R.drawable.ic_notify_resume,
@@ -350,7 +326,6 @@ class DownloadService : Service() {
             val message = contentText ?: context.getString(R.string.notification_complete_text, name)
             val builder = NotificationCompat.Builder(context, CHANNEL_RESULT_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
-                .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(context.getString(R.string.notification_complete_title))
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -361,6 +336,9 @@ class DownloadService : Service() {
                 .setAutoCancel(false)
                 .setOngoing(false)
                 .setOnlyAlertOnce(false)
+                .setGroup(RESULT_GROUP_KEY)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .addAction(
@@ -387,7 +365,6 @@ class DownloadService : Service() {
                 ?: context.getString(R.string.notification_title)
             val builder = NotificationCompat.Builder(context, CHANNEL_RESULT_ID)
                 .setSmallIcon(R.drawable.ic_stat_notify)
-                .setLargeIcon(appLargeIcon(context))
                 .setContentTitle(context.getString(R.string.notification_failed_title))
                 .setContentText(context.getString(R.string.notification_failed_text, name))
                 .setStyle(
@@ -399,6 +376,9 @@ class DownloadService : Service() {
                 .setAutoCancel(false)
                 .setOngoing(false)
                 .setOnlyAlertOnce(false)
+                .setGroup(RESULT_GROUP_KEY)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
                 .addAction(
@@ -454,6 +434,8 @@ class DownloadService : Service() {
                 .setOnlyAlertOnce(true)
                 .setGroup(GROUP_KEY)
                 .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .addAction(
                     R.drawable.ic_notify_pause,

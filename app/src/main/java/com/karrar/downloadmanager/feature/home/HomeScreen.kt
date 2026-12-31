@@ -567,8 +567,7 @@ fun HomeScreen(
                     painter = painterResource(R.drawable.dwonicon_logo_img),
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(28.dp)
+                        .size(30.dp)
                         .clip(CircleShape),
                     tint = androidx.compose.ui.graphics.Color.Unspecified,
                 )

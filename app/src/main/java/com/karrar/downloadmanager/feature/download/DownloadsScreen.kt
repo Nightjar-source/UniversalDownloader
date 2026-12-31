@@ -301,8 +301,9 @@ fun DownloadsScreen(
 
 /** The two row actions that remove something, and therefore need confirmation. */
 private sealed interface DownloadAction {
-    data class Cancel(val item: DownloadItem) : DownloadAction
-    data class Remove(val item: DownloadItem) : DownloadAction
+    val item: DownloadItem
+    data class Cancel(override val item: DownloadItem) : DownloadAction
+    data class Remove(override val item: DownloadItem) : DownloadAction
 }
 
 @Composable

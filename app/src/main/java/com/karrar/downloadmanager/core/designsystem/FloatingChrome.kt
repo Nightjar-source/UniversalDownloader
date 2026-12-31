@@ -86,7 +86,7 @@ fun FloatingTopBar(
     // bar tightens + rounds itself with spring physics. **No layout values are
     // animated** (margins/size would remeasure every frame); only the drawn
     // corner radius + shadow change, which cannot relayout children.
-    val springSpec = spring<Dp>(dampingRatio = MotionTokens.PressDampingRatio, stiffness = MotionTokens.PressStiffness)
+    val springSpec = spring<Dp>(dampingRatio = 0.76f, stiffness = 320f)
     val cornerRadius by animateDpAsState(
         targetValue = when {
             pill && !scrolled -> 34.dp
@@ -183,9 +183,9 @@ fun FloatingTopBar(
                         shadowElevation = shadowElevation + 2.dp,
                         border = glassBorder,
                     ) {
-                        Row(
-                            modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             navigationIcon()
                         }
