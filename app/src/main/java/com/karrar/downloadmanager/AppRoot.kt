@@ -556,7 +556,7 @@ private fun BottomBarNavigator(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 4.dp),
         shape = navShape,
         color = com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults.containerColor(
             base = MaterialTheme.colorScheme.surfaceContainer,
@@ -571,7 +571,7 @@ private fun BottomBarNavigator(
         ),
     ) {
         NavigationBar(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 60.dp),
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
@@ -633,7 +633,7 @@ private fun CompactRailNavigator(
             // The mark is a plain circle with no plate behind it, so the rail
             // reads as one surface instead of a coloured square inside a rail.
             Box(
-                modifier = Modifier.padding(vertical = 10.dp).size(40.dp),
+                modifier = Modifier.padding(vertical = 6.dp).size(34.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -641,7 +641,7 @@ private fun CompactRailNavigator(
                     contentDescription = null,
                     tint = Color.Unspecified,
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(34.dp)
                         .clip(CircleShape),
                 )
             }

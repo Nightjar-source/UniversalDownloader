@@ -143,9 +143,9 @@ fun HistoryScreen(
         FloatingTopBar(
             title = stringResource(R.string.browser_history),
             subtitle = stringResource(R.string.history_entries_count, entries.size),
+            wrapNavInPill = false,
             navigationIcon = {
-                com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
-                    tooltip = stringResource(R.string.close),
+                com.karrar.downloadmanager.core.designsystem.ExpressiveCircleNavButton(
                     onClick = onBack,
                 ) {
                     Icon(

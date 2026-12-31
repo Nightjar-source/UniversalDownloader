@@ -1,6 +1,12 @@
 package com.karrar.downloadmanager.core.designsystem
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +55,7 @@ fun listTopInset(): Dp = statusBarsTop() + 80.dp
 /** Bottom content inset that clears the floating navigation bar. */
 @Composable
 fun listBottomInset(withNavigationBar: Boolean): Dp =
-    navigationBarsBottom() + if (withNavigationBar) 100.dp else 28.dp
+    navigationBarsBottom() + if (withNavigationBar) 82.dp else 24.dp
 
 /**
  * Detached, rounded top bar that floats above scrolling content (M3 Expressive
@@ -80,6 +86,7 @@ fun FloatingTopBar(
      * exact colour with one soft rounded edge instead of two surfaces.
      */
     seamlessTint: Boolean = false,
+    wrapNavInPill: Boolean = true,
 ) {
     // The status-bar strip stays transparent: content keeps scrolling underneath
     // it, with no opaque band, while the bar itself floats below. On scroll the
@@ -170,29 +177,40 @@ fun FloatingTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .animateContentSize(
+                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 300f),
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (navigationIcon != null) {
-                    Surface(
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        color = surfaceTint,
-                        contentColor = contentTint,
-                        tonalElevation = 4.dp,
-                        shadowElevation = shadowElevation + 2.dp,
-                        border = glassBorder,
-                    ) {
-                        androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = 10.dp),
-                            contentAlignment = Alignment.Center,
+                    if (wrapNavInPill) {
+                        Surface(
+                            modifier = Modifier.size(52.dp),
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = surfaceTint,
+                            contentColor = contentTint,
+                            tonalElevation = 4.dp,
+                            shadowElevation = shadowElevation + 2.dp,
+                            border = glassBorder,
                         ) {
-                            navigationIcon()
+                            androidx.compose.foundation.layout.Box(
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                navigationIcon()
+                            }
                         }
+                    } else {
+                        navigationIcon()
                     }
                 }
                 Surface(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .animateContentSize(
+                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 300f),
+                        ),
                     shape = RoundedCornerShape(cornerRadius),
                     color = surfaceTint,
                     contentColor = contentTint,
@@ -231,6 +249,56 @@ fun FloatingTopBar(
                     actions()
                 }
             }
+        }
+    }
+}
+
+/**
+ * Detached 1:1 circular (52dp) Material 3 Expressive navigation button whose
+ * entire glass pill shape morphs from a full circle (26dp) into a soft
+ * squircle (14dp) with gentle spring scale when pressed.
+ */
+@Composable
+fun ExpressiveCircleNavButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val radius by animateDpAsState(
+        targetValue = if (pressed) 14.dp else 26.dp,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f),
+        label = "nav-btn-radius",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f),
+        label = "nav-btn-scale",
+    )
+    val btnShape = RoundedCornerShape(radius)
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = modifier
+            .size(52.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        shape = btnShape,
+        color = MaterialGlassDefaults.containerColor(
+            base = MaterialTheme.colorScheme.surfaceContainerHigh,
+            dark = isDark,
+        ),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 4.dp,
+        shadowElevation = if (pressed) 3.dp else 7.dp,
+        border = MaterialGlassDefaults.glassBorder(dark = isDark, width = 1.dp),
+    ) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            content()
         }
     }
 }

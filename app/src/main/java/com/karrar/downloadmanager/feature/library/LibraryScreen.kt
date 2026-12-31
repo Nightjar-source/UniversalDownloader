@@ -86,7 +86,9 @@ import com.karrar.downloadmanager.core.designsystem.DissolvingBox
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
 import com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults
 import com.karrar.downloadmanager.core.designsystem.expressiveSelectionScale
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -167,7 +169,7 @@ fun LibraryScreen(
     }
     val controlsCollapsed by remember {
         derivedStateOf {
-            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 72
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 96
         }
     }
     val emptyText = when {
@@ -398,43 +400,43 @@ fun LibraryScreen(
             actions = {
                 AnimatedVisibility(
                     visible = controlsCollapsed,
-                    enter = fadeIn(spring(stiffness = 420f)) + scaleIn(
-                        initialScale = 0.72f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.End,
+                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 300f),
+                    ) + fadeIn(
+                        animationSpec = spring(stiffness = 340f),
+                    ) + scaleIn(
+                        initialScale = 0.78f,
+                        animationSpec = spring(dampingRatio = 0.74f, stiffness = 320f),
                     ),
-                    exit = fadeOut(spring(stiffness = 480f)) + scaleOut(
-                        targetScale = 0.72f,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 480f),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.End,
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
+                    ) + fadeOut(
+                        animationSpec = spring(stiffness = 420f),
+                    ) + scaleOut(
+                        targetScale = 0.78f,
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
                     ),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-                        val iconTint = MaterialGlassDefaults.containerColor(
-                            base = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            dark = isDark,
-                        )
-                        val iconBorder = MaterialGlassDefaults.glassBorder(dark = isDark, width = 1.dp)
-                        Surface(
-                            shape = CircleShape,
-                            color = if (query.isNotBlank()) MaterialTheme.colorScheme.secondaryContainer else iconTint,
-                            border = iconBorder,
-                            shadowElevation = 6.dp,
-                            tonalElevation = 4.dp,
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.karrar.downloadmanager.core.designsystem.ExpressiveCircleNavButton(
+                            onClick = { scope.launch { gridState.animateScrollToItem(0) } },
                         ) {
-                            IconButton(onClick = { scope.launch { gridState.animateScrollToItem(0) } }) {
-                                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search))
-                            }
+                            Icon(
+                                Icons.Filled.Search,
+                                contentDescription = stringResource(R.string.search),
+                                tint = if (query.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = if (filter != null) MaterialTheme.colorScheme.secondaryContainer else iconTint,
-                            border = iconBorder,
-                            shadowElevation = 6.dp,
-                            tonalElevation = 4.dp,
+                        com.karrar.downloadmanager.core.designsystem.ExpressiveCircleNavButton(
+                            onClick = { scope.launch { gridState.animateScrollToItem(0) } },
                         ) {
-                            IconButton(onClick = { scope.launch { gridState.animateScrollToItem(0) } }) {
-                                Icon(Icons.Filled.FilterList, contentDescription = stringResource(R.string.all))
-                            }
+                            Icon(
+                                Icons.Filled.FilterList,
+                                contentDescription = stringResource(R.string.all),
+                                tint = if (filter != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
                 }
