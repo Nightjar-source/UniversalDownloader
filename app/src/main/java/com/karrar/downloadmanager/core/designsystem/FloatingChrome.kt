@@ -55,7 +55,7 @@ fun listTopInset(): Dp = statusBarsTop() + 80.dp
 /** Bottom content inset that clears the floating navigation bar. */
 @Composable
 fun listBottomInset(withNavigationBar: Boolean): Dp =
-    navigationBarsBottom() + if (withNavigationBar) 82.dp else 24.dp
+    navigationBarsBottom() + if (withNavigationBar) 74.dp else 22.dp
 
 /**
  * Detached, rounded top bar that floats above scrolling content (M3 Expressive

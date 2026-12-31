@@ -11,6 +11,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -556,7 +560,8 @@ private fun BottomBarNavigator(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .height(56.dp),
         shape = navShape,
         color = com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults.containerColor(
             base = MaterialTheme.colorScheme.surfaceContainer,
@@ -570,35 +575,47 @@ private fun BottomBarNavigator(
             width = 1.dp,
         ),
     ) {
-        NavigationBar(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 60.dp),
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0),
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             targets.forEach { target ->
-                NavigationBarItem(
-                    selected = current == target.route,
-                    onClick = { main.navigate(target.route) },
-                    icon = { Icon(target.icon, contentDescription = null) },
-                    label = {
-                        Text(
-                            text = stringResource(target.label),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    alwaysShowLabel = true,
-                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
+                val selected = current == target.route
+                val indicatorBg by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 380f),
+                    label = "nav-pill-bg",
                 )
+                val tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(vertical = 4.dp, horizontal = 2.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(indicatorBg)
+                        .clickable { main.navigate(target.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        target.icon,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(target.label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -692,11 +709,15 @@ private fun WideRailNavigator(
     // `fillMaxWidth` children claim half the window. Paint the M3 surface
     // colour inside the component and let its `windowInsets` pad content while
     // the colour reaches the top edge.
-    val railMaxWidth = 300.dp
     WideNavigationRail(
         modifier = Modifier
             .fillMaxHeight()
-            .widthIn(max = railMaxWidth),
+            .animateContentSize(
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.80f,
+                    stiffness = 320f,
+                ),
+            ),
         state = railState,
         colors = androidx.compose.material3.WideNavigationRailDefaults.colors().copy(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
