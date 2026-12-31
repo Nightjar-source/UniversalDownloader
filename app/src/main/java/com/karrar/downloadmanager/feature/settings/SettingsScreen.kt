@@ -169,14 +169,45 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         item {
             Column {
                 SwitchRow(stringResource(R.string.settings_embed_subtitles), stringResource(R.string.settings_embed_subtitles_desc), settings.embedSubtitles, viewModel::setEmbedSubtitles)
-                if (settings.embedSubtitles) {
+                AnimatedVisibility(
+                    visible = settings.embedSubtitles,
+                    enter = androidx.compose.animation.expandVertically(
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 0.76f,
+                            stiffness = 340f,
+                        ),
+                    ) + androidx.compose.animation.fadeIn(
+                        animationSpec = androidx.compose.animation.core.spring(stiffness = 380f),
+                    ) + androidx.compose.animation.scaleIn(
+                        initialScale = 0.94f,
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 0.78f,
+                            stiffness = 360f,
+                        ),
+                    ),
+                    exit = androidx.compose.animation.shrinkVertically(
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 0.90f,
+                            stiffness = 440f,
+                        ),
+                    ) + androidx.compose.animation.fadeOut(
+                        animationSpec = androidx.compose.animation.core.spring(stiffness = 500f),
+                    ) + androidx.compose.animation.scaleOut(
+                        targetScale = 0.95f,
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 0.90f,
+                            stiffness = 440f,
+                        ),
+                    ),
+                ) {
                     androidx.compose.material3.OutlinedTextField(
                         value = settings.subtitleLangs,
                         onValueChange = viewModel::setSubtitleLangs,
                         label = { Text(stringResource(R.string.settings_subtitle_langs)) },
                         supportingText = { Text(stringResource(R.string.settings_subtitle_langs_desc)) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
                         singleLine = true,
+                        shape = MaterialTheme.shapes.large,
                     )
                 }
             }

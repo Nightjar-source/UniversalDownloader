@@ -272,6 +272,7 @@
     <string name="detail_file_path">File path</string>
     <string name="detail_original_link">Original link</string>
     <string name="detail_date_time">Date &amp; time</string>
+    <string name="detail_resolution">Resolution</string>
     <string name="detail_type">Type</string>
     <string name="detail_size">Size</string>
     <string name="detail_local_file">Local file</string>

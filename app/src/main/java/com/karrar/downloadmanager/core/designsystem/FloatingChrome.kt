@@ -110,55 +110,126 @@ fun FloatingTopBar(
             .fillMaxWidth()
             .statusBarsPadding(),
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = if (pill) 8.dp else 12.dp,
-                    vertical = if (pill) 3.dp else 8.dp,
-                ),
-            shape = RoundedCornerShape(cornerRadius),
-            color = if (seamlessTint) Color.Transparent
-                else containerColor ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            contentColor = onContainerColor ?: MaterialTheme.colorScheme.onSurface,
-            // A tonal elevation overlay would tint the site colour by a few
-            // percent, creating two slightly different bands (status strip vs
-            // bar). With a page-provided colour the surface stays exact.
-            tonalElevation = if (seamlessTint || containerColor != null) 0.dp else 4.dp,
-            shadowElevation = shadowElevation,
-        ) {
-            Row(
+        if (seamlessTint || pill) {
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(start = if (navigationIcon != null) 4.dp else 20.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(
+                        horizontal = if (pill) 8.dp else 12.dp,
+                        vertical = if (pill) 3.dp else 8.dp,
+                    ),
+                shape = RoundedCornerShape(cornerRadius),
+                color = if (seamlessTint) Color.Transparent
+                    else containerColor ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                contentColor = onContainerColor ?: MaterialTheme.colorScheme.onSurface,
+                tonalElevation = if (seamlessTint || containerColor != null) 0.dp else 4.dp,
+                shadowElevation = shadowElevation,
             ) {
-                navigationIcon?.invoke()
-                Column(
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp),
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(start = if (navigationIcon != null) 4.dp else 20.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge.trimmed(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    subtitle?.let {
+                    navigationIcon?.invoke()
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp),
+                    ) {
                         Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelSmall.trimmed(),
-                            color = (onContainerColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
-                                .copy(alpha = 0.78f),
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge.trimmed(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        subtitle?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelSmall.trimmed(),
+                                color = (onContainerColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                                    .copy(alpha = 0.78f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    actions()
+                }
+            }
+        } else {
+            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val surfaceTint = MaterialGlassDefaults.containerColor(
+                base = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                dark = isDark,
+            )
+            val contentTint = onContainerColor ?: MaterialTheme.colorScheme.onSurface
+            val glassBorder = MaterialGlassDefaults.glassBorder(dark = isDark, width = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (navigationIcon != null) {
+                    Surface(
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = surfaceTint,
+                        contentColor = contentTint,
+                        tonalElevation = 4.dp,
+                        shadowElevation = shadowElevation + 2.dp,
+                        border = glassBorder,
+                    ) {
+                        Row(
+                            modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            navigationIcon()
+                        }
                     }
                 }
-                actions()
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(cornerRadius),
+                    color = surfaceTint,
+                    contentColor = contentTint,
+                    tonalElevation = 4.dp,
+                    shadowElevation = shadowElevation + 2.dp,
+                    border = glassBorder,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 18.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge.trimmed(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        subtitle?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelSmall.trimmed(),
+                                color = contentTint.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    actions()
+                }
             }
         }
     }

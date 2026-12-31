@@ -551,7 +551,7 @@ private fun BottomBarNavigator(
     main: MainViewModel,
 ) {
     val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-    val navShape = MaterialTheme.shapes.extraExtraLarge
+    val navShape = androidx.compose.foundation.shape.RoundedCornerShape(50)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -571,7 +571,7 @@ private fun BottomBarNavigator(
         ),
     ) {
         NavigationBar(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
@@ -591,6 +591,13 @@ private fun BottomBarNavigator(
                         )
                     },
                     alwaysShowLabel = true,
+                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 )
             }
         }
@@ -613,8 +620,13 @@ private fun CompactRailNavigator(
     // are applied inside the rail, leaving its colour attached to the very
     // top edge instead of shifting a transparent strip above it.
     NavigationRail(
-        modifier = Modifier.fillMaxHeight(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxHeight()
+            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+            .clip(MaterialTheme.shapes.extraLarge),
+        containerColor = com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults.containerColor(
+            base = MaterialTheme.colorScheme.surfaceContainer,
+        ),
         contentColor = MaterialTheme.colorScheme.onSurface,
         windowInsets = WindowInsets.safeDrawing,
         header = {

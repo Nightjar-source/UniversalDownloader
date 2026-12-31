@@ -82,7 +82,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.karrar.downloadmanager.R
+import com.karrar.downloadmanager.core.designsystem.DissolvingBox
 import com.karrar.downloadmanager.core.designsystem.FloatingTopBar
+import com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults
+import com.karrar.downloadmanager.core.designsystem.expressiveSelectionScale
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.launch
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
 import com.karrar.downloadmanager.core.designsystem.MediaDetailsDialog
@@ -138,6 +153,23 @@ fun LibraryScreen(
     val gridState = rememberLazyGridState()
     val topInset = listTopInset()
     val bottomInset = listBottomInset(withNavigationBar = true)
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    var dissolvingIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var bulkDissolving by remember { mutableStateOf(false) }
+    LaunchedEffect(bulkDissolving) {
+        if (bulkDissolving) {
+            kotlinx.coroutines.delay(410L)
+            bulkDissolving = false
+            dissolvingIds = emptySet()
+            viewModel.deleteSelectedFromApp()
+        }
+    }
+    val controlsCollapsed by remember {
+        derivedStateOf {
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 72
+        }
+    }
     val emptyText = when {
         query.isNotBlank() -> R.string.library_no_results
         filter == MediaKind.VIDEO -> R.string.library_empty_videos
@@ -147,15 +179,9 @@ fun LibraryScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        // Search and category chips are part of the grid's own scroll content
-        // and clip at the bottom edge of the title bar, so they can never rise
-        // above the bar or sit at the very top edge of the screen.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = topInset)
-                .clipToBounds(),
-        ) {
+        // Content scrolls edge-to-edge underneath the detached floating top bar
+        // and status strip. Search & category chips morph into compact pill icons
+        // beside the title when scrolled down, and expand back smoothly at the top.
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 340.dp),
             state = gridState,
@@ -165,7 +191,7 @@ fun LibraryScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 8.dp,
+                top = topInset + 4.dp,
                 bottom = bottomInset,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -254,24 +280,39 @@ fun LibraryScreen(
             }
             items(items, key = { it.id }) { item ->
                     val isSelected = item.id in selectedIds
+                    val isDissolving = item.id in dissolvingIds
                     val cardShape = MaterialTheme.shapes.largeIncreased
-                    Card(
+                    DissolvingBox(
+                        dissolving = isDissolving,
+                        seed = item.id.toInt(),
+                        onDissolved = {
+                            if (!bulkDissolving) {
+                                dissolvingIds = dissolvingIds - item.id
+                                viewModel.deleteFromApp(item)
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateItem(
-                                fadeInSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
-                                fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 480f),
-                                placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-                            )
-                            // Clip first so the ripple, pressed and focus states
-                            // take the card's own corners instead of a rectangle.
+                                fadeInSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
+                                fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 460f),
+                                placementSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
+                            ),
+                    ) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressiveSelectionScale(isSelected)
                             .clip(cardShape)
                             .combinedClickable(
                                 onClick = {
                                     if (selectedIds.isNotEmpty()) viewModel.toggleSelection(item.id)
                                     else onOpen(item)
                                 },
-                                onLongClick = { viewModel.toggleSelection(item.id) },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.toggleSelection(item.id)
+                                },
                             ),
                         shape = cardShape,
                         colors = CardDefaults.cardColors(
@@ -348,19 +389,56 @@ fun LibraryScreen(
                             }
                         }
                     }
+                    }
                 }
-            }
         }
-        // Opaque chrome behind the floating title bar and status strip.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(topInset)
-                .background(MaterialTheme.colorScheme.background),
-        )
         FloatingTopBar(
             title = stringResource(R.string.library_title),
+            scrolled = controlsCollapsed,
+            actions = {
+                AnimatedVisibility(
+                    visible = controlsCollapsed,
+                    enter = fadeIn(spring(stiffness = 420f)) + scaleIn(
+                        initialScale = 0.72f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                    ),
+                    exit = fadeOut(spring(stiffness = 480f)) + scaleOut(
+                        targetScale = 0.72f,
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 480f),
+                    ),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+                        val iconTint = MaterialGlassDefaults.containerColor(
+                            base = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            dark = isDark,
+                        )
+                        val iconBorder = MaterialGlassDefaults.glassBorder(dark = isDark, width = 1.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = if (query.isNotBlank()) MaterialTheme.colorScheme.secondaryContainer else iconTint,
+                            border = iconBorder,
+                            shadowElevation = 6.dp,
+                            tonalElevation = 4.dp,
+                        ) {
+                            IconButton(onClick = { scope.launch { gridState.animateScrollToItem(0) } }) {
+                                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search))
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (filter != null) MaterialTheme.colorScheme.secondaryContainer else iconTint,
+                            border = iconBorder,
+                            shadowElevation = 6.dp,
+                            tonalElevation = 4.dp,
+                        ) {
+                            IconButton(onClick = { scope.launch { gridState.animateScrollToItem(0) } }) {
+                                Icon(Icons.Filled.FilterList, contentDescription = stringResource(R.string.all))
+                            }
+                        }
+                    }
+                }
+            },
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
@@ -383,8 +461,12 @@ fun LibraryScreen(
         val closeDialog = { pendingDelete = null }
         val applyDeleteFromApp = {
             val item = pending.item
-            if (item == null) viewModel.deleteSelectedFromApp()
-            else viewModel.deleteFromApp(item)
+            if (item == null) {
+                dissolvingIds = dissolvingIds + selectedIds
+                bulkDissolving = true
+            } else {
+                dissolvingIds = dissolvingIds + item.id
+            }
             closeDialog()
         }
         val applyDeleteFromPhone = {

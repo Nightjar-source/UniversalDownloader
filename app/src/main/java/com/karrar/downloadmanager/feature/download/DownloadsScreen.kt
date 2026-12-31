@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
 import com.karrar.downloadmanager.core.designsystem.AppNoticeBar
+import com.karrar.downloadmanager.core.designsystem.DissolvingBox
 import com.karrar.downloadmanager.core.designsystem.BidiText
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
@@ -131,6 +132,7 @@ fun DownloadsScreen(
     // already-cancelled row and leave the file untouched. One dialog owns both
     // actions, above every row.
     var pendingAction by remember { mutableStateOf<DownloadAction?>(null) }
+    var dissolvingActions by remember { mutableStateOf<Map<Long, DownloadAction>>(emptyMap()) }
     val noticeFromResource: (Int) -> Unit = { res ->
         com.karrar.downloadmanager.core.designsystem.AppNotices.show(
             resources.getString(res),
@@ -174,30 +176,34 @@ fun DownloadsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(activeItems, key = { it.id }) { item ->
-                    DownloadRow(
-                        item = item,
-                        viewModel = viewModel,
-                        onCancel = { pendingAction = DownloadAction.Cancel(item) },
-                        onRemove = { pendingAction = DownloadAction.Remove(item) },
-                        onNotice = noticeFromResource,
-                        onOpenBrowser = { url -> onOpenBrowser(url) },
-                        // Cards glide into their new place when one is deleted or
-                        // added; no instant jump or flash.
+                    val pendingDissolve = dissolvingActions[item.id]
+                    DissolvingBox(
+                        dissolving = pendingDissolve != null,
+                        seed = item.id.toInt(),
+                        onDissolved = {
+                            val act = dissolvingActions[item.id]
+                            dissolvingActions = dissolvingActions - item.id
+                            when (act) {
+                                is DownloadAction.Cancel -> viewModel.cancel(act.item.id)
+                                is DownloadAction.Remove -> viewModel.delete(act.item.id)
+                                null -> Unit
+                            }
+                        },
                         modifier = Modifier.animateItem(
-                            fadeInSpec = spring(
-                                dampingRatio = 0.9f,
-                                stiffness = 380f,
-                            ),
-                            fadeOutSpec = spring(
-                                dampingRatio = 0.92f,
-                                stiffness = 480f,
-                            ),
-                            placementSpec = spring(
-                                dampingRatio = 0.9f,
-                                stiffness = 420f,
-                            ),
+                            fadeInSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
+                            fadeOutSpec = spring(dampingRatio = 0.92f, stiffness = 460f),
+                            placementSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
                         ),
-                    )
+                    ) {
+                        DownloadRow(
+                            item = item,
+                            viewModel = viewModel,
+                            onCancel = { pendingAction = DownloadAction.Cancel(item) },
+                            onRemove = { pendingAction = DownloadAction.Remove(item) },
+                            onNotice = noticeFromResource,
+                            onOpenBrowser = { url -> onOpenBrowser(url) },
+                        )
+                    }
                 }
             }
         }
@@ -274,10 +280,7 @@ fun DownloadsScreen(
                 androidx.compose.material3.TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
                     onClick = {
                         pendingAction = null
-                        when (action) {
-                            is DownloadAction.Cancel -> viewModel.cancel(action.item.id)
-                            is DownloadAction.Remove -> viewModel.delete(action.item.id)
-                        }
+                        dissolvingActions = dissolvingActions + (action.item.id to action)
                     },
                 ) {
                     Text(
