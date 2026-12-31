@@ -36,6 +36,8 @@ class DownloadService : Service() {
     override fun onDestroy() {
         // The notification is only meaningful while the service is alive; remove
         // it explicitly so a stopped service never leaves a stale foreground entry.
+        lastProgressUpdateAt.clear()
+        cancelSummary(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -158,7 +160,7 @@ class DownloadService : Service() {
             val now = android.os.SystemClock.elapsedRealtime()
             val lastUpdate = lastProgressUpdateAt[downloadId] ?: 0L
             if (now - lastUpdate < MIN_PROGRESS_UPDATE_MS) return
-            lastProgressUpdateAt[downloadId] = now
+            if (lastProgressUpdateAt.size > 128) lastProgressUpdateAt.clear(); lastProgressUpdateAt[downloadId] = now
             val knownTotal = totalBytes?.takeIf { it > 0L }
             val percent = knownTotal?.let {
                 ((bytesDownloaded.coerceAtLeast(0L) * 100L) / it).toInt().coerceIn(0, 100)
@@ -282,7 +284,7 @@ class DownloadService : Service() {
         }
 
         fun cancelProgress(context: Context, downloadId: Long) {
-            terminalNotifications.add(downloadId)
+            if (terminalNotifications.size > 512) terminalNotifications.clear(); terminalNotifications.add(downloadId)
             lastProgressUpdateAt.remove(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             runCatching { manager.cancel(progressId(downloadId)) }
@@ -315,7 +317,7 @@ class DownloadService : Service() {
             fileName: String?,
             contentText: String? = null,
         ) {
-            terminalNotifications.add(downloadId)
+            if (terminalNotifications.size > 512) terminalNotifications.clear(); terminalNotifications.add(downloadId)
             lastProgressUpdateAt.remove(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             // The live progress card and the result card are different
@@ -357,7 +359,7 @@ class DownloadService : Service() {
         }
 
         fun notifyFailed(context: Context, downloadId: Long, fileName: String?, reason: String?) {
-            terminalNotifications.add(downloadId)
+            if (terminalNotifications.size > 512) terminalNotifications.clear(); terminalNotifications.add(downloadId)
             lastProgressUpdateAt.remove(downloadId)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             runCatching { manager.cancel(progressId(downloadId)) }

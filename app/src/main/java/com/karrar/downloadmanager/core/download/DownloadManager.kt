@@ -105,6 +105,7 @@ class DownloadManager(
                     runCatching { DownloadService.start(context) }
                     DownloadService.updateSummary(context, count)
                 } else {
+                    DownloadService.cancelSummary(context)
                     DownloadService.stop(context)
                 }
             }
