@@ -49,12 +49,13 @@ fun ExpressiveMenuItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    leadingContent: (@Composable () -> Unit)? = null,
 ) {
     val errorColor = MaterialTheme.colorScheme.error
     val normalContent = MaterialTheme.colorScheme.onSurfaceVariant
     DropdownMenuItem(
         text = { Text(text = text, maxLines = 1, style = MaterialTheme.typography.bodyLarge.trimmed()) },
-        leadingIcon = icon?.let { { Icon(it, contentDescription = null) } },
+        leadingIcon = leadingContent ?: icon?.let { { Icon(it, contentDescription = null) } },
         onClick = onClick,
         modifier = modifier
             .padding(horizontal = 6.dp, vertical = 1.dp)

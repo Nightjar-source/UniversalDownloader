@@ -10,12 +10,14 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -53,9 +55,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -72,9 +77,9 @@ import com.karrar.downloadmanager.core.designsystem.ExpressiveMenu
 import com.karrar.downloadmanager.core.designsystem.ExpressiveMenuItem
 import com.karrar.downloadmanager.core.designsystem.FetchingPill
 import com.karrar.downloadmanager.core.designsystem.LiquidMotion
+import com.karrar.downloadmanager.core.designsystem.MaterialGlassDefaults
 import com.karrar.downloadmanager.core.designsystem.materialGlassSheen
 import androidx.compose.foundation.border
-import androidx.compose.foundation.background
 import com.karrar.downloadmanager.core.designsystem.errorLabel
 import com.karrar.downloadmanager.core.designsystem.statusBarsTop
 import com.karrar.downloadmanager.core.network.RequestIdentities
@@ -142,6 +147,13 @@ fun BrowserScreen(
     // The page reports its own title; SPA sites rename it per video without a
     // page load (YouTube Shorts), and the chrome follows instantly.
     var pageTitle by remember { mutableStateOf<String?>(null) }
+    var pageFavicon by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var chromeHidden by remember { mutableStateOf(false) }
+    val chromeCollapse by animateFloatAsState(
+        targetValue = if (chromeHidden) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
+        label = "browserChromeCollapse",
+    )
 
     // "Media found" is a real toast: it appears for two seconds and disappears.
     // It sits under the title bar, so it can never cover the download button.
@@ -168,18 +180,6 @@ fun BrowserScreen(
     val activity = LocalActivity.current
     // Icon contrast defaults to the app surface, then follows the site.
     val appLightIcons = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val insetsController = remember(activity) {
-        activity?.let { WindowCompat.getInsetsController(it.window, it.window.decorView) }
-    }
-    LaunchedEffect(insetsController, siteChrome?.lightStatusIcons, appLightIcons) {
-        insetsController?.isAppearanceLightStatusBars =
-            siteChrome?.lightStatusIcons ?: appLightIcons
-    }
-    DisposableEffect(insetsController, appLightIcons) {
-        // Leaving the browser returns the bars to the app theme, so a dark site
-        // never leaves white icons on a light screen.
-        onDispose { insetsController?.isAppearanceLightStatusBars = appLightIcons }
-    }
     // One connected surface colour: the site's own colour when it declares
     // one, a page-informed neutral when it only declares light/dark, and the
     // app surface until the page reports anything.
@@ -193,10 +193,26 @@ fun BrowserScreen(
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
         label = "browserChromeBacking",
     )
-    val chromeOn = when (siteChrome?.lightStatusIcons) {
-        true -> Color(0xFF1B1B1B)
-        false -> Color.White
-        null -> MaterialTheme.colorScheme.onSurface
+    // Derive icon/text ink directly from the actual live backing luminance so
+    // dark/black sites in light mode ALWAYS get crisp white icons (back arrow,
+    // title, three-dots menu, progress bar) even mid-animation.
+    val isLightChrome = chromeBacking.luminance() > 0.179f
+    val chromeOn = if (isLightChrome) Color(0xFF1B1B1B) else Color.White
+
+    val insetsController = remember(activity) {
+        activity?.let { WindowCompat.getInsetsController(it.window, it.window.decorView) }
+    }
+    LaunchedEffect(insetsController, isLightChrome, appLightIcons) {
+        insetsController?.isAppearanceLightStatusBars = isLightChrome
+        insetsController?.isAppearanceLightNavigationBars = appLightIcons
+    }
+    DisposableEffect(insetsController, appLightIcons) {
+        // Leaving the browser returns the bars to the app theme, so a dark site
+        // never leaves white icons on a light screen.
+        onDispose {
+            insetsController?.isAppearanceLightStatusBars = appLightIcons
+            insetsController?.isAppearanceLightNavigationBars = appLightIcons
+        }
     }
 
     // All browser feedback uses the app's own top bar: it floats above the page
@@ -235,7 +251,11 @@ fun BrowserScreen(
             sniff.pageTitle = null
             pageTitle = null
         }
+        val oldHost = runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull()
+        val newHost = runCatching { android.net.Uri.parse(target).host }.getOrNull()
+        if (oldHost != newHost) pageFavicon = null
         siteChrome = null
+        chromeHidden = false
         webViewHolder[0]?.evaluateJavascript(SITE_CHROME_SCRIPT, null)
         viewModel.onSpaUrlChanged(target)
     }
@@ -248,7 +268,7 @@ fun BrowserScreen(
                 // The page is a layer: it slides under the connected chrome
                 // with the same spring the chrome hides with, so no padding
                 // band and no background gap can appear mid-animation.
-                .graphicsLayer { translationY = pageShift }
+                .graphicsLayer { translationY = pageShift - (toolbarPx * chromeCollapse) }
                 .imePadding(),
             factory = { ctx ->
                 WebView(ctx).apply {
@@ -323,7 +343,12 @@ fun BrowserScreen(
                             // A new page starts on the app's M3 Expressive bars
                             // again; only that page's own colour may tint it.
                             siteChrome = null
+                            chromeHidden = false
+                            if (favicon != null) pageFavicon = favicon
                             if (url != null && url.startsWith("http")) {
+                                val oldHost = runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull()
+                                val newHost = runCatching { android.net.Uri.parse(url).host }.getOrNull()
+                                if (oldHost != newHost && favicon == null) pageFavicon = null
                                 currentUrl = url
                                 sniff.pageUrl = url
                                 sniff.pageTitle = null
@@ -418,6 +443,20 @@ fun BrowserScreen(
                             pageTitle = sniff.pageTitle
                             if (pageTitle != null) viewModel.recordTitle(currentUrl, pageTitle)
                         }
+
+                        override fun onReceivedIcon(view: WebView?, icon: android.graphics.Bitmap?) {
+                            if (icon != null) pageFavicon = icon
+                        }
+                    }
+                    setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+                        val dy = scrollY - oldScrollY
+                        if (scrollY <= 8) {
+                            chromeHidden = false
+                        } else if (dy > 14 && scrollY > toolbarPx) {
+                            chromeHidden = true
+                        } else if (dy < -10) {
+                            chromeHidden = false
+                        }
                     }
                     // The bridge only receives three short strings (theme/top/scheme),
                     // so a hostile page has no path to app data through it.
@@ -453,27 +492,41 @@ fun BrowserScreen(
         // Loading rides flush on the connected chrome's bottom edge.
         val loading = refreshing || pageProgress in 1..99
 
-        // Fixed status-strip backing in the same colour as the toolbar: the
-        // strip stays continuous while the toolbar slides away beneath it.
+        // Frosted/blurred status-bar scrim: when scrolling down and the toolbar
+        // slides away, content passes smoothly underneath a translucent gradient
+        // strip instead of colliding with raw status icons.
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(statusBarInset)
+                .height(statusBarInset + 22.dp)
                 .zIndex(3f)
-                .background(chromeBacking),
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to chromeBacking.copy(alpha = if (chromeHidden) 0.90f else 1f),
+                            0.65f to chromeBacking.copy(alpha = if (chromeHidden) 0.62f else 1f),
+                            1f to if (chromeHidden) Color.Transparent else chromeBacking,
+                        ),
+                    ),
+                ),
         )
 
-        // Connected chrome, X-style: status strip, address toolbar and the
-        // wavy progress are one continuous block in the page's own colour —
-        // no floating rounded band, no detached edges. It slides away on
-        // scroll-down and returns instantly on any upward scroll.
+        // Adaptive toolbar with soft rounded bottom corners. Stays pinned above
+        // the page at scrollY == 0 so the site's own header is never hidden,
+        // slides away smoothly on downward scroll, and returns on any upward scroll.
+        val toolbarShape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .zIndex(4f)
-                .background(chromeBacking),
+                .graphicsLayer {
+                    translationY = -toolbarPx * chromeCollapse
+                    alpha = 1f - (chromeCollapse * 0.2f)
+                }
+                .clip(toolbarShape)
+                .background(chromeBacking, toolbarShape),
         ) {
             Spacer(Modifier.height(statusBarInset).fillMaxWidth())
             Row(
@@ -534,6 +587,8 @@ fun BrowserScreen(
                     currentUrl = currentUrl,
                     title = pageTitle
                         ?: runCatching { android.net.Uri.parse(currentUrl).host }.getOrNull().orEmpty(),
+                    iconTint = chromeOn,
+                    favicon = pageFavicon,
                     onReload = {
                         refreshing = true
                         webViewHolder[0]?.reload()
@@ -604,7 +659,7 @@ fun BrowserScreen(
                 }
             }
             val fabShape = androidx.compose.foundation.shape.RoundedCornerShape(50)
-            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val isDark = MaterialGlassDefaults.isDarkTheme()
             val accent = MaterialTheme.colorScheme.primary
             ExtendedFloatingActionButton(
                 onClick = {
@@ -700,6 +755,8 @@ fun BrowserScreen(
 private fun BrowserActionsMenu(
     currentUrl: String,
     title: String,
+    iconTint: Color,
+    favicon: android.graphics.Bitmap?,
     onReload: () -> Unit,
     onOpenHistory: () -> Unit,
     onNotice: (String) -> Unit,
@@ -709,13 +766,20 @@ private fun BrowserActionsMenu(
     val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     val hasSource = currentUrl.isNotBlank() && currentUrl.startsWith("http")
+    val domain = remember(currentUrl) {
+        runCatching { android.net.Uri.parse(currentUrl).host?.removePrefix("www.") }.getOrNull()
+    }
 
     androidx.compose.foundation.layout.Box {
         com.karrar.downloadmanager.core.designsystem.TooltipIconButton(
             tooltip = stringResource(R.string.download_actions),
             onClick = { expanded = true },
         ) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.download_actions))
+            Icon(
+                Icons.Rounded.MoreHoriz,
+                contentDescription = stringResource(R.string.download_actions),
+                tint = iconTint,
+            )
         }
         ExpressiveMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ExpressiveMenuItem(
@@ -749,23 +813,47 @@ private fun BrowserActionsMenu(
                 },
             )
             ExpressiveMenuItem(
-                text = stringResource(R.string.open_source_link),
-                icon = Icons.AutoMirrored.Filled.OpenInNew,
-                enabled = hasSource,
-                onClick = {
-                    expanded = false
-                    if (hasSource) {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(currentUrl)))
-                        }.onFailure {
-                            onNotice(noSourceLinkText)
-                        }
-                    }
-                },
-            )
-            ExpressiveMenuItem(
                 text = stringResource(R.string.browser_open_in_app),
                 icon = Icons.AutoMirrored.Filled.OpenInNew,
+                leadingContent = when {
+                    favicon != null -> {
+                        {
+                            Image(
+                                bitmap = favicon.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                            )
+                        }
+                    }
+                    !domain.isNullOrBlank() -> {
+                        {
+                            coil.compose.SubcomposeAsyncImage(
+                                model = "https://www.google.com/s2/favicons?sz=128&domain=$domain",
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                                error = {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.OpenInNew,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                                loading = {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.OpenInNew,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    else -> null
+                },
                 enabled = hasSource,
                 onClick = {
                     expanded = false

@@ -37,7 +37,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -525,7 +525,7 @@ private fun DownloadActionsMenu(
             onClick = { expanded = true },
         ) {
             Icon(
-                Icons.Filled.MoreVert,
+                Icons.Rounded.MoreHoriz,
                 contentDescription = stringResource(R.string.download_actions),
             )
         }

@@ -49,6 +49,7 @@ import com.karrar.downloadmanager.core.model.AppError
 import com.karrar.downloadmanager.core.model.MediaFormat
 import com.karrar.downloadmanager.core.model.MediaInfo
 import com.karrar.downloadmanager.core.model.Outcome
+import com.karrar.downloadmanager.core.model.mayRequireLogin
 import com.karrar.downloadmanager.feature.home.FormatPickerSheet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -112,6 +113,15 @@ class ShareOverlayActivity : ComponentActivity() {
                         phase = phase,
                         failure = failure,
                         icon = painterResource(R.drawable.ic_app_foreground_transparent),
+                        onSignIn = {
+                            container.mainViewModel.openBrowser(url)
+                            startActivity(
+                                Intent(this@ShareOverlayActivity, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                }
+                            )
+                            finish()
+                        },
                         onClose = { finish() },
                     )
                 }
@@ -292,6 +302,7 @@ private fun ShareOverlayCard(
     phase: SharePhase,
     failure: AppError?,
     icon: Painter,
+    onSignIn: () -> Unit,
     onClose: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -369,17 +380,37 @@ private fun ShareOverlayCard(
                             }
                         }
                         if (phase == SharePhase.FAILED || phase == SharePhase.NO_LINK) {
-                            Spacer(Modifier.height(4.dp))
-                            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), 
-                                onClick = onClose,
-                                modifier = Modifier.align(Alignment.End),
+                            Spacer(Modifier.height(8.dp))
+                            val needsLogin = phase == SharePhase.FAILED &&
+                                failure?.mayRequireLogin() == true
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
+                                if (needsLogin) {
+                                    androidx.compose.material3.Button(
+                                        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                                        onClick = onSignIn,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.share_overlay_sign_in),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                                    onClick = onClose,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(stringResource(R.string.close), maxLines = 1, softWrap = false)
+                                }
                             }
                         }
                     }

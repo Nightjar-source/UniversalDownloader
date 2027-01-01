@@ -30,7 +30,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -292,7 +292,7 @@ private fun HistoryCard(
                             onClick = { menuOpen = true },
                             modifier = Modifier.size(36.dp),
                         ) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.download_actions), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.download_actions), modifier = Modifier.size(18.dp))
                         }
                         ExpressiveMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             ExpressiveMenuItem(text = stringResource(R.string.copy_link), icon = Icons.Filled.ContentCopy, onClick = { menuOpen = false; onCopy() })

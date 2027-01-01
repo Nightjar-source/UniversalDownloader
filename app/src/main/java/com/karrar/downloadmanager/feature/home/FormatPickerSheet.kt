@@ -226,11 +226,11 @@ fun FormatPickerSheet(
                 )
                 if (info.isPlaylist && onDownloadPlaylist != null) {
                     Spacer(Modifier.height(8.dp))
-                    val playlistShape = MaterialTheme.shapes.large
+                    val playlistShape = CircleShape
                     Button(
                         onClick = onDownloadPlaylist,
                         modifier = Modifier.fillMaxWidth().luminousAura(playlistShape),
-                        shape = playlistShape,
+                        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Filled.Download, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
@@ -239,11 +239,12 @@ fun FormatPickerSheet(
                 }
                 if (allFormats.size > 1) {
                     Spacer(Modifier.height(8.dp))
-                    val allShape = MaterialTheme.shapes.large
+                    val allShape = CircleShape
                     OutlinedButton(
                         onClick = { onDownloadAll(allFormats) },
                         modifier = Modifier.fillMaxWidth().luminousAura(allShape),
-                        shape = allShape,
+                        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                        border = null,
                     ) {
                         Icon(Icons.Filled.Download, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
@@ -252,11 +253,11 @@ fun FormatPickerSheet(
                 }
                 if (onOpenBrowser != null) {
                     Spacer(Modifier.height(8.dp))
-                    val browserShape = MaterialTheme.shapes.large
                     OutlinedButton(
                         onClick = onOpenBrowser,
-                        modifier = Modifier.fillMaxWidth().luminousAura(browserShape),
-                        shape = browserShape,
+                        modifier = Modifier.fillMaxWidth().luminousAura(CircleShape),
+                        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                        border = null,
                     ) {
                         Icon(Icons.Filled.OpenInBrowser, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
@@ -769,11 +770,10 @@ private fun FormatRow(
                         }
                     }
                 }
-                val rowShape = MaterialTheme.shapes.large
                 Button(
                     onClick = onDownload,
-                    shape = rowShape,
-                    modifier = if (isBest) Modifier.luminousAura(rowShape) else Modifier,
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    modifier = if (isBest) Modifier.luminousAura(CircleShape) else Modifier,
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))

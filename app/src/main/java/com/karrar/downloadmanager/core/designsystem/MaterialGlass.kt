@@ -1,8 +1,8 @@
 package com.karrar.downloadmanager.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -26,14 +26,17 @@ import androidx.compose.ui.unit.dp
  */
 object MaterialGlassDefaults {
     @Composable
+    fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    @Composable
     fun glassBorder(
         accent: Color = MaterialTheme.colorScheme.primary,
-        dark: Boolean = isSystemInDarkTheme(),
+        dark: Boolean = isDarkTheme(),
         width: Dp = 1.dp,
     ): BorderStroke {
-        val topHighlight = Color.White.copy(alpha = if (dark) 0.34f else 0.72f)
-        val midRim = accent.copy(alpha = if (dark) 0.22f else 0.20f)
-        val bottomEdge = Color.Black.copy(alpha = if (dark) 0.32f else 0.12f)
+        val topHighlight = Color.White.copy(alpha = if (dark) 0.30f else 0.48f)
+        val midRim = accent.copy(alpha = if (dark) 0.20f else 0.16f)
+        val bottomEdge = Color.Black.copy(alpha = if (dark) 0.30f else 0.10f)
         return BorderStroke(
             width = width,
             brush = Brush.verticalGradient(
@@ -45,12 +48,12 @@ object MaterialGlassDefaults {
     @Composable
     fun noticeBorder(
         accent: Color,
-        dark: Boolean = isSystemInDarkTheme(),
+        dark: Boolean = isDarkTheme(),
         width: Dp = 1.2.dp,
     ): BorderStroke {
-        val topHighlight = Color.White.copy(alpha = if (dark) 0.42f else 0.78f)
-        val midAccent = accent.copy(alpha = if (dark) 0.42f else 0.36f)
-        val bottomEdge = accent.copy(alpha = if (dark) 0.14f else 0.12f)
+        val topHighlight = Color.White.copy(alpha = if (dark) 0.38f else 0.56f)
+        val midAccent = accent.copy(alpha = if (dark) 0.40f else 0.32f)
+        val bottomEdge = accent.copy(alpha = if (dark) 0.14f else 0.10f)
         return BorderStroke(
             width = width,
             brush = Brush.verticalGradient(
@@ -59,11 +62,16 @@ object MaterialGlassDefaults {
         )
     }
 
+    /**
+     * Light mode uses an opaque container so elevation shadows underneath
+     * morphing pills and circular buttons never bleed through the center as a
+     * pale blotch.
+     */
     @Composable
     fun containerColor(
         base: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dark: Boolean = isSystemInDarkTheme(),
-    ): Color = base.copy(alpha = if (dark) 0.90f else 0.94f)
+        dark: Boolean = isDarkTheme(),
+    ): Color = base.copy(alpha = if (dark) 0.94f else 1f)
 }
 
 /**
@@ -87,8 +95,8 @@ fun Modifier.materialGlassSheen(
     }
     val topGlaze = Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (dark) 0.16f else 0.42f),
-            Color.White.copy(alpha = if (dark) 0.03f else 0.08f),
+            Color.White.copy(alpha = if (dark) 0.16f else 0.22f),
+            Color.White.copy(alpha = if (dark) 0.03f else 0.04f),
             Color.Transparent,
         ),
         startY = 0f,
@@ -104,7 +112,7 @@ fun Modifier.materialGlassSheen(
     )
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (dark) 0.36f else 0.72f),
+            Color.White.copy(alpha = if (dark) 0.34f else 0.46f),
             accent.copy(alpha = if (dark) 0.18f else 0.22f),
             Color.Black.copy(alpha = if (dark) 0.22f else 0.08f),
         ),

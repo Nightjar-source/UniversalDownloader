@@ -1,11 +1,13 @@
 package com.karrar.downloadmanager.core.designsystem
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -38,16 +41,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.karrar.downloadmanager.R
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The one "we are fetching the formats" surface, shared by the Home screen, the
  * in-app browser and the share overlay.
  *
- * It is a centred floating card, never a bottom sheet: the app shell paints the
- * bottom navigation bar above the screens, so a bottom-pinned surface would sit
- * underneath it. Centring keeps the card clear of both navigation bars on every
- * window size. Inside, the app mark orbits inside a luminous gradient ring and
- * fills its circle completely, so no transparent corner is ever visible.
+ * Inside, the app mark sits inside a true Material 3 Expressive morphing
+ * scalloped/cookie shape that breathes and rotates continuously.
  */
 @Composable
 fun FetchingSheet(
@@ -70,12 +73,13 @@ fun FetchingSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             AppMarkOrbit(
                 icon = icon ?: painterResource(R.drawable.ic_app_foreground_transparent),
+                size = 76.dp,
             )
             Spacer(Modifier.height(12.dp))
             Text(
@@ -100,9 +104,7 @@ fun FetchingSheet(
 
 /**
  * Compact in-app replacement for [FetchingSheet]: a small capsule with a spinner
- * and one line of text. Used inside the app while formats are being fetched so
- * no full-screen card ever blocks the screen; the big card is reserved for the
- * external share flow, which has no app UI underneath it.
+ * and one line of text.
  */
 @Composable
 fun FetchingPill(
@@ -136,34 +138,50 @@ fun FetchingPill(
     }
 }
 
-/** The app mark inside a rotating luminous ring, filling its circle edge to edge. */
+/**
+ * Material 3 Expressive morphing scalloped/cookie badge orbiting around the
+ * app mark, breathing smoothly between 7-lobe cookie and soft squircle forms.
+ */
 @Composable
 fun AppMarkOrbit(
     icon: Painter,
     modifier: Modifier = Modifier,
-    size: Dp = 64.dp,
+    size: Dp = 76.dp,
 ) {
-    val transition = rememberInfiniteTransition(label = "fetching-mark")
+    val transition = rememberInfiniteTransition(label = "m3e-fetching-mark")
     val rotation by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "rotation",
     )
-    val pulse by transition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.05f,
+    val morph by transition.animateFloat(
+        initialValue = 0.045f,
+        targetValue = 0.135f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "morph",
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "pulse",
     )
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val secondary = MaterialTheme.colorScheme.secondary
 
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
             .graphicsLayer {
@@ -171,28 +189,35 @@ fun AppMarkOrbit(
                 scaleY = pulse
             },
     ) {
-        Box(
+        Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationZ = rotation }
-                .background(
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.tertiary,
-                            MaterialTheme.colorScheme.secondary,
-                            MaterialTheme.colorScheme.primary,
-                        ),
-                    ),
-                    shape = CircleShape,
+                .graphicsLayer { rotationZ = rotation },
+        ) {
+            val cx = this.size.width / 2f
+            val cy = this.size.height / 2f
+            val baseRadius = (this.size.minDimension / 2f) * 0.87f
+            val lobes = 8
+            val steps = 96
+            val path = Path()
+            for (i in 0..steps) {
+                val angle = (i.toFloat() / steps) * (2.0 * PI)
+                val r = baseRadius * (1f + morph * cos(lobes * angle).toFloat())
+                val x = cx + r * cos(angle).toFloat()
+                val y = cy + r * sin(angle).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            drawPath(
+                path = path,
+                brush = Brush.sweepGradient(
+                    colors = listOf(primary, tertiary, secondary, primary),
                 ),
-        )
-        // The disc behind the mark is painted, never empty: a transparent PNG
-        // centre still reads as a full, coloured logo instead of a hole.
+            )
+        }
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(3.dp)
+                .size(size * 0.68f)
                 .background(
                     brush = Brush.radialGradient(
                         listOf(
@@ -208,7 +233,7 @@ fun AppMarkOrbit(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .fillMaxSize()
+                .size(size * 0.64f)
                 .clip(CircleShape),
         )
     }

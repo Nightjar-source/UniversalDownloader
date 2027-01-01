@@ -11,7 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -60,7 +60,7 @@ fun SourceActionsMenu(
             onClick = { expanded = true },
         ) {
             Icon(
-                Icons.Filled.MoreVert,
+                Icons.Rounded.MoreHoriz,
                 contentDescription = stringResource(R.string.download_actions),
             )
         }

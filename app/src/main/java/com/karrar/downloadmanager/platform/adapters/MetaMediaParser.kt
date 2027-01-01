@@ -14,6 +14,8 @@ data class MetaPost(
     val title: String?,
     val thumbnailUrl: String?,
     val items: List<MetaMediaItem>,
+    /** True when items came from last-resort URL scanning rather than structured post JSON. */
+    val fromFallbackScan: Boolean = false,
 ) {
     val isEmpty: Boolean get() = items.isEmpty()
 }
@@ -119,6 +121,10 @@ object MetaMediaParser {
                 decoded.indexOf("\"original_width\""),
                 decoded.indexOf("\"original_height\""),
             ).filter { it >= 0 }.minOrNull()
+                ?: listOf(
+                    decoded.indexOf("\"video_versions\":["),
+                    decoded.indexOf("\"image_versions2\":{"),
+                ).filter { it >= 0 }.minOrNull()
             val start = anchor ?: 0
             // The main post's media object comes first in the document. The
             // window stops before the next post's media payload so a related
@@ -169,15 +175,34 @@ object MetaMediaParser {
             scanFacebookVideoFields(decoded, found)
         }
 
-        // 4) Last resort: filtered URL scan of the page.
-        if (found.isEmpty()) {
+        val cleanTitle = title
+            ?.let { rawTitle ->
+                if (rawTitle.contains("\\u") || rawTitle.contains("\\n") || rawTitle.contains("\\r")) {
+                    decodeJsJsonString(rawTitle).replace(Regex("[\\r\\n]+"), " ")
+                } else rawTitle
+            }
+            ?.let(::decodeEntities)
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() && it != "Instagram" && it != "Facebook" }
+
+        val isLoginGatedStory = cleanTitle != null &&
+            cleanTitle.contains("watch this story", ignoreCase = true) &&
+            cleanTitle.contains("before it disappears", ignoreCase = true)
+
+        // 4) Last resort: filtered URL scan of the page (NEVER for login-gated story placeholders,
+        //    whose only og:image is the author's profile picture).
+        var usedFallbackScan = false
+        if (found.isEmpty() && !isLoginGatedStory) {
+            usedFallbackScan = true
             scanUrls(decoded, found)
         }
 
         return MetaPost(
-            title = title?.trim()?.takeIf { it.isNotBlank() && it != "Instagram" && it != "Facebook" },
-            thumbnailUrl = ogImage ?: found.values.firstOrNull()?.thumbnailUrl ?: found.keys.firstOrNull(),
+            title = cleanTitle,
+            thumbnailUrl = if (isLoginGatedStory) null else (ogImage ?: found.values.firstOrNull()?.thumbnailUrl ?: found.keys.firstOrNull()),
             items = found.values.toList(),
+            fromFallbackScan = usedFallbackScan,
         )
     }
 

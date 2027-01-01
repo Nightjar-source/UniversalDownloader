@@ -68,41 +68,99 @@ abstract class MetaHtmlAdapter(
             // The identity that fetched the page is persisted on every format,
             // so the download request matches the one that verified each URL
             // instead of falling back to a mismatched agent (416/403 cause).
-            val ua = if (!cookie.isNullOrBlank()) BROWSER_USER_AGENT else CRAWLER_USER_AGENT
-            val identityHeaders = mapOf(
-                "User-Agent" to ua,
-                "Referer" to "https://${url.host}/",
-            )
+            val firstSeg = url.pathSegments.firstOrNull()?.lowercase()
+            val isStory = url.host.lowercase().contains("instagram") &&
+                (firstSeg == "stories" || firstSeg == "s")
+            val referer = "https://${url.host}/"
 
             try {
-                val primary = fetchAndParse(
-                    client = client,
-                    pageUrl = pageUrl,
-                    referer = "https://${url.host}/",
-                    ua = ua,
-                    cookie = cookie,
-                    identityHeaders = identityHeaders,
-                )
-                if (primary is Outcome.Success) return@withContext primary
-
-                // Fallback: Instagram/Threads embeds often expose the full GraphQL
-                // media payload even when the normal page is login/JS-gated.
-                val fallbackUrls = embedFallbackUrls(url, pageUrl)
-                for (fallback in fallbackUrls) {
-                    val fallbackUa = CRAWLER_USER_AGENT
-                    val fallbackHeaders = mapOf(
-                        "User-Agent" to fallbackUa,
-                        "Referer" to "https://${url.host}/",
+                val primary: Outcome<MediaInfo>
+                if (isStory && !cookie.isNullOrBlank()) {
+                    // Active stories require a logged-in session; try authenticated first.
+                    val authHeaders = mapOf("User-Agent" to BROWSER_USER_AGENT, "Referer" to referer)
+                    primary = fetchAndParse(
+                        client = client,
+                        pageUrl = pageUrl,
+                        referer = referer,
+                        ua = BROWSER_USER_AGENT,
+                        cookie = cookie,
+                        identityHeaders = authHeaders,
                     )
+                    if (primary is Outcome.Success && primary.value.formats.any { it.hasVideo }) {
+                        return@withContext primary
+                    }
+                } else {
+                    // Public posts/reels/carousels: if the page contains structured video/media
+                    // return immediately; if it only yielded scraped JPG thumbnails (fromFallbackScan)
+                    // keep going so embed/captioned can return the real MP4 video instead of 10+ thumbnails!
+                    val crawlerHeaders = mapOf("User-Agent" to CRAWLER_USER_AGENT, "Referer" to referer)
+                    primary = fetchAndParse(
+                        client = client,
+                        pageUrl = pageUrl,
+                        referer = referer,
+                        ua = CRAWLER_USER_AGENT,
+                        cookie = null,
+                        identityHeaders = crawlerHeaders,
+                    )
+                    val primaryHasVideo = primary is Outcome.Success && primary.value.formats.any { it.hasVideo }
+                    val primaryStructured = primary is Outcome.Success && !primary.value.limitation.orEmpty().contains("FALLBACK_SCAN")
+                    if (primaryHasVideo || (primaryStructured && !isStory)) return@withContext primary
+                }
+
+                // Fallback 1: Instagram/Threads/Facebook embeds expose contextJSON (shortcode_media)
+                // with the real MP4 video URL even when the normal page only exposes JPG thumbnails.
+                val fallbackUrls = embedFallbackUrls(url, pageUrl)
+                var bestFallback: Outcome.Success<MediaInfo>? = null
+                for (fallback in fallbackUrls) {
+                    val fallbackHeaders = mapOf("User-Agent" to CRAWLER_USER_AGENT, "Referer" to referer)
                     val result = fetchAndParse(
                         client = client,
                         pageUrl = fallback,
-                        referer = "https://${url.host}/",
-                        ua = fallbackUa,
+                        referer = referer,
+                        ua = CRAWLER_USER_AGENT,
                         cookie = null,
                         identityHeaders = fallbackHeaders,
                     )
-                    if (result is Outcome.Success) return@withContext result
+                    if (result is Outcome.Success) {
+                        if (result.value.formats.any { it.hasVideo }) return@withContext result
+                        if (bestFallback == null) bestFallback = result
+                    }
+                }
+                if (bestFallback != null) return@withContext bestFallback
+                if (primary is Outcome.Success) return@withContext primary
+
+                // Fallback 1b: For shared story/highlight links carrying query parameters
+                // (e.g. story_media_id / igsh), try the exact raw shared URL once.
+                val rawSharedUrl = url.newBuilder().fragment(null).build().toString()
+                if (isStory && rawSharedUrl != pageUrl) {
+                    val rawHeaders = mapOf(
+                        "User-Agent" to if (!cookie.isNullOrBlank()) BROWSER_USER_AGENT else CRAWLER_USER_AGENT,
+                        "Referer" to referer,
+                    )
+                    val rawResult = fetchAndParse(
+                        client = client,
+                        pageUrl = rawSharedUrl,
+                        referer = referer,
+                        ua = rawHeaders.getValue("User-Agent"),
+                        cookie = cookie,
+                        identityHeaders = rawHeaders,
+                    )
+                    if (rawResult is Outcome.Success) return@withContext rawResult
+                }
+
+                // Fallback 2: If the user is signed in via the in-app browser, retry the
+                // canonical page with their live session cookie (never persisted).
+                if (!isStory && !cookie.isNullOrBlank()) {
+                    val authHeaders = mapOf("User-Agent" to BROWSER_USER_AGENT, "Referer" to referer)
+                    val authResult = fetchAndParse(
+                        client = client,
+                        pageUrl = pageUrl,
+                        referer = referer,
+                        ua = BROWSER_USER_AGENT,
+                        cookie = cookie,
+                        identityHeaders = authHeaders,
+                    )
+                    if (authResult is Outcome.Success) return@withContext authResult
                 }
 
                 primary
@@ -119,13 +177,22 @@ abstract class MetaHtmlAdapter(
         val segments = original.pathSegments.filter { it.isNotBlank() }
         val kind = segments.firstOrNull()?.lowercase().orEmpty()
         return when {
-            original.host.lowercase().contains("instagram") && kind in setOf("p", "reel", "reels", "tv") && segments.size >= 2 -> {
-                val shortcode = segments[1]
-                val normalizedKind = if (kind == "reels") "reel" else kind
-                listOf(
-                    "https://www.instagram.com/$normalizedKind/$shortcode/embed/captioned/",
-                    "https://www.instagram.com/$normalizedKind/$shortcode/embed/",
-                )
+            original.host.lowercase().contains("instagram") -> {
+                val secondKind = segments.getOrNull(1)?.lowercase().orEmpty()
+                val postKinds = setOf("p", "reel", "reels", "tv")
+                val pair = when {
+                    kind in postKinds && segments.size >= 2 -> kind to segments[1]
+                    kind !in setOf("stories", "explore", "share", "accounts", "direct") &&
+                        secondKind in postKinds && segments.size >= 3 -> secondKind to segments[2]
+                    else -> null
+                }
+                if (pair != null && !(pair.first == "reels" && pair.second.equals("audio", ignoreCase = true))) {
+                    val normalizedKind = if (pair.first == "reels") "reel" else pair.first
+                    listOf(
+                        "https://www.instagram.com/$normalizedKind/${pair.second}/embed/captioned/",
+                        "https://www.instagram.com/$normalizedKind/${pair.second}/embed/",
+                    )
+                } else emptyList()
             }
             original.host.lowercase().contains("threads") -> {
                 val code = segments.getOrNull(2)?.takeIf { segments.getOrNull(1) == "post" }
@@ -181,11 +248,16 @@ abstract class MetaHtmlAdapter(
             val body = response.body
                 ?: return@withContext Outcome.Failure(AppError.Engine("empty $displayName page"))
             val html = body.string().take(MAX_HTML_CHARS)
+            if (isBlockedErrorPage(html)) {
+                return@withContext Outcome.Failure(
+                    AppError.Engine("$displayName returned a bot-check or login challenge page")
+                )
+            }
             val post = MetaMediaParser.parse(html)
             if (post.isEmpty) {
                 return@withContext Outcome.Failure(
                     AppError.Engine(
-                        "this $displayName post exposes no public media file " +
+                        "this $displayName post requires login or exposes no public media file " +
                             "(private, login-gated or expired)"
                     )
                 )
@@ -238,7 +310,7 @@ abstract class MetaHtmlAdapter(
                     thumbnailUrl = post.thumbnailUrl,
                     formats = withRealSizes(client, formats),
                     status = SupportStatus.EXPERIMENTAL,
-                    limitation = limitation,
+                    limitation = if (post.fromFallbackScan) "$limitation [FALLBACK_SCAN]" else limitation,
                     extractor = platformId,
                 )
             )
@@ -279,7 +351,7 @@ abstract class MetaHtmlAdapter(
         url: String,
         headers: Map<String, String>,
     ): SizeProbe =
-        withTimeoutOrNull(SIZE_PROBE_TIMEOUT_MS + 500L) {
+        withTimeoutOrNull(SIZE_PROBE_TIMEOUT_MS + 150L) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     // A range request reports the total size in Content-Range
@@ -328,6 +400,32 @@ abstract class MetaHtmlAdapter(
         else -> "image/jpeg"
     }
 
+    private fun isBlockedErrorPage(rawHtml: String): Boolean {
+        val head = rawHtml.take(600).lowercase()
+        if (head.contains("warning: target url returned error") || head.contains("title: just a moment...")) {
+            return true
+        }
+        val title = Regex("<title[^>]*>([\\s\\S]*?)</title>", RegexOption.IGNORE_CASE)
+            .find(rawHtml)?.groupValues?.getOrNull(1)?.lowercase().orEmpty()
+        val phrases = listOf(
+            "attention required! | cloudflare",
+            "verify you are human",
+            "performing security verification",
+            "checking your browser before accessing",
+            "just a moment...",
+            "ddos protection by cloudflare",
+            "you have been blocked",
+        )
+        if (phrases.any { title.contains(it) }) return true
+        val visible = rawHtml
+            .replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("<style[\\s\\S]*?</style>", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("<[^>]+>"), " ")
+            .trim()
+            .lowercase()
+        return visible.length < 600 && phrases.any { visible.contains(it) }
+    }
+
     companion object {
         /**
          * Meta serves its link-preview payload (the one with the full media
@@ -340,7 +438,7 @@ abstract class MetaHtmlAdapter(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
         private const val MAX_HTML_CHARS = 3 * 1024 * 1024
-        private const val MAX_SIZE_PROBES = 12
-        private const val SIZE_PROBE_TIMEOUT_MS = 1_500L
+        private const val MAX_SIZE_PROBES = 4
+        private const val SIZE_PROBE_TIMEOUT_MS = 650L
     }
 }

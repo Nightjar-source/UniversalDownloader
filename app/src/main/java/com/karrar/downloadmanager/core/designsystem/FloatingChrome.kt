@@ -167,13 +167,14 @@ fun FloatingTopBar(
                 }
             }
         } else {
-            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val isDark = MaterialGlassDefaults.isDarkTheme()
             val surfaceTint = MaterialGlassDefaults.containerColor(
                 base = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
                 dark = isDark,
             )
             val contentTint = onContainerColor ?: MaterialTheme.colorScheme.onSurface
             val glassBorder = MaterialGlassDefaults.glassBorder(dark = isDark, width = 1.dp)
+            val barShadow = if (scrolled) 3.dp else 1.5.dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -191,8 +192,8 @@ fun FloatingTopBar(
                             shape = androidx.compose.foundation.shape.CircleShape,
                             color = surfaceTint,
                             contentColor = contentTint,
-                            tonalElevation = 4.dp,
-                            shadowElevation = shadowElevation + 2.dp,
+                            tonalElevation = 0.dp,
+                            shadowElevation = barShadow,
                             border = glassBorder,
                         ) {
                             androidx.compose.foundation.layout.Box(
@@ -214,8 +215,8 @@ fun FloatingTopBar(
                     shape = RoundedCornerShape(cornerRadius),
                     color = surfaceTint,
                     contentColor = contentTint,
-                    tonalElevation = 4.dp,
-                    shadowElevation = shadowElevation + 2.dp,
+                    tonalElevation = 0.dp,
+                    shadowElevation = barShadow,
                     border = glassBorder,
                 ) {
                     Column(
@@ -264,7 +265,7 @@ fun ExpressiveCircleNavButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val isDark = MaterialGlassDefaults.isDarkTheme()
     val interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val radius by animateDpAsState(
@@ -293,8 +294,8 @@ fun ExpressiveCircleNavButton(
             dark = isDark,
         ),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 4.dp,
-        shadowElevation = if (pressed) 3.dp else 7.dp,
+        tonalElevation = 0.dp,
+        shadowElevation = if (pressed) 1.dp else 3.dp,
         border = MaterialGlassDefaults.glassBorder(dark = isDark, width = 1.dp),
     ) {
         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {

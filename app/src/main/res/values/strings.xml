@@ -318,4 +318,5 @@
     <string name="settings_developer">Developer</string>
     <string name="settings_developer_name">App developer</string>
     <string name="browser_open_in_app">Open in original app</string>
+    <string name="share_overlay_sign_in">Sign in to download</string>
 </resources>

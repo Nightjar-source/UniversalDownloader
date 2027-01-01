@@ -361,8 +361,8 @@ fun HomeScreen(
                                 ?: shownGrouped.audios.firstOrNull()
                                 ?: shownGrouped.images.firstOrNull()
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                val chooseShape = MaterialTheme.shapes.large
-                                val bestShape = MaterialTheme.shapes.large
+                                val chooseShape = CircleShape
+                                val bestShape = CircleShape
                                 Button(
                                     onClick = {
                                         onRequestNotifications()

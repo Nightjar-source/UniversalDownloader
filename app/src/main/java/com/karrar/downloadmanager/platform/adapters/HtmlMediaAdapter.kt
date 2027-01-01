@@ -166,18 +166,37 @@ object HtmlMediaParser {
             }
         }
 
-        // <link rel="preload" as="video|audio|image" href="…"> is the modern
-        // way pages hint their largest media before scripts run.
+        // <link rel="preload" as="video|audio|image" href="…"> and <link rel="enclosure">
         LINK_TAG.findAll(normalizedHtml).forEach { tag ->
             val attrs = attributes(tag.value)
             val rel = attrs["rel"]?.lowercase()?.split(Regex("\\s+")).orEmpty()
-            if ("preload" !in rel) return@forEach
             val href = attrs["href"] ?: return@forEach
-            when (attrs["as"]?.lowercase()) {
-                "video", "audio" -> add(found, href, baseUrl)
-                "image" -> addImage(found, href, baseUrl)
+            when {
+                "preload" in rel -> when (attrs["as"]?.lowercase()) {
+                    "video", "audio" -> add(found, href, baseUrl)
+                    "image" -> addImage(found, href, baseUrl)
+                }
+                "enclosure" in rel -> {
+                    val mime = attrs["type"]?.lowercase().orEmpty()
+                    if (mime.startsWith("image/")) addImage(found, href, baseUrl)
+                    else add(found, href, baseUrl)
+                }
             }
         }
+
+        // Separate RSS/Atom/MRSS media tags (<enclosure>, <media:content>, <media:thumbnail>).
+        Regex("<(?:enclosure|media:content|media:thumbnail)\\b[^>]*>", RegexOption.IGNORE_CASE)
+            .findAll(normalizedHtml).forEach { tag ->
+                val attrs = attributes(tag.value)
+                val mediaUrl = attrs["url"] ?: attrs["href"] ?: return@forEach
+                val mime = attrs["type"]?.lowercase().orEmpty()
+                val isThumb = tag.value.startsWith("<media:thumbnail", ignoreCase = true)
+                if (isThumb || mime.startsWith("image/")) {
+                    addImage(found, mediaUrl, baseUrl)
+                } else {
+                    add(found, mediaUrl, baseUrl)
+                }
+            }
 
         // Inline CSS backgrounds (common on blogs and galleries).
         CSS_IMAGE.findAll(normalizedHtml).take(MAX_CANDIDATES).forEach { match ->
@@ -187,6 +206,17 @@ object HtmlMediaParser {
         JSON_CONTENT_URL.findAll(normalizedHtml).forEach { match ->
             add(found, match.groupValues[1], baseUrl)
         }
+
+        // Legacy & modern blog embeds (<embed src>, <object data>, <iframe src="...mp4">,
+        // and data-video-src / data-mp4 / data-audio-src attributes used by Blogger/CMS players).
+        Regex("<(?:embed|object|iframe)\\b[^>]*>", RegexOption.IGNORE_CASE)
+            .findAll(normalizedHtml).forEach { tag ->
+                val attrs = attributes(tag.value)
+                listOf("src", "data", "data-src", "data-video-src", "data-mp4", "data-audio-src")
+                    .forEach { key ->
+                        attrs[key]?.let { add(found, it, baseUrl) }
+                    }
+            }
 
         if (title.isNullOrBlank()) {
             title = TITLE_TAG.find(normalizedHtml)?.groupValues?.getOrNull(1)?.text()
@@ -203,7 +233,15 @@ object HtmlMediaParser {
 
     private fun addImage(target: MutableMap<String, PageMedia>, raw: String, baseUrl: HttpUrl) {
         if (target.size >= MAX_CANDIDATES) return
-        val url = absolute(raw, baseUrl) ?: return
+        val resolved = absolute(raw, baseUrl) ?: return
+        // Strip Twitter/X ?name=small / &name=medium so full original image resolution is kept.
+        val url = if (resolved.contains("pbs.twimg.com/", ignoreCase = true)) {
+            resolved
+                .replace(Regex("[&]name=[a-z0-9]+", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\?name=[a-z0-9]+(&|$)", RegexOption.IGNORE_CASE)) { m ->
+                    if (m.groupValues[1] == "&") "?" else ""
+                }
+        } else resolved
         val lower = url.lowercase()
         // Profile pictures and UI icons are not post media.
         if (EMBEDDED_AVATAR_HINTS.any { lower.contains(it) }) return
